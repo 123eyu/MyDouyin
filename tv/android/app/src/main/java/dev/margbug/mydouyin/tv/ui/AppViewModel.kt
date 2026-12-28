@@ -191,6 +191,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -7613,10 +7614,9 @@ class AppViewModel internal constructor(
     var comicSources by mutableStateOf(ComicSourcesState())
         private set
 
-    internal var comicPageJumpSeq by mutableIntStateOf(0)
-        private set
-    internal var comicPageJumpTarget by mutableStateOf<Int?>(null)
-        private set
+    /** Pages the open reader is asked to go to. One composed later starts at the page read to, not at an old jump. */
+    private val comicJumps = MutableSharedFlow<Int>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+    internal val comicPageJumps: SharedFlow<Int> = comicJumps
 
     private var comicSaveJob: Job? = null
     private var comicLastChapterId: String = ""
@@ -7729,8 +7729,7 @@ class AppViewModel internal constructor(
         val target = pageIndex.coerceIn(0, total - 1)
         val frac = if (total <= 1) 0.0 else target.toDouble() / (total - 1).toDouble()
         onComicPageChanged(target, frac)
-        comicPageJumpTarget = target
-        comicPageJumpSeq++
+        comicJumps.tryEmit(target)
     }
 
     fun setComicReadingMode(mode: ComicReadingMode) {
@@ -7801,7 +7800,6 @@ class AppViewModel internal constructor(
         val closing = comicReader ?: return
         val saved = saveComicProgressNow()
         comicReader = null
-        comicPageJumpTarget = null
         viewModelScope.launch {
             saved?.join()
             invalidateMode(closing.book.source)
@@ -8236,6 +8234,7 @@ class AppViewModel internal constructor(
     }
     fun onStop() {
         started = false
+        saveComicProgressNow() // the system may end the app while it is away
         leftAtMs = SystemClock.elapsedRealtime()
         playback.suspend(backgroundHoldMs = if (holdsVideoInBackground) PlaybackController.BACKGROUND_HOLD_MS else 0L)
     }
