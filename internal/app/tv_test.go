@@ -3186,23 +3186,23 @@ func TestTVSiteTimeoutAndCompanionUpdateBanner(t *testing.T) {
 		Running:        true,
 		EngineDir:      "/engine",
 		JavaPath:       "/engine/jre/bin/java",
-		PackageVersion: "1.3.3",
+		PackageVersion: "1.6.1",
 	}
-	svc := &versionedFakeTVService{fakeTVService: base, latestVer: "1.3.3"}
+	svc := &versionedFakeTVService{fakeTVService: base, latestVer: "1.6.1"}
 	a, tt, _ := newTVTestApp(t, svc)
 	a.switchMode(modeTVBox)
 	tv := a.tv
 	tvOpenSettings(t, a, tt)
 	waitTV(t, a, tt, "engine update hint", func() bool {
-		return tt.HasText("v1.3.1") && tt.HasText("发现新版安卓源引擎（v1.3.3），请点击「更新引擎」升级")
+		return tt.HasText("v1.3.1") && tt.HasText("发现新版安卓源引擎（v1.6.1），请点击「更新引擎」升级")
 	})
 
 	// Upgrading clears the outdated hint and displays the new package version tag.
 	tvClickScrolled(t, a, tt, "更新引擎")
-	waitTV(t, a, tt, "engine updated to 1.3.3", func() bool {
-		return !tv.compInstallBusy && tt.HasText("v1.3.3") && !tt.HasText("发现新版安卓源引擎（v1.3.3）")
+	waitTV(t, a, tt, "engine updated to 1.6.1", func() bool {
+		return !tv.compInstallBusy && tt.HasText("v1.6.1") && !tt.HasText("发现新版安卓源引擎（v1.6.1）")
 	})
-	if got := english("发现新版安卓源引擎（v1.3.3），请点击「更新引擎」升级"); !strings.Contains(got, "1.3.3") || hasHan(got) {
+	if got := english("发现新版安卓源引擎（v1.6.1），请点击「更新引擎」升级"); !strings.Contains(got, "1.6.1") || hasHan(got) {
 		t.Fatalf("english update banner = %q", got)
 	}
 }

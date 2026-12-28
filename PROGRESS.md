@@ -1,5 +1,16 @@
 # PROGRESS
 
+## 安卓源引擎升到 1.6（#1741，2026-12-28）
+
+- **版本**：上游 `qfw66/xiugou-tv` v1.6.0 加上我们 fork 的修复，发布为 1.6.1，和以前 1.3.0 → 1.3.1 的编号方式一样。
+- **不能直接换成上游版**：#87 的修复上游 1.6.0 里没有。构造三种坏字节码对照，纯 1.6.0 全部 `ClassFormatError`，合并后都能加载。上游也没有 `OnDrawListener`，`WebView` 也不是 `ViewGroup`。转换缓存改名为 `-if52-jvm19`，旧产物不会被沿用。
+- **接口**：MyDouyin 用到的启动参数和 `/health`、`/spider/*` 都没变。1.6 新增的 `/config/proxy`、`/config/cloud-accounts` 没有接，网盘 Cookie 仍走原来的方式。Java 仍要 17 以上，安装包自带 21。
+- **构建脚本**：补上 1.6 清单里新增的 JNA `Class-Path`，Windows 上的原生库探测要用。默认源码仓库从上游改成我们的 fork，自己构建的引擎也带修复。
+- **#1720 的 Fish 库**：1.6 取消了按哈希的白名单，只检查 ARM64 格式和清单，`bab9ea4b…c602` 不会再因为不在名单里被拒。没有用真实的 Fish 订阅跑过。
+- **发布前应用里看不到变化**：版本号以线上的 `tvbox-engine.json` 为准。要先把 fork 推到 v1.6.1，再运行 `scripts/publish-tvbox-engine.sh`。
+- **验证**：用真实启动代码拉起 1.6.1，2.4 秒就绪，`/health` 正常。发布脚本 `--no-upload` 完整跑通，5 个包都生成了。
+- **没验证**：Windows 和 Linux 上没有启动过，真实订阅没有逐个点播。
+
 ## 登录信息在本机加密保存（#1743，2026-12-28，全端）
 
 - **做法**：`internal/securestore` 的 `ReadFile` / `WriteFile` 顶替原来各包自己的读写，哪些文件要加密只看一张表（`IsLogin`，按文件名）。密文以 `MyDouyin-sealed/1` 开头。读到旧版明文，当场换成密文，保留修改时间。
