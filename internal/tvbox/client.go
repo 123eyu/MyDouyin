@@ -1267,12 +1267,15 @@ func (c *Client) Play(ctx context.Context, site Site, flag, epURL string) (*Play
 	return res, nil
 }
 
-// resolvePlayStreamURL unwraps Android local proxy wrappers (10078/10079),
-// resolves PG's type=dwnz control protocol into its real direct media URL and
-// headers, strips TVBox inline @Header= suffixes, and percent-encodes unsafe
-// path/query bytes.
+// resolvePlayStreamURL unwraps Android local proxy wrappers (10078/10079, and
+// the Go accelerator's 5266), resolves PG's type=dwnz control protocol into its
+// real direct media URL and headers, strips TVBox inline @Header= suffixes, and
+// percent-encodes unsafe path/query bytes.
 func (c *Client) resolvePlayStreamURL(ctx context.Context, rawURL string, baseHeaders map[string]string) (string, map[string]string, error) {
 	u := unwrapLocalProxyURL(strings.TrimSpace(rawURL))
+	if link, hdrs, ok := goProxyLink(u); ok && !c.companion().runsGoProxy() {
+		return safeMediaURL(link), hdrs, nil
+	}
 	u, inline := splitTVBoxImageURL(u)
 	hdrs := inline
 	if isDwnzControlURL(u) {
