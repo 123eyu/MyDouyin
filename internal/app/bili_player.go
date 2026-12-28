@@ -2122,6 +2122,20 @@ func (a *app) biliImmersiveStage(bw *biliWindow) bool {
 	return bw == nil && !a.theater && a.biliPlaying() && a.biliImmersiveWatch() && !a.commentsBelow
 }
 
+// biliKeepsPanel reports whether opening or shutting the side panel is kept for
+// the next video: in the immersive layout, whose panel is beside the video.
+func (a *app) biliKeepsPanel() bool { return a.biliImmersiveWatch() && !a.commentsBelow }
+
+// biliOpenPanel opens or shuts bp's side panel as the user asked, and in the
+// immersive layout keeps that for the videos after it (#1732). While the video
+// fills the window the panel is only opened for the moment (theaterDrawer).
+func (a *app) biliOpenPanel(bp *biliPlayer, open bool) {
+	bp.drawerOpen = open
+	if a.biliKeepsPanel() && !a.biliTheater(bp.owner) {
+		a.biliImmersivePanel = onOff(open, "open", "closed")
+	}
+}
+
 // biliWatchLayoutToggle renders the compact segmented pill next to the back
 // button in the top bar so users can switch between Classic Wide and BewlyCat
 // Immersive watch layouts in one click.
@@ -2176,8 +2190,13 @@ func (a *app) biliRenderPlayer(c *ui.Context, b *biliApp, bp *biliPlayer) {
 	winW, winH := a.biliRoomSize(c, bw)
 	if !bp.drawerInit {
 		// 打开视频后默认展开右侧面板 off leaves it as it is, shut as the video opens (#1675).
-		open := bp.drawerOpen || normalizeDefaultVideoPanel(a.defaultVideoPanel) != ""
-		bp.drawerOpen = bp.drawerFull.start(theater, open && winW >= biliDrawerDefaultMinW)
+		open := (bp.drawerOpen || normalizeDefaultVideoPanel(a.defaultVideoPanel) != "") && winW >= biliDrawerDefaultMinW
+		// A new video has the panel as the user left it (#1732); one moved to
+		// another pane, seen before, goes by the pane's width.
+		if a.biliImmersivePanel != "" && a.biliKeepsPanel() && !bp.drawerFull.seen {
+			open = a.biliImmersivePanel == "open"
+		}
+		bp.drawerOpen = bp.drawerFull.start(theater, open)
 		bp.drawerInit = true
 	}
 	bp.drawerFull.follow(theater, &bp.drawerOpen)
@@ -2417,7 +2436,7 @@ func (a *app) biliDanmakuSendBar(c *ui.Context, bp *biliPlayer) {
 		})
 
 		if !bp.drawerOpen && openSideButton(c, "bili-open-sidebar") {
-			bp.drawerOpen = true
+			a.biliOpenPanel(bp, true)
 		}
 	})
 }
@@ -2978,9 +2997,9 @@ func (a *app) biliControls(c *ui.Context, bp *biliPlayer, at, dur time.Duration,
 				a.biliToggleFullScreen(bw)
 			}
 			if theater && show[biliBarDrawer] && chip(c.Key("bili-drawer-toggle"), onOff(bp.drawerOpen, "收起栏", "展开栏"), bp.drawerOpen).Label(tl("切换侧栏")).Clicked() {
-				bp.drawerOpen = !bp.drawerOpen
+				a.biliOpenPanel(bp, !bp.drawerOpen)
 			} else if inlineDM && !theater && !bp.drawerOpen && show[biliBarDrawer] && chip(c.Key("bili-open-sidebar"), "展开侧栏", true).Label(tl("展开侧栏")).Clicked() {
-				bp.drawerOpen = true
+				a.biliOpenPanel(bp, true)
 			}
 		})
 	})
@@ -3390,7 +3409,7 @@ func (a *app) biliClassicDrawerHead(c *ui.Context, b *biliApp, bp *biliPlayer) {
 			})
 			a.biliPGCFollowButton(c, bp)
 			if iconButton(c.Key("bili-drawer-close"), iconClose, 14, pal.muted, "收起侧栏").Clicked() {
-				bp.drawerOpen = false
+				a.biliOpenPanel(bp, false)
 			}
 			return
 		}
@@ -3411,7 +3430,7 @@ func (a *app) biliClassicDrawerHead(c *ui.Context, b *biliApp, bp *biliPlayer) {
 		}
 		a.biliFollowButton(c, bp)
 		if iconButton(c.Key("bili-drawer-close"), iconClose, 14, pal.muted, "收起侧栏").Clicked() {
-			bp.drawerOpen = false
+			a.biliOpenPanel(bp, false)
 		}
 	})
 }
@@ -3662,7 +3681,7 @@ func (a *app) biliDrawer(c *ui.Context, b *biliApp, bp *biliPlayer, sideW float3
 				if immersive {
 					ui.Spacer(c)
 					if iconButton(c.Key("bili-drawer-close"), iconClose, 14, pal.muted, "收起侧栏").Clicked() {
-						bp.drawerOpen = false
+						a.biliOpenPanel(bp, false)
 					}
 				}
 			})
@@ -4253,7 +4272,7 @@ func (a *app) biliRightDo(bp *biliPlayer, act biliRightAction) {
 	if bw := bp.owner; bw != nil {
 		switch act {
 		case biliRightComments:
-			bp.toggleComments()
+			a.biliToggleComments(bp)
 		case biliRightBack, biliRightHome:
 			if bw.enlarged() {
 				bw.setFullScreen(false)
@@ -4268,7 +4287,7 @@ func (a *app) biliRightDo(bp *biliPlayer, act biliRightAction) {
 	}
 	switch act {
 	case biliRightComments:
-		bp.toggleComments()
+		a.biliToggleComments(bp)
 	case biliRightBack, biliRightHome:
 		if a.enlarged() {
 			a.setFullScreen(false)
@@ -4300,7 +4319,7 @@ func (a *app) biliDrawerSideW(winW float32) float32 {
 func (a *app) biliToggleDrawer() {
 	switch {
 	case a.biliPlaying() && a.bili.player != nil:
-		a.bili.player.drawerOpen = !a.bili.player.drawerOpen
+		a.biliOpenPanel(a.bili.player, !a.bili.player.drawerOpen)
 	case a.biliLivePlaying() && a.bili.live != nil:
 		a.bili.live.drawerOpen = !a.bili.live.drawerOpen
 	}
@@ -4397,12 +4416,13 @@ func (a *app) biliNavigateBack() {
 	a.biliPop()
 }
 
-// toggleComments opens the side panel on 评论, or closes it showing them.
-func (bp *biliPlayer) toggleComments() {
+// biliToggleComments opens bp's side panel on 评论, or closes it showing them.
+func (a *app) biliToggleComments(bp *biliPlayer) {
 	bp.autoTab = false
 	if bp.drawerOpen && bp.drawerTab == biliDrawerTabComments {
-		bp.drawerOpen = false
+		a.biliOpenPanel(bp, false)
 		return
 	}
-	bp.drawerOpen, bp.drawerTab = true, biliDrawerTabComments
+	bp.drawerTab = biliDrawerTabComments
+	a.biliOpenPanel(bp, true)
 }

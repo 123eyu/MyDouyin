@@ -678,7 +678,7 @@ var enTextSettings = map[string]string{
 	"每条视频起播时的默认倍速，临时调速仅对当前视频生效，直播保持原速":         "Default speed for every new video; temporary speed changes apply to the current video only, and live streams stay at 1x",
 	"每条视频、分 P 与剧集起播时的默认倍速，临时调速仅对当前视频生效，直播保持原速": "Default speed for every new video, part, and episode; temporary speed changes apply to the current video only, and live streams stay at 1x",
 	"观看页布局": "Watch page layout",
-	"经典宽屏把简介与三连放视频下方，沉浸布局视频全高展示": "Classic wide puts synopsis below the player; immersive fills full height",
+	"经典宽屏把简介与三连放视频下方，沉浸布局视频全高展示，并记住侧栏上次展开还是收起": "Classic wide puts synopsis below the player; immersive fills full height and keeps the sidebar open or closed as you last left it",
 	"经典宽屏":    "Classic wide",
 	"观看页布局选择": "Watch page layout selector",
 	"首页卡片密度":  "Home feed card density",
