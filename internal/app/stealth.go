@@ -123,7 +123,7 @@ func (a *app) shownOpacity(w stealthWindow) float64 {
 
 // stealthStep looks at the pointer, on the main thread.
 func (a *app) stealthStep() {
-	hold := a.bossHidden || a.inTray || a.quitting || a.dls().pickingDir || a.ext.picking || a.dragging || a.pipPress.down
+	hold := a.bossHidden || a.playerInTray() || a.quitting || a.dls().pickingDir || a.ext.picking || a.dragging || a.pipPress.down
 	var p mygo.Point
 	if a.stealth.on && !hold {
 		p = mygo.Screen.CursorScreenPoint()
@@ -173,7 +173,7 @@ func (a *app) stealthApply(w stealthWindow, main stealthMain, p mygo.Point, hold
 			}
 		}
 		a.stealth.hidMain = false
-		keepPaused := a.bossHidden || a.inTray || a.quitting || (w != nil && w.IsMinimized())
+		keepPaused := a.bossHidden || a.playerInTray() || a.quitting || (w != nil && w.IsMinimized())
 		a.stealthRestorePlayback(keepPaused)
 	}
 	a.syncFollowAway()

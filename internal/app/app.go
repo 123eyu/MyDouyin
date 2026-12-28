@@ -2772,8 +2772,18 @@ func (a *app) leavePip() {
 	a.showMain()
 }
 
-// showMain brings the main window back up, minimized or not.
+// showMainFromTray is showFromTray, wired in init() to break the package-var
+// init cycle from keyActions through showMain.
+var showMainFromTray func(*app)
+
+func init() { showMainFromTray = (*app).showFromTray }
+
+// showMain brings the main window back up, minimized or in the tray or not.
 func (a *app) showMain() {
+	if a.inTray && !a.bossHidden {
+		showMainFromTray(a)
+		return
+	}
 	if a.win != nil {
 		a.win.Restore()
 		a.win.Focus()
@@ -7141,9 +7151,9 @@ func (a *app) onMainClose(e *mygo.CloseEvent) {
 		a.closeFirstWindow(w)
 		return
 	}
-	if a.keepInTray() {
+	// 小窗 alone keeps the app only where a tray can bring the window back.
+	if a.keepInTray() && (a.hideToTray() || a.closeToTray) {
 		e.PreventDefault()
-		a.hideToTray()
 		return
 	}
 	a.shutdownBeforeDestroy()
