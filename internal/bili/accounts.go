@@ -5,12 +5,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
 	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
+
+	"douyin/internal/securestore"
 )
 
 // AccountsFile keeps every login beside bilibili-session.json, the one in use.
@@ -239,7 +240,7 @@ func MergeAccounts(kept, keptSession, in, inSession []byte) []byte {
 func (c *Client) loadSavedAccounts() {
 	accPath := c.accountsFile()
 	if accPath != "" {
-		if data, err := os.ReadFile(accPath); err == nil {
+		if data, err := securestore.ReadFile(accPath); err == nil {
 			var file savedAccountsFile
 			if json.Unmarshal(data, &file) == nil {
 				seen := make(map[string]bool, len(file.Accounts))
@@ -296,7 +297,7 @@ func (c *Client) readSessionFile() (Session, bool) {
 	if path == "" {
 		return Session{}, false
 	}
-	data, err := os.ReadFile(path)
+	data, err := securestore.ReadFile(path)
 	if err != nil {
 		return Session{}, false
 	}
@@ -312,7 +313,6 @@ func (c *Client) saveAccountsLocked() {
 	if path == "" {
 		return
 	}
-	_ = os.MkdirAll(filepath.Dir(path), 0o755)
 	payload := savedAccountsFile{
 		ActiveMID: c.activeMID,
 		Accounts:  c.accounts,
@@ -321,10 +321,7 @@ func (c *Client) saveAccountsLocked() {
 	if err != nil {
 		return
 	}
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, raw, 0o600); err == nil {
-		_ = os.Rename(tmp, path)
-	}
+	_ = securestore.WriteFile(path, raw)
 }
 
 func (c *Client) upsertAccountLocked(s Session, makeActive bool) {

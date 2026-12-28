@@ -13,6 +13,7 @@ import (
 	"douyin/internal/bili"
 	"douyin/internal/dy"
 	"douyin/internal/hub"
+	"douyin/internal/securestore"
 )
 
 // Short-video display scale modes for touch/mobile playback (Settings.ShortVideoScale).
@@ -498,6 +499,9 @@ func (st *settingsStore) write(s Settings) error {
 }
 
 func writeFileAtomic(path string, data []byte) error {
+	if securestore.IsLogin(path) {
+		return securestore.WriteFileNoSync(path, data)
+	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return err
 	}

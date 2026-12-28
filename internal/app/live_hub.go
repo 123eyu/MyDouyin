@@ -28,6 +28,7 @@ import (
 	"douyin/internal/live/livehub"
 	"douyin/internal/live/youtube"
 	"douyin/internal/netproxy"
+	"douyin/internal/securestore"
 	"douyin/internal/tiktok"
 	"douyin/internal/yt"
 )
@@ -522,7 +523,7 @@ func (l *liveApp) reloadDiskCookies(a *app) {
 	var hyIn, dyuIn bool
 	var dyuAt time.Time
 	if p := a.liveCookiePath(livepkg.PlatformHuya); p != "" {
-		if b, err := os.ReadFile(p); err == nil {
+		if b, err := securestore.ReadFile(p); err == nil {
 			var list []dy.Cookie
 			if json.Unmarshal(b, &list) == nil { // as liveSaveCookies writes it
 				hyStr, hyIn = formatCookiePairs(huyaChatCookies(list, time.Now()))
@@ -532,7 +533,7 @@ func (l *liveApp) reloadDiskCookies(a *app) {
 		}
 	}
 	if p := a.liveCookiePath(livepkg.PlatformDouyu); p != "" {
-		if b, err := os.ReadFile(p); err == nil {
+		if b, err := securestore.ReadFile(p); err == nil {
 			dyuStr, dyuIn = parseCookieHeaderFromBytes(b)
 			if dyuIn {
 				if st, serr := os.Stat(p); serr == nil {

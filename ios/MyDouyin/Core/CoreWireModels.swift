@@ -203,6 +203,8 @@ struct CoreStartConfig: Codable, Sendable, Hashable {
     var remotePort: Int = 0
     /// Seconds east of UTC: Go cannot read the device's time zone, and would date everything in UTC (#1467).
     var utcOffsetSec: Int = 0
+    /// What the core seals its login files with (`CoreRuntime.loginKey`), in base64.
+    var secretKey: String = ""
 }
 
 /// What `MyDouyinCoreStart` returns: where the API listens and its token.

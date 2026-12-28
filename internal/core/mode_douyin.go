@@ -22,6 +22,7 @@ import (
 	"douyin/internal/dy"
 	"douyin/internal/hub"
 	"douyin/internal/media"
+	"douyin/internal/securestore"
 	"douyin/internal/tiktok"
 	"unicode/utf8"
 )
@@ -226,7 +227,7 @@ func (m *dyMode) signedIn() bool {
 		return m.cookieSignedIn
 	}
 	m.cookieFileInfo = nil
-	raw, err := os.ReadFile(path)
+	raw, err := securestore.ReadFile(path)
 	if err != nil {
 		return false
 	}

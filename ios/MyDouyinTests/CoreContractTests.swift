@@ -28,6 +28,18 @@ final class CoreContractTests: XCTestCase {
         XCTAssertEqual(channels.map(\.kind), ["shelves", "live"])
     }
 
+    /// The login files are sealed with one key from start to start (#1743).
+    func testLoginKeyIsMadeOnce() throws {
+        let service = "dev.margbug.mydouyin.login-key-test"
+        let item = [kSecClass: kSecClassGenericPassword, kSecAttrService: service] as CFDictionary
+        SecItemDelete(item)
+        defer { SecItemDelete(item) }
+        let key = CoreRuntime.loginKey(service: service)
+        try XCTSkipIf(key.isEmpty, "a test host built unsigned has no Keychain")
+        XCTAssertEqual(Data(base64Encoded: key)?.count, 32)
+        XCTAssertEqual(CoreRuntime.loginKey(service: service), key)
+    }
+
     func testWebDAVSyncDecodes() throws {
         var view = try decode(CoreWebDAVView.self, "webdavView")
         XCTAssertTrue(view.passwordSet && view.passphraseSet && view.autoSync)
@@ -216,6 +228,7 @@ final class CoreContractTests: XCTestCase {
         let config = try decode(CoreStartConfig.self, "startCoreConfig")
         XCTAssertEqual(config.deviceName, "客厅电视")
         XCTAssertEqual(config.utcOffsetSec, 8 * 3600)
+        XCTAssertEqual(Data(base64Encoded: config.secretKey)?.count, 32)
 
         let event = try decode(CoreEvent.self, "eventRemoteSearch")
         XCTAssertEqual(event.type, CoreEvent.remoteSearch)

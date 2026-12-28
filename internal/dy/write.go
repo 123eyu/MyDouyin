@@ -16,7 +16,7 @@ import (
 	"sync"
 	"time"
 
-	"douyin/internal/atomicfile"
+	"douyin/internal/securestore"
 )
 
 // Writes (likes, saves, 稍后再看, bullet comments, shares) go through Web,
@@ -118,7 +118,7 @@ func (c *Client) Logout() error {
 
 // writePrivate writes a file only the user reads, whole or not at all.
 func writePrivate(path string, b []byte) error {
-	return atomicfile.Write(path, b, 0o600)
+	return securestore.WriteFile(path, b)
 }
 
 // writeGate serializes page-backed requests while giving interactive user actions

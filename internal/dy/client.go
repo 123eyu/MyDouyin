@@ -29,6 +29,7 @@ import (
 	"time"
 
 	"douyin/internal/media"
+	"douyin/internal/securestore"
 	"douyin/internal/sign"
 )
 
@@ -903,7 +904,7 @@ func (c *Client) SavedCookies() ([]Cookie, error) {
 	if err != nil {
 		return nil, err
 	}
-	raw, err := os.ReadFile(path)
+	raw, err := securestore.ReadFile(path)
 	if err != nil {
 		return nil, err
 	}

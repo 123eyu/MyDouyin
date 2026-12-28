@@ -1656,7 +1656,8 @@
     "apiPort": 0,
     "remotePort": 0,
     "noHevc": false,
-    "utcOffsetSec": 28800
+    "utcOffsetSec": 28800,
+    "secretKey": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="
   },
   "startCoreResult": {
     "apiBaseUrl": "http://127.0.0.1:43210",

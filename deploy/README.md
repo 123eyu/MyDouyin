@@ -165,6 +165,27 @@ journalctl -u mydouyin-companion -n 30 --no-pager
 
 获取口令后，在同一局域网用电脑或手机浏览器访问 `http://NAS_IP:43221`，输入口令即可登录管理台。
 
+## 加密保存登录信息（可选）
+
+数据卷里的登录 Cookie、Token、WebDAV 密码和配对密钥默认是明文，只有 `0600` 权限。容器里没有系统钥匙串，要加密需自己提供一把密钥：
+
+```bash
+openssl rand -hex 32 > mydouyin.key
+chown 10001:10001 mydouyin.key && chmod 400 mydouyin.key
+```
+
+```yaml
+environment:
+  MYDOUYIN_SECRET_KEY_FILE: /run/mydouyin.key
+volumes:
+  - ./mydouyin.key:/run/mydouyin.key:ro
+```
+
+- 重启后，已有的明文文件在第一次读取时自动换成密文。也可以用 `MYDOUYIN_SECRET_KEY` 直接传入密钥。`mydouyin-web` 和 Linux 桌面版用同样的变量。
+- 密钥不要放进数据目录，否则备份数据时会一起带走，等于没有加密。
+- 密钥丢了，登录信息就解不开，只能重新登录。密钥格式不对或文件读不到时，服务会直接报错退出。
+- 能登录这台 NAS 并读到密钥的人仍能解开数据。管理口令文件 `admin-token` 要供你查看，不加密。
+
 ## 端口分工与安全建议
 
 服务将「电视伴侣通信端口」与「Web 管理后台端口」严格物理分离，请按以下规则规划网络与防火墙：

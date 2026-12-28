@@ -16,6 +16,8 @@ import (
 	"os"
 	"path/filepath"
 	"time"
+
+	"douyin/internal/securestore"
 )
 
 // Some endpoints, as comment replies, answer only a request that carries the
@@ -58,7 +60,7 @@ func (c *Client) guardHeaders(path string, now time.Time) (http.Header, error) {
 	if err != nil {
 		return nil, err
 	}
-	raw, err := os.ReadFile(file)
+	raw, err := securestore.ReadFile(file)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, errNoGuard
 	}

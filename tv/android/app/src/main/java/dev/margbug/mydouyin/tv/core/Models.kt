@@ -1734,6 +1734,8 @@ data class CoreStartConfig(
     val noHevc: Boolean = false,
     /** Seconds east of UTC: Go cannot read the device's time zone, and would date everything in UTC (#1467). */
     val utcOffsetSec: Int = 0,
+    /** What the core seals its login files with ([CoreSecretKey]), in base64. */
+    val secretKey: String = "",
 )
 
 /** `startCore` output (contract §3). */

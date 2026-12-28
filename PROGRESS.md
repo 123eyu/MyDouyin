@@ -1,5 +1,26 @@
 # PROGRESS
 
+## 登录信息在本机加密保存（#1743，2026-12-28，全端）
+
+- **做法**：`internal/securestore` 的 `ReadFile` / `WriteFile` 顶替原来各包自己的读写，哪些文件要加密只看一张表（`IsLogin`，按文件名）。密文以 `MyDouyin-sealed/1` 开头。读到旧版明文，当场换成密文，保留修改时间。
+- **密钥**：
+  - Windows：DPAPI，绑定当前用户，带应用自己的 entropy。沿用 TikTok 原来的实现，`cookies.dpapi` 照旧能读。
+  - macOS：登录钥匙串里一条随机密钥，数据用 AES-256-GCM。条目允许本用户的任何程序读取：正式版是 ad-hoc 签名，默认的存法每次更新都会弹授权框（#585）。用临时钥匙串实测，换签名后默认存法报 `-25293`，现在的存法能静默读出。
+  - Android 6 以上：随机密钥由 Keystore 包装，启动内核时经 `core.Config.secretKey` 传入。iOS：同样的字段，密钥在钥匙串里，`AfterFirstUnlockThisDeviceOnly`。
+  - Linux、Docker：默认明文加 `0600`；设了 `MYDOUYIN_SECRET_KEY_FILE` 或 `MYDOUYIN_SECRET_KEY` 才加密，密钥不合格直接报错退出。没有接 Secret Service：自动登录的桌面上密钥环是锁着的，每次启动都会要密码。
+- **启用的位置**：桌面 `main.go` → `app.ProtectLogins`；移动端 `core.Start`；`cmd/mydouyin-companion` 和 `cmd/mydouyin-web` 的 `main`。测试不调用它们，所以不会碰系统钥匙串。
+- **拿不到密钥时**：照旧存明文，不丢新登录；解不开的旧文件改名为 `<原名>.locked` 留着。
+- **导出和同步**：伴侣、WebDAV、加密会话导出读出来的都是解密后的内容，格式没变，新旧版本能互相同步。
+- **能防和不能防**：防拷走文件夹、其他用户和扫文件的程序。防不住以当前用户身份运行的木马，它能向系统要同一把密钥，也能读内存。
+- **已知局限**：
+  - 内置网页自己的 Cookie 由 WebView 保存，不归这里管。`settings.json` 里的 AI 字幕 API Key 和红果签名 Token、伴侣的 `admin-token` 和 `iptv-signing-key` 仍是明文加 `0600`。
+  - 便携模式仍存明文，因为密钥不跟着 U 盘走；从普通模式带过去的密文会在读取时解开。TikTok 在 Windows 便携模式下一直用 DPAPI，换电脑要重新登录，这次没改。
+  - 0.3.42 及更早的版本读不了密文，退回去要重新登录。重装系统、iPhone 备份恢复到新手机也一样。
+- **验证**：临时让所有测试进程都开启加密，把全量测试跑了一遍，查出两处漏改的读取（伴侣的 `_applied.json`、`tvbox-state.json` 的自动同步）并修好。Android 15 模拟器上，旧明文启动后变成密文，重启后能读出。iOS 模拟器上钥匙串测试通过。伴侣进程带密钥文件跑过：旧明文变密文、重启可读、错的密钥不动文件、换回来就恢复。
+- **写入不能一律等落盘**：站点几乎每次回应都会续 Cookie，插件会话、直播 Cookie、`tvbox-state.json` 和移动端用 `WriteFileNoSync`，和以前一样不等磁盘。其余用 `WriteFile`。
+- **测试不能碰真实配置目录**：macOS 上 `internal/app` 和 `internal/dy` 的测试以前会读开发者自己的登录。上面那轮强制加密因此改写了本机 3 个真实登录文件，已无损还原。两个包现在都有自己的临时 `HOME`。以后要强制加密跑测试，先把 `HOME` 指到临时目录。
+- **没验证**：Windows 真机（MSI 当时连不上），只做了交叉编译和 vet。安卓电视盒子、iPhone 真机、Docker 容器没有跑。
+
 ## Windows 播 HEVC 每 0.6 秒停一下（#1441，2026-12-28，桌面）
 
 - **根因**：帧没有丢，是时长错了。片源每 16 帧一个 P 帧，Media Foundation 给 P 帧报的时长是到下一个 P 帧的 640 毫秒，而中间还有 15 帧。`SourcePlayer` 按时长走，于是每组都多停一次。
