@@ -980,6 +980,9 @@ type app struct {
 	edge                  modeDock            // the mode switcher out of the window's left edge
 	edgeModesOpen         bool                // the other modes listed beside a dock at the edge over a video (#890)
 	dockOff               bool                // 边缘浮窗 off: the left edge brings no dock out
+	watchBarHex           string              // the watch bars' color as #rrggbb, "" for each mode's accent (#1724)
+	watchBarDraft         string
+	watchBarBox           ui.Handle
 	localFavDockOff       bool                // 本地收藏 is left out of the sidebars modeDock draws
 	hiddenDocks           map[string][]string // what modeDock's sidebars hide, by appMode.String (#1540)
 	railFlipped           map[string]bool     // the railButtons not as they are at first (#1570)

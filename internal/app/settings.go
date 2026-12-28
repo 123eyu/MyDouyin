@@ -119,6 +119,7 @@ type settings struct {
 	BiliDockOrder         []string      `json:"biliDockOrder,omitempty"`
 	HiddenBiliDock        []string      `json:"hiddenBiliDock,omitempty"`
 	EdgeDockOff           bool          `json:"edgeDockOff,omitempty"` // the window's left edge brings no mode dock out
+	WatchBarColor         string        `json:"watchBarColor,omitempty"` // the watch bars' #rrggbb, "" for each mode's accent (#1724)
 	LocalFavDockOff       bool          `json:"localFavDockOff,omitempty"` // 本地收藏 hidden in the sidebars but 抖音's and B 站's, which list theirs (#1512)
 	HGDirect              *bool         `json:"hgDirect,omitempty"`
 	HGSignerURL           string        `json:"hgSignerURL,omitempty"`
@@ -476,6 +477,7 @@ func (s settings) equal(other settings) bool {
 		slices.Equal(s.HiddenBiliDock, other.HiddenBiliDock) &&
 		s.EdgeDockOff == other.EdgeDockOff &&
 		s.LocalFavDockOff == other.LocalFavDockOff &&
+		normalizeHexColor(s.WatchBarColor) == normalizeHexColor(other.WatchBarColor) &&
 		maps.EqualFunc(s.HiddenDocks, other.HiddenDocks, slices.Equal[[]string]) &&
 		maps.Equal(s.StartPages, other.StartPages) &&
 		slices.Equal(s.RailFlipped, other.RailFlipped) &&
@@ -1000,6 +1002,7 @@ func (a *app) applySettings(s settings, load bool, file string) {
 	}
 	a.modes, a.dockOff = parseModeLayoutWithRegistry(s.ModeOrder, s.HiddenModes, reg), s.EdgeDockOff
 	a.localFavDockOff = s.LocalFavDockOff
+	a.watchBarHex = normalizeHexColor(s.WatchBarColor)
 	a.hiddenDocks = parseHiddenDocks(s.HiddenDocks)
 	a.startPages = parseStartPages(s.StartPages)
 	a.railFlipped = parseRailFlipped(s.RailFlipped)
@@ -1460,6 +1463,7 @@ func (a *app) current() settings {
 		HiddenBiliDock:        hiddenBili,
 		EdgeDockOff:           a.dockOff,
 		LocalFavDockOff:       a.localFavDockOff,
+		WatchBarColor:         a.watchBarHex,
 		HiddenDocks:           a.hiddenDocks,
 		StartPages:            a.startPages,
 		RailFlipped:           slices.Sorted(maps.Keys(a.railFlipped)),
@@ -3854,6 +3858,7 @@ func (a *app) settingsLookBody(s *settingsUI) {
 				setUIBoldMax(uiBoldChoices[slices.Index(labels, v)].max)
 			})
 		})
+		a.watchBarRow(s)
 		s.row("侧栏显示文字", "左侧栏图标下方常驻名称，宽度不变", func() {
 			ui.Switch(c.Key("dockLabels"), &a.dockLabels).Label(tl("侧栏显示文字开关"))
 		})
