@@ -106,6 +106,7 @@ type settings struct {
 	Mode                  string        `json:"mode,omitempty"`
 	StartPage             string        `json:"startPage,omitempty"`   // 抖音's launch page: "" for 引力场, "picks" or "feed" (#257)
 	ModeOrder             []string      `json:"modeOrder,omitempty"`   // the modes' order in the lists, by appMode.String; nil for appMode's (#197)
+	ModeGroups            map[string]string `json:"modeGroups,omitempty"` // the user's group of a mode, by appMode.String; "" for by itself (#1737)
 	HiddenModes           []string      `json:"hiddenModes,omitempty"` // the modes the lists leave out
 	DockOrder             []string      `json:"dockOrder,omitempty"`   // Douyin's sidebar order by dyDockID; nil for default (#449)
 	HiddenDock            []string      `json:"hiddenDock,omitempty"`  // Douyin's hidden sidebar entries (#449)
@@ -467,6 +468,7 @@ func (s settings) equal(other settings) bool {
 		s.StartPage == other.StartPage &&
 		slices.Equal(s.ModeOrder, other.ModeOrder) &&
 		slices.Equal(s.HiddenModes, other.HiddenModes) &&
+		maps.Equal(s.ModeGroups, other.ModeGroups) &&
 		slices.Equal(s.DockOrder, other.DockOrder) &&
 		slices.Equal(s.HiddenDock, other.HiddenDock) &&
 		slices.Equal(s.HiddenDouyinPickTabs, other.HiddenDouyinPickTabs) &&
@@ -1000,7 +1002,7 @@ func (a *app) applySettings(s settings, load bool, file string) {
 	if slices.ContainsFunc(launchPages, func(l struct{ value, label string }) bool { return l.value == s.StartPage }) {
 		a.launchPage = s.StartPage
 	}
-	a.modes, a.dockOff = parseModeLayoutWithRegistry(s.ModeOrder, s.HiddenModes, reg), s.EdgeDockOff
+	a.modes, a.dockOff = parseModeLayout(s.ModeOrder, s.HiddenModes, s.ModeGroups, reg), s.EdgeDockOff
 	a.localFavDockOff = s.LocalFavDockOff
 	a.watchBarHex = normalizeHexColor(s.WatchBarColor)
 	a.hiddenDocks = parseHiddenDocks(s.HiddenDocks)
@@ -1450,6 +1452,7 @@ func (a *app) current() settings {
 		StartPage:             a.launchPage,
 		ModeOrder:             modeOrder,
 		HiddenModes:           hiddenModes,
+		ModeGroups:            maps.Clone(a.modes.placed),
 		DockOrder:             dockOrder,
 		HiddenDock:            hiddenDock,
 		HiddenDouyinPickTabs:  slices.Clone(a.hiddenPickTabs),
@@ -3300,7 +3303,7 @@ func (a *app) settingsModeSection(s *settingsUI, m appMode, isCurrent, collapsib
 
 func (a *app) settingsChannelsBody(s *settingsUI, includeAccounts bool) {
 	c := s.c
-	a.modeSettings(c, s.group, s.row, s.seg)
+	a.modeSettings(s)
 	s.group("观看记录", func() {
 		s.row("无痕模式（停止并隐藏观看记录）", "开启后不再记录观看进度，观看记录与继续观看暂时隐藏；已有记录不会删除，关闭后恢复显示", func() {
 			if ui.Switch(c.Key("incognito"), &a.incognito).Label(tl("无痕模式开关")).Changed() {

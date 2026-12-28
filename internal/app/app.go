@@ -969,12 +969,14 @@ type app struct {
 	reopeningPaused       bool
 	brandMenuOpen         bool
 	brandMenuDown         bool
-	brandMenuHover        [modeGroupCount]bool
+	brandMenuHover        map[string]bool // by modeGroup.key
 	quitConfirmOpen       bool
 	brandHoverAt          time.Time               // last pointer hover over brand-cluster for quick sibling tab linger
-	groupLast             [modeGroupCount]appMode // last active mode remembered per mode group
-	groupLastSet          [modeGroupCount]bool
-	modes                 modeLayout // their order and the ones hidden from the lists (#197)
+	groupLast             map[string]appMode      // the mode last used of each group, by modeGroup.key
+	modes                 modeLayout              // their order, their groups and the ones hidden from the lists (#197, #1737)
+	groupNaming           string                  // what 频道顺序与显示 takes a group name for: a modeGroup.key
+	groupDraft            string
+	groupBox              ui.Handle
 	dyDock                dockLayout
 	biliSidebar           dockLayout
 	edge                  modeDock            // the mode switcher out of the window's left edge
