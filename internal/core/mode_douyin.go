@@ -60,6 +60,7 @@ type dyAPI interface {
 	PostsFrom(secUID string, cursor int64) dy.Pager[dy.Video]
 	PostsNewer(secUID string, afterMs, ceilMs, hintSpanMs int64) func() ([]dy.Video, bool, error)
 	SetFollowed(uid, secUID string, on bool) (int, error)
+	Watched(id, authorUID string, awemeType int) error
 	PublishComment(req dy.PublishCommentReq) (dy.Comment, error)
 	Chats() ([]dy.Chat, error)
 	ShareFriends() ([]dy.Sharee, error)
@@ -150,6 +151,9 @@ type dyMode struct {
 	emojiList      []dy.Emoji
 	emojiMap       map[string]string
 	emojiFetchedAt time.Time
+
+	watchedMu   sync.Mutex
+	watchedPlay string // the play last told to Douyin, its session and video
 
 	searchTurn       sync.Mutex // held by a search's requests after its first
 	usersVerifyUntil atomic.Int64
@@ -1906,8 +1910,14 @@ func (m *dyMode) Interact(_ context.Context, in Interaction) (PlayActions, error
 }
 
 // Report tells Douyin the video was watched, which its 观看历史 keeps.
+// dyWatchedAfterSec is how far played a video counts as watched, as on the desktop.
+const dyWatchedAfterSec = 2
+
+// Report tells Douyin a video was watched, once a play. One swiped past says
+// nothing: told as watched too, it taught 推荐 what the viewer had passed over
+// just as what they had seen through (#1713). Reports come one at a time.
 func (m *dyMode) Report(_ context.Context, r ProgressReport) error {
-	if !m.signedIn() || strings.HasPrefix(r.ID, "live:") {
+	if !m.signedIn() || strings.HasPrefix(r.ID, "live:") || (r.PositionSec < dyWatchedAfterSec && !r.Finished) {
 		return nil
 	}
 	id := r.ID
@@ -1918,7 +1928,17 @@ func (m *dyMode) Report(_ context.Context, r ProgressReport) error {
 	if !ok {
 		return nil
 	}
-	return m.c.Watched(v.ID, v.AuthorUID, v.AwemeType)
+	play := r.SessionID + "|" + v.ID
+	m.watchedMu.Lock()
+	defer m.watchedMu.Unlock()
+	if play == m.watchedPlay {
+		return nil
+	}
+	if err := m.api().Watched(v.ID, v.AuthorUID, v.AwemeType); err != nil {
+		return err // the play's next report tells it again
+	}
+	m.watchedPlay = play
+	return nil
 }
 
 func (m *dyMode) Auth(context.Context) AuthState {

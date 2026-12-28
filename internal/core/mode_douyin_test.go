@@ -303,6 +303,8 @@ func TestShortCommentImages(t *testing.T) {
 }
 
 type fakeDYAPI struct {
+	watched         []string
+	watchedErr      error
 	chats           []dy.Chat
 	chatsCalls      int
 	recommend       []dy.Video
@@ -537,6 +539,11 @@ func (f *fakeDYAPI) SendDirectMessage(ch dy.Chat, text string) (dy.Message, erro
 		return dy.Message{}, f.sendDMErr
 	}
 	return dy.Message{Mine: true, Text: text}, nil
+}
+
+func (f *fakeDYAPI) Watched(id, _ string, _ int) error {
+	f.watched = append(f.watched, id)
+	return f.watchedErr
 }
 
 func (f *fakeDYAPI) PublishComment(req dy.PublishCommentReq) (dy.Comment, error) {
@@ -980,6 +987,7 @@ func (f *tracingDYAPI) ShareFriends() ([]dy.Sharee, error) {
 func (f *tracingDYAPI) ShareTo(dy.Video, dy.Sharee, bool) error {
 	return errors.New("unused")
 }
+func (f *tracingDYAPI) Watched(string, string, int) error { return errors.New("unused") }
 func (f *tracingDYAPI) SendDirectMessage(dy.Chat, string) (dy.Message, error) {
 	return dy.Message{}, errors.New("unused")
 }
