@@ -221,7 +221,7 @@ func New(cfg Config) *Client {
 	c.directTr = netproxy.NewTransport(nil)
 	c.directTr.DialTLSContext = tolerantDialTLS(nil)
 	c.directTr.ForceAttemptHTTP2 = true // a custom TLS dial turns HTTP/2 off otherwise
-	c.api = &http.Client{Transport: relayTransport{c, netproxy.WithReleaseMirror(c.tr)}, Timeout: apiTimeout}
+	c.api = &http.Client{Transport: relayTransport{c, netproxy.WithReleaseMirror(c.tr)}, Timeout: apiTimeout, CheckRedirect: checkAPIRedirect}
 	c.media = &http.Client{Transport: relayTransport{c, &mediaRoundTripper{c: c}}}
 	c.liveMedia = &http.Client{Transport: relayTransport{c, &mediaRoundTripper{c: c, proxyFirst: true}}}
 	return c
@@ -1616,6 +1616,23 @@ func parseDanmaku(raw json.RawMessage) string {
 
 // ---------------------------------------------------------------- Images & subtitles
 
+func isDoubanImageHost(u *url.URL) bool {
+	host := strings.ToLower(u.Hostname())
+	return host == "doubanio.com" || strings.HasSuffix(host, ".doubanio.com")
+}
+
+func checkAPIRedirect(req *http.Request, via []*http.Request) error {
+	if len(via) >= 10 { // net/http's default redirect limit
+		return errors.New("stopped after 10 redirects")
+	}
+	// net/http fills Referer with the previous URL. Only the initial request
+	// tells us whether the source actually supplied its own Referer.
+	if isDoubanImageHost(req.URL) && via[0].Header.Get("Referer") == "" {
+		req.Header.Set("Referer", doubanReferer)
+	}
+	return nil
+}
+
 func (c *Client) FetchImage(ctx context.Context, rawURL string, headers map[string]string) ([]byte, error) {
 	rawURL = strings.TrimSpace(rawURL)
 	if strings.HasPrefix(rawURL, "data:") {
@@ -1637,13 +1654,28 @@ func (c *Client) FetchImage(ctx context.Context, rawURL string, headers map[stri
 	if len(inlineHeaders) > 0 {
 		headers = mergeHeaders(inlineHeaders, headers)
 	}
-	if u, err := url.Parse(rawURL); err == nil {
-		host := strings.ToLower(u.Hostname())
-		if (host == "doubanio.com" || strings.HasSuffix(host, ".doubanio.com")) && !hasHeader(headers, "Referer") {
-			headers = mergeHeaders(headers, map[string]string{"Referer": doubanReferer})
-		}
+	u, err := url.Parse(rawURL)
+	if err != nil {
+		return nil, err
+	}
+	douban := isDoubanImageHost(u)
+	if douban && !hasHeader(headers, "Referer") {
+		headers = mergeHeaders(headers, map[string]string{"Referer": doubanReferer})
 	}
 	data, _, err := c.do(ctx, http.MethodGet, rawURL, nil, headers, DefaultUserAgent, maxImageBytes)
+	// Douban's public JPG can return a 200 HTML page even with the right
+	// Referer. Its WebP rendition uses the same host, size and photo ID.
+	publicPhoto := douban && strings.HasPrefix(u.Path, "/view/photo/") && strings.Contains(u.Path, "/public/")
+	if err != nil || !publicPhoto || isImageMagic(data) {
+		return data, err
+	}
+	if stem, ok := strings.CutSuffix(u.Path, ".jpg"); ok {
+		u.Path = stem + ".webp"
+		data, _, err = c.do(ctx, http.MethodGet, u.String(), nil, headers, DefaultUserAgent, maxImageBytes)
+	}
+	if err == nil && !isImageMagic(data) {
+		return nil, errors.New("tvbox: invalid Douban poster")
+	}
 	return data, err
 }
 

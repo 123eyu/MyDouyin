@@ -14,15 +14,21 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
 import androidx.core.view.drawToBitmap
+import coil3.request.ErrorResult
+import coil3.request.ImageRequest
+import coil3.request.SuccessResult
 import dev.margbug.mydouyin.tv.core.CoreClient
 import dev.margbug.mydouyin.tv.core.CoreEndpoint
 import dev.margbug.mydouyin.tv.image.CoverImages
+import dev.margbug.mydouyin.tv.image.HeifDecodeException
 import dev.margbug.mydouyin.tv.ui.theme.TvColors
+import kotlinx.coroutines.runBlocking
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import okio.Buffer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -47,11 +53,13 @@ class CoverFallbackTest {
 
     @Test fun onlyCoreImagesGetOneJpegRetry() {
         val url = "/api/v1/image?source=hongguo&url=https%3A%2F%2Fcdn.test%2Fa%3Fformat%3Djpeg"
-        val retry = requireNotNull(jpegFallbackCoverUrl(url))
+        assertNull(jpegFallbackCoverUrl(url, java.net.SocketTimeoutException()))
+        val error = HeifDecodeException(IllegalArgumentException())
+        val retry = requireNotNull(jpegFallbackCoverUrl(url, error))
         assertEquals("$url&format=jpeg", retry)
-        assertNull(jpegFallbackCoverUrl(retry))
-        assertNull(jpegFallbackCoverUrl("$url&format=JPG&size=2"))
-        assertNull(jpegFallbackCoverUrl("https://cdn.test/cover.heic"))
+        assertNull(jpegFallbackCoverUrl(retry, error))
+        assertNull(jpegFallbackCoverUrl("$url&format=JPG&size=2", error))
+        assertNull(jpegFallbackCoverUrl("https://cdn.test/cover.heic", error))
     }
 
     @Test fun loaderRetiresLegacyCoverCache() {
@@ -66,6 +74,27 @@ class CoverFallbackTest {
             compose.waitUntil(60_000) { !old.exists() }
         } finally {
             loader.shutdown()
+        }
+    }
+
+    @Test fun corruptPosterDoesNotPoisonNextLoad() {
+        MockWebServer().use { server ->
+            server.start()
+            val client = CoreClient(CoreEndpoint(apiBaseUrl = server.url("/").toString()))
+            val loader = CoverImages.loader(compose.activity, client)
+            val url = server.url("/api/v1/image?source=tvbox&url=https%3A%2F%2Fimg9.doubanio.com%2Fp.jpg")
+            val request = ImageRequest.Builder(compose.activity).data(url.toString()).size(16, 16).build()
+            val jpeg = Buffer()
+            Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.JPEG, 95, jpeg.outputStream())
+            server.enqueue(MockResponse().setHeader("Content-Type", "image/jpeg").setBody("<html>blocked</html>"))
+            server.enqueue(MockResponse().setHeader("Content-Type", "image/jpeg").setBody(jpeg))
+            try {
+                assertTrue(runBlocking { loader.execute(request) } is ErrorResult)
+                assertTrue(runBlocking { loader.execute(request) } is SuccessResult)
+                assertEquals(2, server.requestCount)
+            } finally {
+                loader.shutdown()
+            }
         }
     }
 

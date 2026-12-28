@@ -1186,9 +1186,9 @@ func (t *tvboxMode) SearchFiltered(ctx context.Context, q, cursor string, filter
 func (t *tvboxMode) Image(ctx context.Context, raw string) ([]byte, string, bool, error) {
 	data, err := t.svc.FetchImage(ctx, raw, nil)
 	if err != nil {
-		return nil, "", false, ErrUpstream(err)
+		return nil, "", false, err
 	}
-	return data, http.DetectContentType(data), true, nil
+	return data, hgImageType(data), true, nil
 }
 
 // Recent is MyTV's own history, the desktop's when a companion synced it.

@@ -16,17 +16,22 @@ import coil3.disk.DiskCache
 import coil3.fetch.SourceFetchResult
 import coil3.gif.AnimatedImageDecoder
 import coil3.gif.GifDecoder
+import coil3.intercept.Interceptor
 import coil3.memory.MemoryCache
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
+import coil3.request.ErrorResult
 import coil3.request.ImageRequest
 import coil3.request.Options
 import coil3.request.crossfade
 import coil3.size.pxOrElse
 import dev.margbug.mydouyin.tv.core.CoreClient
 import dev.margbug.mydouyin.tv.ui.detectIsTvDevice
+import java.io.IOException
 import java.nio.ByteBuffer
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import okhttp3.Dispatcher
 import okhttp3.OkHttpClient
 import okio.BufferedSource
@@ -105,8 +110,23 @@ object CoverImages {
             runCatching { oldDir.deleteRecursively() }
         }
         val http = coverHttp(client)
+        val disk by lazy {
+            DiskCache.Builder()
+                .directory(context.cacheDir.resolve(DISK_CACHE_DIR).toOkioPath())
+                .maxSizeBytes(192L * 1024 * 1024)
+                .build()
+        }
         return ImageLoader.Builder(context)
             .components {
+                add(Interceptor { chain ->
+                    val result = chain.proceed()
+                    // Coil commits the response before decoding. A bad body must not survive a refresh.
+                    if (result is ErrorResult && chain.request.data is String) {
+                        val key = chain.request.diskCacheKey ?: chain.request.data.toString()
+                        withContext(Dispatchers.IO) { disk.remove(key) }
+                    }
+                    result
+                })
                 if (Build.VERSION.SDK_INT >= 28) add(HeifDecoder.Factory())
                 // Animated comment stickers and emotes; static images still take the default decoder.
                 if (Build.VERSION.SDK_INT >= 28) add(AnimatedImageDecoder.Factory()) else add(GifDecoder.Factory())
@@ -117,12 +137,7 @@ object CoverImages {
                     .maxSizeBytes(memoryCacheBytes(context))
                     .build()
             }
-            .diskCache {
-                DiskCache.Builder()
-                    .directory(context.cacheDir.resolve(DISK_CACHE_DIR).toOkioPath())
-                    .maxSizeBytes(192L * 1024 * 1024)
-                    .build()
-            }
+            .diskCache { disk }
             .crossfade(true)
             .build()
             .also { current = it }
@@ -187,6 +202,8 @@ object CoverImages {
     }
 }
 
+internal class HeifDecodeException(cause: Exception) : IOException("HEIF decode failed", cause)
+
 /** Coil's own StaticImageDecoder only starts at API 29. */
 @RequiresApi(28)
 class HeifDecoder(private val source: ImageSource, private val options: Options) : Decoder {
@@ -201,7 +218,7 @@ class HeifDecoder(private val source: ImageSource, private val options: Options)
             return decodeBitmap(bytes, ImageDecoder.ALLOCATOR_SOFTWARE)
         } catch (e: Exception) {
             CoverImages.disableHeif(e)
-            throw e
+            throw HeifDecodeException(e)
         }
     }
 
