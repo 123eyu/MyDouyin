@@ -1003,7 +1003,7 @@ private fun StageGestures(
     }
 }
 
-/** 抖音's authors, and a plugin's whose cards name them with the token their page needs (推特, #1402). */
+/** 抖音's and TikTok's authors, and a plugin's whose cards name them with the token their page needs (推特, #1402). */
 internal fun canOpenCreatorPage(session: PlaySession?, card: MediaCard?): Boolean =
     canOpenDouyinCreatorPage(session, card) ||
         (session?.authorId?.ifEmpty { null } ?: card?.creatorAuthorId.orEmpty()).isNotEmpty() &&

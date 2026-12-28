@@ -1597,7 +1597,7 @@ private fun BottomDrawer(
                             val followLabel = listOf(if (s.actions.followed) "已关注" else "关注", s.author).filter { it.isNotEmpty() }.joinToString(" ")
                             item { PillButton(followLabel, { vm.interact(InteractAction.FOLLOW) }, selected = s.actions.followed) }
                         }
-                        if (s.source == Mode.DOUYIN && vm.authorIdOf(s).isNotEmpty()) {
+                        if (canOpenCreatorPage(s, vm.playbackQueue?.current)) {
                             item { PillButton("进入作者主页", { vm.openCurrentPlayerCreator() }, leading = Glyph.User) }
                         }
                         if (s.cover.isNotBlank()) {
@@ -2160,7 +2160,7 @@ private fun InfoPanel(
 
 internal fun canOpenCreatorPage(session: PlaySession?, card: MediaCard?): Boolean {
     val source = session?.source ?: card?.source ?: return false
-    if (source != Mode.DOUYIN) return false
+    if (source != Mode.DOUYIN && source != Mode.TIKTOK) return false
     val authorId = session?.authorId?.ifEmpty { null } ?: card?.creatorAuthorId.orEmpty()
     return authorId.isNotEmpty()
 }
