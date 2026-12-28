@@ -398,6 +398,13 @@ final class LongPlayerViewController: UIViewController {
         return detail.routes[selectedRouteIndex].episodes
     }
 
+    /// The route marked as playing: none while a plugin plays a line that is no route's, so that 智能优选 can be
+    /// gone back to (#1757).
+    private var playingRouteIndex: Int {
+        if card.source.isPlugin, let routes = session?.routes, !routes.isEmpty, !routes.contains(where: \.active) { return -1 }
+        return selectedRouteIndex
+    }
+
     /// Routes to switch between: the session's (with the active one marked), else the detail's.
     private var routeOptions: [MediaRoute] {
         if let session, !session.routes.isEmpty {
@@ -3685,7 +3692,7 @@ final class LongPlayerViewController: UIViewController {
         ])
 
         for (idx, route) in routes.enumerated() {
-            let selected = idx == selectedRouteIndex
+            let selected = idx == playingRouteIndex
             let label = route.qualityHint.isEmpty ? route.name : "\(route.name) · \(route.qualityHint)"
             let btn = UIButton(type: .system)
             var cfg = UIButton.Configuration.filled()
@@ -5788,7 +5795,7 @@ final class LongPlayerViewController: UIViewController {
         let sheet = UIAlertController(title: "切换播放线路", message: nil, preferredStyle: .actionSheet)
         sheet.overrideUserInterfaceStyle = store.settings.appearance.resolvedInterfaceStyle
         for (idx, route) in routes.enumerated() {
-            let active = idx == selectedRouteIndex
+            let active = idx == playingRouteIndex
             let detailSuffix = route.qualityHint.isEmpty ? "" : " · \(route.qualityHint)"
             let title = "\(route.name)\(detailSuffix)\(active ? " ✓" : "")"
             sheet.addAction(UIAlertAction(title: title, style: .default) { [weak self] _ in
@@ -5806,10 +5813,10 @@ final class LongPlayerViewController: UIViewController {
 
     private func selectRoute(at index: Int) {
         let routes = playableRoutes
-        guard routes.indices.contains(index), index != selectedRouteIndex else { return }
+        guard routes.indices.contains(index), index != playingRouteIndex else { return }
         selectedRouteIndex = index
         let route = routes[index]
-        engine.reopen({ $0.routeId = route.id; $0.episodeId = "" }, keepPosition: true)
+        engine.switchRoute(route.id)
         refreshStageContent()
         rebuildInfoTab()
         ToastPresenter.show("已切换线路：\(route.name)", in: self)
@@ -5896,7 +5903,7 @@ final class LongPlayerViewController: UIViewController {
         let sheetVC = LongPlayerPickerSheetController(
             initialSegment: initialSegment,
             qualities: qualities.isEmpty ? [selectedQualityLabel] : qualities.map(\.label),
-            selectedQuality: selectedQualityLabel,
+            selectedQualityIndex: qualities.isEmpty ? 0 : qualities.firstIndex(where: \.active),
             audioQualities: audioQualities.map(\.label),
             selectedAudioQuality: audioQualities.first(where: \.active)?.label ?? "",
             audioTracks: audioTrackLabels,
@@ -5904,7 +5911,7 @@ final class LongPlayerViewController: UIViewController {
             subtitleLabels: subtitleLabels,
             selectedSubtitleIndex: selectedSubtitleIdx,
             routes: routes,
-            selectedRouteIndex: selectedRouteIndex,
+            selectedRouteIndex: playingRouteIndex,
             episodes: currentEpisodes,
             selectedEpisodeIndex: episodeIndex,
             accent: accentColor,
@@ -6112,11 +6119,11 @@ final class LongPlayerViewController: UIViewController {
         let sheetVC = LongPlayerPickerSheetController(
             initialSegment: 1,
             qualities: (session?.qualities ?? []).isEmpty ? [selectedQualityLabel] : (session?.qualities ?? []).map(\.label),
-            selectedQuality: selectedQualityLabel,
+            selectedQualityIndex: (session?.qualities ?? []).isEmpty ? 0 : session?.qualities.firstIndex(where: \.active),
             audioQualities: (session?.audioQualities ?? []).map(\.label),
             selectedAudioQuality: session?.audioQualities.first(where: \.active)?.label ?? "",
             routes: routeOptions,
-            selectedRouteIndex: selectedRouteIndex,
+            selectedRouteIndex: playingRouteIndex,
             episodes: season.episodes,
             selectedEpisodeIndex: currentIdx,
             accent: accentColor,
@@ -6134,10 +6141,10 @@ final class LongPlayerViewController: UIViewController {
                 ToastPresenter.show("音质切换为 \(quality.label)", in: self)
             },
             onSelectRoute: { [weak self] rIdx in
-                guard let self, self.routeOptions.indices.contains(rIdx), rIdx != self.selectedRouteIndex else { return }
+                guard let self, self.routeOptions.indices.contains(rIdx), rIdx != self.playingRouteIndex else { return }
                 let route = self.routeOptions[rIdx]
                 self.selectedRouteIndex = rIdx
-                self.engine.reopen({ $0.routeId = route.id; $0.episodeId = "" }, keepPosition: true)
+                self.engine.switchRoute(route.id)
                 self.refreshStageContent()
                 self.rebuildInfoTab()
                 ToastPresenter.show("已切换线路：\(route.name)", in: self)
@@ -6543,7 +6550,7 @@ final class LongPlayerPickerSheetController: UIViewController {
     private let stack = UIStackView()
 
     private let qualities: [String]
-    private var selectedQuality: String
+    private let selectedQualityIndex: Int?
     private let audioQualities: [String]
     private let selectedAudioQuality: String
     private let audioTracks: [String]
@@ -6558,7 +6565,7 @@ final class LongPlayerPickerSheetController: UIViewController {
     private let interfaceStyle: UIUserInterfaceStyle
     var batchDownload: EpisodeBatchDownloadSheetController?
     private let batchButton = UIButton(type: .system)
-    private weak var currentEpisodeButton: UIButton?
+    private weak var currentButton: UIButton?
     /// The sheet settles on its height while it comes up, so the playing episode is centred until it has.
     private var hasAppeared = false
 
@@ -6572,7 +6579,7 @@ final class LongPlayerPickerSheetController: UIViewController {
     init(
         initialSegment: Int,
         qualities: [String],
-        selectedQuality: String,
+        selectedQualityIndex: Int?,
         audioQualities: [String],
         selectedAudioQuality: String,
         audioTracks: [String] = [],
@@ -6593,7 +6600,7 @@ final class LongPlayerPickerSheetController: UIViewController {
         onSelectEpisode: @escaping (Int) -> Void
     ) {
         self.qualities = qualities
-        self.selectedQuality = selectedQuality
+        self.selectedQualityIndex = selectedQualityIndex
         self.audioQualities = audioQualities
         self.selectedAudioQuality = selectedAudioQuality
         self.audioTracks = audioTracks
@@ -6710,6 +6717,7 @@ final class LongPlayerPickerSheetController: UIViewController {
 
     private func rebuild() {
         stack.arrangedSubviews.forEach { $0.removeFromSuperview() }
+        currentButton = nil
         batchButton.isHidden = batchDownload == nil || segmented.selectedSegmentIndex != 1
         if segmented.selectedSegmentIndex == 0 {
             let qTitle = UILabel()
@@ -6719,9 +6727,13 @@ final class LongPlayerPickerSheetController: UIViewController {
             stack.addArrangedSubview(qTitle)
 
             for (idx, q) in qualities.enumerated() {
-                let active = q == selectedQuality
+                let active = idx == selectedQualityIndex
                 let btn = makeOptionRow(title: q, subtitle: active ? "当前选择" : "", active: active)
                 btn.tag = idx
+                if active {
+                    btn.accessibilityTraits.insert(.selected)
+                    currentButton = btn
+                }
                 btn.addTarget(self, action: #selector(didPickQuality(_:)), for: .touchUpInside)
                 stack.addArrangedSubview(btn)
             }
@@ -6822,7 +6834,7 @@ final class LongPlayerPickerSheetController: UIViewController {
                         btn.tag = ep.index
                         if active {
                             btn.accessibilityTraits.insert(.selected)
-                            currentEpisodeButton = btn
+                            currentButton = btn
                         }
                         btn.heightAnchor.constraint(equalToConstant: 44).isActive = true
                         btn.addTarget(self, action: #selector(didPickEpisode(_:)), for: .touchUpInside)
@@ -6858,26 +6870,27 @@ final class LongPlayerPickerSheetController: UIViewController {
     @objc private func didChangeSegment() {
         headerTitleLabel.text = segmented.selectedSegmentIndex == 1 ? "选集 · 共 \(episodes.count) 集" : "播放设置"
         rebuild()
-        showCurrentEpisode()
+        showCurrent()
     }
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        if !hasAppeared { showCurrentEpisode() }
+        if !hasAppeared { showCurrent() }
     }
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
-        showCurrentEpisode()
+        showCurrent()
         hasAppeared = true
     }
 
-    /// Opens 选集 at the episode playing, in the middle of the sheet (#1476); the settings open at their top.
-    private func showCurrentEpisode() {
+    /// Opens 选集 at the episode playing (#1476), and a plugin's 30-odd lines at the one playing (#1757), in the middle
+    /// of the sheet. A short list stays at its top.
+    private func showCurrent() {
         // The view's own pass comes before the stack's and the row's.
-        for v in [scrollView, stack, currentEpisodeButton?.superview] { v?.layoutIfNeeded() }
+        for v in [scrollView, stack, currentButton?.superview] { v?.layoutIfNeeded() }
         var y: CGFloat = 0
-        if segmented.selectedSegmentIndex == 1, let button = currentEpisodeButton {
+        if let button = currentButton {
             y = button.convert(button.bounds, to: scrollView).midY - scrollView.bounds.height / 2
         }
         let end = max(0, scrollView.contentSize.height - scrollView.bounds.height)
@@ -6886,7 +6899,6 @@ final class LongPlayerPickerSheetController: UIViewController {
 
     @objc private func didPickQuality(_ sender: UIButton) {
         guard qualities.indices.contains(sender.tag) else { return }
-        selectedQuality = qualities[sender.tag]
         onSelectQuality(sender.tag)
         dismiss(animated: true)
     }

@@ -573,6 +573,18 @@ final class PlaybackEngine: NSObject {
         reopen({ $0.quality = quality.id }, keepPosition: true)
     }
 
+    /// Switches to a route. A plugin's qualities are its lines, which the core puts before the route: the one picked
+    /// before would go on playing (#1516, #1757).
+    func switchRoute(_ id: String) {
+        guard let card = request?.card else { return }
+        if card.source.isPlugin { store.forgetPickedQuality(for: card) }
+        reopen({
+            $0.routeId = id
+            $0.episodeId = ""
+            if card.source.isPlugin { $0.quality = "" }
+        }, keepPosition: true)
+    }
+
     private func attach(_ session: PlaySessionData, startAt: Int?) {
         var next = state
         next.session = session

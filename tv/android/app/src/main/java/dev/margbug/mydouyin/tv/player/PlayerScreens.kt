@@ -76,6 +76,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -1556,12 +1557,29 @@ private fun BottomDrawer(
             )
         } else if (activeTab == DrawerTab.SKIP) {
             SkipPanel(vm, s)
-        } else {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(4.dp), modifier = if (isTv) Modifier.focusRestorer() else Modifier) {
+        } else key(activeTab) {
+            // A plugin may list 35 lines (#1757): they open at the one playing.
+            val playing = when (activeTab) {
+                DrawerTab.ROUTES -> s.routes.indexOfFirst { it.active }
+                DrawerTab.QUALITY -> s.qualities.indexOfFirst { it.active }
+                else -> -1
+            }
+            val playingFocus = remember { FocusRequester() }
+            fun focusPlaying(i: Int) = if (isTv && i == playing) Modifier.focusRequester(playingFocus) else Modifier
+            LazyRow(
+                state = rememberLazyListState(initialFirstVisibleItemIndex = playing.coerceAtLeast(0)),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                contentPadding = PaddingValues(4.dp),
+                modifier = when {
+                    !isTv -> Modifier
+                    playing >= 0 -> Modifier.focusRestorer(playingFocus)
+                    else -> Modifier.focusRestorer()
+                },
+            ) {
                 when (activeTab) {
                     DrawerTab.EPISODES, DrawerTab.COLLECTION, DrawerTab.CHAPTERS, DrawerTab.COMMENTS, DrawerTab.INTRO, DrawerTab.SKIP -> Unit
-                    DrawerTab.ROUTES -> itemsIndexed(s.routes, key = { i, r -> "${r.id}:$i" }) { _, r -> PillButton(r.name, { vm.switchRoute(r.id); picked() }, selected = r.active) }
-                    DrawerTab.QUALITY -> itemsIndexed(s.qualities, key = { i, q -> "${q.id}:$i" }) { _, q -> PillButton(q.label, { vm.switchQuality(q.id); picked() }, selected = q.active) }
+                    DrawerTab.ROUTES -> itemsIndexed(s.routes, key = { i, r -> "${r.id}:$i" }) { i, r -> PillButton(r.name, { vm.switchRoute(r.id); picked() }, focusPlaying(i), selected = r.active) }
+                    DrawerTab.QUALITY -> itemsIndexed(s.qualities, key = { i, q -> "${q.id}:$i" }) { i, q -> PillButton(q.label, { vm.switchQuality(q.id); picked() }, focusPlaying(i), selected = q.active) }
                     DrawerTab.AUDIO_QUALITY -> itemsIndexed(s.audioQualities, key = { i, q -> "${q.id}:$i" }) { _, q -> PillButton(q.label, { if (!q.active) vm.switchAudioQuality(q.id); picked() }, selected = q.active) }
                     DrawerTab.AUDIO_TRACK -> itemsIndexed(effectiveAudioTracks, key = { i, t -> "${t.id}:$i" }) { _, t -> PillButton(t.label, { if (!t.active) vm.switchAudioTrack(t.id); picked() }, selected = t.active) }
                     DrawerTab.SPEED -> items(PlaybackController.SPEEDS) { sp ->
