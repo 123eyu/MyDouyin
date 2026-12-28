@@ -64,11 +64,12 @@ final class Wave1PlayerLiveHongguoTests: XCTestCase {
             XCTAssertFalse(vc.isDramaControlsHidden, "second single tap restores control chrome")
             XCTAssertFalse(vc.isCurrentPagePaused)
 
-            // Bottom quick-action control bar exposes all 6 controls without overlap.
+            // Bottom quick-action control bar exposes all 7 controls without overlap.
             let bar = try XCTUnwrap(findView(id: "shortFeed.dramaControlBar", in: vc.view))
             XCTAssertFalse(bar.isHidden)
             let ids = [
                 "shortFeed.dramaPlayPause",
+                "shortFeed.dramaLock",
                 "shortFeed.dramaDanmakuToggle",
                 "shortFeed.dramaDanmakuSettings",
                 "shortFeed.dramaQuality",
@@ -188,6 +189,36 @@ final class Wave1PlayerLiveHongguoTests: XCTestCase {
         feed.scrollToPage(0, animated: false)
         await waitFor("and so the first one again", in: window) { rate() == 1.25 && pill()?.title(for: .normal) == "1.25x" }
         XCTAssertEqual(harness.store.settings.defaultSpeed, 1.25)
+    }
+
+    /// #1736: 锁屏 is over the picture; locked, nothing but the unlock key takes a touch, and the shell stays away.
+    func testLockingTheFeedLeavesOnlyTheUnlockKey() async throws {
+        let harness = try DouyinHarness()
+        let drama = harness.repository.card(CoreMediaCard(source: .hongguo, id: "s1", title: "追光", aspect: "3:4", durationSec: 90, totalEpisodes: 45))
+        for (items, kind, key) in [([harness.card("a"), harness.card("b")], SwipeFeedKind.shortVideo, "shortFeed.lock"), ([drama], .dramaRecommend, "shortFeed.dramaLock")] {
+            let feed = ShortFeedViewController(items: items, kind: kind, embedded: true, store: harness.store, router: harness.router)
+            var shellHidden = false
+            feed.onCleanScreenChanged = { shellHidden = $0 }
+            let window = harness.show(feed)
+            defer { window.isHidden = true }
+            await waitFor("the feed", in: window) { self.findButton(id: key, in: feed.view)?.window != nil }
+            let at = { (x: CGFloat, y: CGFloat) in window.hitTest(CGPoint(x: x, y: y), with: nil) }
+            let feedTakes = at(195, 300)
+
+            try XCTUnwrap(findButton(id: key, in: feed.view)).sendActions(for: .touchUpInside)
+            XCTAssertTrue(feed.isScreenLocked && shellHidden && feed.isDramaControlsHidden)
+            XCTAssertFalse(feed.gestureRecognizerShouldBegin(UIPinchGestureRecognizer()))
+            window.layoutIfNeeded()
+            let shield = try XCTUnwrap(at(195, 300))
+            XCTAssertFalse(shield === feedTakes)
+            for y: CGFloat in [60, 500, 830] { XCTAssertTrue(at(350, y) === shield, "\(y)") }
+            let unlock = try XCTUnwrap(at(37, 422) as? UIButton)
+            XCTAssertEqual(unlock.accessibilityLabel, "解锁屏幕")
+
+            unlock.sendActions(for: .touchUpInside)
+            XCTAssertFalse(feed.isScreenLocked || shellHidden || feed.isDramaControlsHidden)
+            XCTAssertTrue(at(195, 300) === feedTakes)
+        }
     }
 
     func testDouyinShortVideoKeepsSingleTapPauseAndHidesDramaControlBar() throws {

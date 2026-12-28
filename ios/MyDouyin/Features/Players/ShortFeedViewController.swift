@@ -173,6 +173,10 @@ final class ShortFeedViewController: UIViewController {
     private let exitCleanScreenButton = UIButton(type: .system)
     private var exitCleanScreenBottomConstraint: NSLayoutConstraint!
 
+    /// 锁屏 (#1736): over the whole feed while it is locked.
+    private var lockShield: ShortFeedLockShield?
+    var isScreenLocked: Bool { lockShield != nil }
+
     // Gestures
     private var pinchGesture: UIPinchGestureRecognizer!
     private var pinchDidTrigger = false
@@ -384,16 +388,48 @@ final class ShortFeedViewController: UIViewController {
         }
     }
 
+    /// Hides the controls and the shell, and takes every touch until the key that comes up with a tap is pressed.
+    func lockScreen() {
+        guard !isScreenLocked else { return }
+        endSpeedBoost()
+        let shield = ShortFeedLockShield { [weak self] in
+            self?.unlockScreen()
+            guard let self else { return }
+            ToastPresenter.show("已解锁屏幕", in: self)
+        }
+        shield.frame = view.bounds
+        shield.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        view.addSubview(shield)
+        lockShield = shield
+        shield.revealKey()
+        setControlsHidden(true)
+        onCleanScreenChanged?(true)
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        ToastPresenter.show("已锁定屏幕", in: self)
+    }
+
+    private func unlockScreen() {
+        guard let shield = lockShield else { return }
+        shield.removeFromSuperview()
+        lockShield = nil
+        setControlsHidden(false)
+        onCleanScreenChanged?(isCleanScreen)
+    }
+
+    private func setControlsHidden(_ hidden: Bool, animated: Bool = true) {
+        isDramaControlsHidden = hidden
+        updateDramaControlsChrome(animated: animated)
+        for case let cell as ShortFeedCell in collectionView.visibleCells {
+            cell.setDramaControlsHidden(hidden, animated: animated)
+        }
+    }
+
     func toggleDramaControlsVisibility(animated: Bool = true) {
         if isCleanScreen {
             setCleanScreen(false, showToast: false)
             return
         }
-        isDramaControlsHidden.toggle()
-        updateDramaControlsChrome(animated: animated)
-        for case let cell as ShortFeedCell in collectionView.visibleCells {
-            cell.setDramaControlsHidden(isDramaControlsHidden, animated: animated)
-        }
+        setControlsHidden(!isDramaControlsHidden, animated: animated)
     }
 
     /// Invokes the active page's single-tap surface action directly (for unit tests without waiting on debounce timers).
@@ -524,6 +560,7 @@ final class ShortFeedViewController: UIViewController {
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
         isVisible = false
+        unlockScreen()
         endSpeedBoost()
         pool.pauseAll()
         syncListenSession()
@@ -1018,11 +1055,11 @@ final class ShortFeedViewController: UIViewController {
                     to: self,
                     edgeWidth: 44,
                     allowFullWidth: { [weak self] gesture in
-                        guard let self, !self.embedded, !self.isCleanScreen, !self.isScrubbingActive, !self.scrubsSideways else { return false }
+                        guard let self, !self.embedded, !self.isScreenLocked, !self.isCleanScreen, !self.isScrubbingActive, !self.scrubsSideways else { return false }
                         return !self.isPointInBottomScrubberZone(gesture.location(in: self.view))
                     },
                     shouldBegin: { [weak self] gesture in
-                        guard let self, !self.embedded, !self.isCleanScreen, !self.isScrubbingActive else { return false }
+                        guard let self, !self.embedded, !self.isScreenLocked, !self.isCleanScreen, !self.isScrubbingActive else { return false }
                         let loc = gesture.location(in: self.view)
                         if loc.x > 44, self.picturesTake(gesture.velocity(in: self.view).x) { return false }
                         return !self.isPointInBottomScrubberZone(loc)
@@ -2640,6 +2677,7 @@ extension ShortFeedViewController: UICollectionViewDataSource, UICollectionViewD
         cell.onTapDramaQuality = { [weak self] anchor in
             self?.presentQualityPicker(from: anchor)
         }
+        cell.onLock = { [weak self] in self?.lockScreen() }
         cell.onTapSpeed = { [weak self] anchor in
             self?.presentSpeedPicker(from: anchor)
         }
@@ -2717,6 +2755,8 @@ extension ShortFeedViewController: UICollectionViewDataSource, UICollectionViewD
         }
 
         fitCover(of: cell, at: index)
+        // An episode that plays on by itself comes up as locked as the last.
+        if isScreenLocked { cell.setDramaControlsHidden(true, animated: false) }
 
         if let slotEngine = pool.engine(for: index) {
             cell.mountPlayer(slotEngine.videoView)
@@ -2924,7 +2964,8 @@ extension ShortFeedViewController: UICollectionViewDataSource, UICollectionViewD
 
 extension ShortFeedViewController: UIGestureRecognizerDelegate {
     func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
-        if isScrubbingActive { return false }
+        // The feed's own gestures see the touches on the lock's shield too.
+        if isScrubbingActive || isScreenLocked { return false }
 
         if gestureRecognizer === pinchGesture {
             return true
@@ -2984,6 +3025,7 @@ private final class ShortFeedCell: UICollectionViewCell {
     var onEnterCleanScreen: (() -> Void)?
     var onTapDramaQuality: ((UIView) -> Void)?
     var onTapSpeed: ((UIView) -> Void)?
+    var onLock: (() -> Void)?
     var onToggleLike: ((Bool?) -> Void)?
     var onOpenCreator: (() -> Void)?
     var onToggleFollow: (() -> Void)?
@@ -3078,7 +3120,8 @@ private final class ShortFeedCell: UICollectionViewCell {
     }
     private let danmakuToggleButton = UIButton(type: .custom)
     private let speedButton = UIButton(type: .custom)
-    /// 弹 and the speed, over a short video's caption; a drama has them in its control bar.
+    private let lockButton = UIButton(type: .custom)
+    /// 弹, the speed and 锁屏, over a short video's caption; a drama has them in its control bar.
     private let pillRow = UIStackView()
     private let authorButton = UIButton(type: .system)
     /// What follows the author, nil before the cell shows a video.
@@ -3110,6 +3153,7 @@ private final class ShortFeedCell: UICollectionViewCell {
     private let dramaBarPrimaryButton = UIButton(type: .system)
     /// 清屏 in one tap in 刷剧; a drama opened alone has it at the top.
     private let dramaCleanButton = UIButton(type: .system)
+    private let dramaLockButton = UIButton(type: .system)
 
     // Bottom hairline scrubber + drag-only centered clock pill
     private let scrubberContainer = ShortFeedScrubberContainerView()
@@ -3723,6 +3767,15 @@ private final class ShortFeedCell: UICollectionViewCell {
         )
         dramaCleanButton.addAction(UIAction { [weak self] _ in self?.onEnterCleanScreen?() }, for: .touchUpInside)
 
+        configureCompactIconButton(
+            dramaLockButton,
+            systemName: "lock.open",
+            size: 13.5,
+            accessibilityId: "shortFeed.dramaLock",
+            accessibilityLabel: "锁定屏幕"
+        )
+        dramaLockButton.addAction(UIAction { [weak self] _ in self?.onLock?() }, for: .touchUpInside)
+
         let spacer = UIView()
         spacer.isUserInteractionEnabled = false
         spacer.setContentHuggingPriority(.defaultLow, for: .horizontal)
@@ -3735,6 +3788,7 @@ private final class ShortFeedCell: UICollectionViewCell {
         dramaControlsStack.translatesAutoresizingMaskIntoConstraints = false
         dramaControlsStack.addArrangedSubview(dramaPlayPauseButton)
         dramaControlsStack.addArrangedSubview(dramaCleanButton)
+        dramaControlsStack.addArrangedSubview(dramaLockButton)
         dramaControlsStack.addArrangedSubview(spacer)
         dramaControlsStack.addArrangedSubview(dramaDanmakuToggleButton)
         dramaControlsStack.addArrangedSubview(dramaDanmakuSettingsButton)
@@ -3768,6 +3822,8 @@ private final class ShortFeedCell: UICollectionViewCell {
             dramaBarPrimaryButton.heightAnchor.constraint(equalToConstant: 36),
             dramaCleanButton.widthAnchor.constraint(greaterThanOrEqualToConstant: 32),
             dramaCleanButton.heightAnchor.constraint(equalToConstant: 36),
+            dramaLockButton.widthAnchor.constraint(greaterThanOrEqualToConstant: 30),
+            dramaLockButton.heightAnchor.constraint(equalToConstant: 36),
         ])
     }
 
@@ -4007,9 +4063,22 @@ private final class ShortFeedCell: UICollectionViewCell {
             speedButton.heightAnchor.constraint(equalToConstant: 32),
         ])
 
+        lockButton.setImage(ShortFeedLockShield.symbol("lock.open", size: 13), for: .normal)
+        lockButton.tintColor = .white
+        lockButton.backgroundColor = UIColor.black.withAlphaComponent(0.36)
+        lockButton.layer.cornerRadius = 16
+        lockButton.accessibilityIdentifier = "shortFeed.lock"
+        lockButton.accessibilityLabel = "锁定屏幕"
+        lockButton.addAction(UIAction { [weak self] _ in self?.onLock?() }, for: .touchUpInside)
+        NSLayoutConstraint.activate([
+            lockButton.widthAnchor.constraint(equalToConstant: 32),
+            lockButton.heightAnchor.constraint(equalToConstant: 32),
+        ])
+
         pillRow.spacing = 8
         pillRow.addArrangedSubview(danmakuToggleButton)
         pillRow.addArrangedSubview(speedButton)
+        pillRow.addArrangedSubview(lockButton)
         metaStack.addArrangedSubview(pillRow)
         metaStack.addArrangedSubview(captionStack)
         captionStack.axis = .vertical
@@ -6471,6 +6540,51 @@ private final class DramaEpisodeGridCell: UICollectionViewCell {
 // MARK: - Helpers
 
 @MainActor
+/// 锁屏 over the swipe player (#1736), as the long player's: a tap only brings up the key that unlocks, for 3.5 s.
+private final class ShortFeedLockShield: UIView {
+    private let key = UIButton(type: .custom)
+    private let onUnlock: () -> Void
+    private var hideKey: DispatchWorkItem?
+
+    static func symbol(_ name: String, size: CGFloat) -> UIImage? {
+        UIImage(systemName: name, withConfiguration: UIImage.SymbolConfiguration(pointSize: size, weight: .semibold))
+    }
+
+    init(onUnlock: @escaping () -> Void) {
+        self.onUnlock = onUnlock
+        super.init(frame: .zero)
+        accessibilityViewIsModal = true
+        key.setImage(Self.symbol("lock.fill", size: 16), for: .normal)
+        key.tintColor = .white
+        key.backgroundColor = UIColor.black.withAlphaComponent(0.55)
+        key.layer.cornerRadius = 21
+        key.accessibilityIdentifier = "shortFeed.unlock"
+        key.accessibilityLabel = "解锁屏幕"
+        key.translatesAutoresizingMaskIntoConstraints = false
+        key.addAction(UIAction { [weak self] _ in self?.onUnlock() }, for: .touchUpInside)
+        addSubview(key)
+        NSLayoutConstraint.activate([
+            key.leadingAnchor.constraint(equalTo: safeAreaLayoutGuide.leadingAnchor, constant: 16),
+            key.centerYAnchor.constraint(equalTo: centerYAnchor),
+            key.widthAnchor.constraint(equalToConstant: 42),
+            key.heightAnchor.constraint(equalToConstant: 42),
+        ])
+        addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(revealKey)))
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    @objc func revealKey() {
+        hideKey?.cancel()
+        key.isHidden = false
+        // With VoiceOver the key has to be there to be found.
+        guard !UIAccessibility.isVoiceOverRunning else { return }
+        let hide = DispatchWorkItem { [weak self] in self?.key.isHidden = true }
+        hideKey = hide
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3.5, execute: hide)
+    }
+}
+
 private final class ShortFeedPassThroughView: UIView {
     override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
         let hit = super.hitTest(point, with: event)

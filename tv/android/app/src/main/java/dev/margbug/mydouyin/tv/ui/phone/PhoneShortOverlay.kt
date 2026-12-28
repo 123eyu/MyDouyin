@@ -89,6 +89,7 @@ import dev.margbug.mydouyin.tv.ui.designsystem.PhoneTypography
 import dev.margbug.mydouyin.tv.ui.designsystem.overVideoSheetColor
 import dev.margbug.mydouyin.tv.ui.formatTime
 import dev.margbug.mydouyin.tv.ui.theme.LocalAccent
+import dev.margbug.mydouyin.tv.ui.theme.TvIcons
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
@@ -447,6 +448,7 @@ internal fun DramaBar(
     speed: Float,
     danmakuOn: Boolean,
     onPlayPause: () -> Unit,
+    onLock: () -> Unit,
     onDanmaku: () -> Unit,
     onOptions: () -> Unit,
     onQuality: (String) -> Unit,
@@ -461,11 +463,12 @@ internal fun DramaBar(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         BarKey(if (paused) PhoneIcons.Play else PhoneIcons.Pause, if (paused) "继续播放" else "暂停", onPlayPause)
+        BarKey(TvIcons.LockOpen, "锁定屏幕", onLock)
         Spacer(Modifier.weight(1f))
         if (session.danmaku.supported) {
             Box(
                 Modifier.fillMaxHeight().toggleable(value = danmakuOn, role = Role.Switch, onValueChange = { onDanmaku() })
-                    .semantics { contentDescription = "弹幕" }.padding(horizontal = 9.dp),
+                    .semantics { contentDescription = "弹幕" }.padding(horizontal = 6.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 PhoneText("弹", style = barStyle, color = if (danmakuOn) Color.White else Color(0x73FFFFFF), maxLines = 1)
@@ -504,7 +507,7 @@ private val barStyle = PhoneTypography.label.copy(fontSize = 13.sp, fontWeight =
 @Composable
 private fun BarKey(icon: ImageVector, description: String, onClick: () -> Unit) {
     Box(
-        Modifier.fillMaxHeight().width(36.dp).semantics { contentDescription = description }.clickable(role = Role.Button, onClick = onClick),
+        Modifier.fillMaxHeight().width(32.dp).semantics { contentDescription = description }.clickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         PhoneIcon(icon, null, Modifier.size(17.dp), tint = Color.White)
@@ -513,7 +516,7 @@ private fun BarKey(icon: ImageVector, description: String, onClick: () -> Unit) 
 
 @Composable
 private fun BarText(text: String, onClick: () -> Unit) {
-    Box(Modifier.fillMaxHeight().clickable(role = Role.Button, onClick = onClick).padding(horizontal = 9.dp), contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxHeight().clickable(role = Role.Button, onClick = onClick).padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
         PhoneText(text, style = barStyle, color = Color.White, maxLines = 1)
     }
 }

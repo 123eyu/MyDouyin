@@ -162,6 +162,7 @@ import dev.margbug.mydouyin.tv.ui.previousEpisodeInfo
 import dev.margbug.mydouyin.tv.ui.reservationOnly
 import dev.margbug.mydouyin.tv.ui.sleepTimerButtonLabel
 import dev.margbug.mydouyin.tv.ui.theme.LocalAccent
+import dev.margbug.mydouyin.tv.ui.theme.TvIcons
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
@@ -404,6 +405,10 @@ private fun ShortFeedContent(vm: AppViewModel, host: ShortFeedHost, slots: Short
     }
     fun toggleControls() {
         if (clean) setClean(false) else hidden = !hidden
+    }
+    fun lockScreen() {
+        lock = TouchLock.OPEN.iconTapped()
+        vm.showToast("已锁定屏幕")
     }
 
     val pool = rememberWarmPool(vm, queue?.cards, queue?.index, stepsEpisodes = vm.swipeStepsEpisodes)
@@ -738,6 +743,7 @@ private fun ShortFeedContent(vm: AppViewModel, host: ShortFeedHost, slots: Short
                 },
                 paused = userPaused || !pb.isPlaying && pb.player?.playWhenReady == false,
                 onPlayPause = ::playPause,
+                onLock = ::lockScreen,
                 modifier = Modifier.align(Alignment.BottomCenter),
                 dockRoom = if (host.embedded && vm.dockOverFeed() && !fullScreenButton) Modifier.aboveDock() else Modifier,
             )
@@ -804,10 +810,7 @@ private fun ShortFeedContent(vm: AppViewModel, host: ShortFeedHost, slots: Short
                         toggleClean = { setClean(!clean) },
                         underTabs = host.embedded && LocalTouchLayout.current == TouchLayout.Phone,
                         onDouyinShare = { douyinShareOpen = true },
-                        onLock = {
-                            lock = TouchLock.OPEN.iconTapped()
-                            vm.showToast("已锁定屏幕")
-                        },
+                        onLock = ::lockScreen,
                     ),
                     onDismiss = host.closeSheet,
                 )
@@ -1033,6 +1036,8 @@ private fun ShortBottomChrome(
     onRailRelease: () -> Unit,
     paused: Boolean,
     onPlayPause: () -> Unit,
+    /** 锁屏, over the picture again rather than in the sheet alone (#1736). */
+    onLock: () -> Unit,
     modifier: Modifier,
     /** Lifts the controls over the shell's dock; the shade behind them still runs to the bottom of the screen. */
     dockRoom: Modifier,
@@ -1083,6 +1088,7 @@ private fun ShortBottomChrome(
                         if (session.danmaku.supported && mode != ShortCellMode.LIVE) {
                             DanmakuToggle(vm.settings.danmakuEnabled) { vm.updateSettings { it.copy(danmakuEnabled = !it.danmakuEnabled) } }
                         }
+                        LockKey(onLock)
                         if (turn != null) TurnPills(turn, vm.playback)
                     }
                 }
@@ -1160,6 +1166,7 @@ private fun ShortBottomChrome(
                 speed = vm.playback.speed,
                 danmakuOn = vm.settings.danmakuEnabled,
                 onPlayPause = onPlayPause,
+                onLock = onLock,
                 onDanmaku = { vm.updateSettings { it.copy(danmakuEnabled = !it.danmakuEnabled) } },
                 onOptions = host.openOptions,
                 onQuality = { vm.switchQuality(it) },
@@ -1353,6 +1360,19 @@ private fun DanmakuToggle(on: Boolean, onToggle: () -> Unit) {
         contentAlignment = Alignment.Center,
     ) {
         PhoneText("弹", style = PhoneTypography.label.copy(fontSize = 13.5.sp), color = if (on) Color.White else Color(0x73FFFFFF), maxLines = 1)
+    }
+}
+
+/** 锁屏 (#1119) as the key it unlocks with, without a word: the pills stay one short line (#1736). */
+@Composable
+private fun LockKey(onLock: () -> Unit) {
+    Box(
+        Modifier.size(32.dp).clip(CircleShape).background(Color(0x5C000000)).border(1.dp, Color(0x52FFFFFF), CircleShape)
+            .semantics { contentDescription = "锁定屏幕" }
+            .clickable(role = Role.Button, onClick = onLock),
+        contentAlignment = Alignment.Center,
+    ) {
+        PhoneIcon(TvIcons.LockOpen, null, Modifier.size(16.dp), tint = Color.White)
     }
 }
 
