@@ -3190,6 +3190,10 @@ func (a *app) caption(c *ui.Context, p *page, s *slot, stageH, alpha float32, ac
 					a.toggleVideoSheet(s, sheetTabMix)
 				}
 			}
+			if !compact && a.mode == modeDouyin && s.v.Live == nil && s.v.Music.ID != "" {
+				ui.Box(c).Grow(1)
+				a.musicChip(c, s, &hovered)
+			}
 		})
 		a.ttEnsureAutoDesc(s)
 		bilingualCaption := a.isTikTok() && a.ttAutoTranslate && !compact
@@ -3204,8 +3208,7 @@ func (a *app) caption(c *ui.Context, p *page, s *slot, stageH, alpha float32, ac
 		if bilingualCaption && s.descShowTrans && ttDiffersFromOriginal(s.v.Desc, s.descTrans) {
 			stageH -= 42
 		}
-		music := a.mode == modeDouyin && s.v.Live == nil && s.v.Music.ID != ""
-		if !compact && (s.v.Mix.ID != "" || music) {
+		if !compact && s.v.Mix.ID != "" {
 			stageH -= 38
 		}
 		a.captionDesc(c, p, s, descText, a.isTikTok(), stageH, &hovered)
@@ -3229,7 +3232,7 @@ func (a *app) caption(c *ui.Context, p *page, s *slot, stageH, alpha float32, ac
 				a.toggleDescTranslation(s)
 			}
 		}
-		mix := func() {
+		if !compact && s.v.Mix.ID != "" {
 			m := s.v.Mix
 			text := "合集 · " + m.Name
 			if m.Episode > 0 {
@@ -3248,25 +3251,9 @@ func (a *app) caption(c *ui.Context, p *page, s *slot, stageH, alpha float32, ac
 				ui.Icon(c, iconLayers).Size(14, 14).TextColor(white)
 				ui.Text(c, tl(text)).FontSize(12.5).FontWeight(500).TextColor(white).SingleLine()
 			})
-			if music { // they share the row
-				b.Shrink(1).MinWidth(0).Margin(0)
-			}
 			if b.Clicked() { // 合集 beside the video, as the avatar opens TA的作品 (#266)
 				a.toggleVideoSheet(s, sheetTabMix)
 			}
-		}
-		switch {
-		case compact:
-		case music:
-			ui.Row(c.Key("mix-music")).Gap(10).AlignItems(ui.Center).Margin(4, 0, 0, 0).Children(func() {
-				if s.v.Mix.ID != "" {
-					mix()
-				}
-				ui.Box(c).Grow(1)
-				a.musicChip(c, s, &hovered)
-			})
-		case s.v.Mix.ID != "":
-			mix()
 		}
 	})
 	return hovered
