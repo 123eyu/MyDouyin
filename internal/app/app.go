@@ -4392,7 +4392,7 @@ func (a *app) skips(p *page, v dy.Video) bool {
 // 推荐 always leaves out what it showed before (feed_seen.go).
 func (a *app) filters(p *page) bool {
 	return a.skipsLive(p) || a.skipsAds(p) || a.orientIn(p) != dyOrientAny ||
-		len(a.dyf.rules.Keywords) > 0 && a.inPicks(p) ||
+		(len(a.dyf.rules.Keywords) > 0 || a.dyf.rules.AI != dy.AIFilterOff) && a.inPicks(p) ||
 		p != nil && (a.isFeed(p) || p.related != nil && a.dyf.rules.Related != dyRelatedFilter{})
 }
 
@@ -4705,13 +4705,16 @@ func (a *app) more(p *page) {
 					existing[id] = true
 				}
 			}
-			added, skipped, ruled := 0, 0, false
+			added, skipped, ruled, ai := 0, 0, false, 0
 			var shown []string
 			for _, v := range vs {
 				if skip, why := a.shouldFilterDouyinVideo(p, v); skip {
 					skipped++
 					p.skipRun++
 					ruled = ruled || (why != dySkipLive && why != dySkipAd)
+					if why == dySkipAI {
+						ai++
+					}
 					continue
 				}
 				if v.ID != "" && existing[v.ID] {
@@ -4778,6 +4781,9 @@ func (a *app) more(p *page) {
 					p.msg = "接连几批都是" + what + "，已先停下。再点一次左侧栏可刷新"
 					if ruled {
 						p.msg = "连续过滤条数过多，已暂停自动跳过，请检查推荐流过滤规则"
+						if ai == skipped {
+							p.msg = "接连刷到的都是 AI 作品，已先停下。再点一次左侧栏可刷新，或在设置里调低「不看 AI」"
+						}
 						a.toast = p.msg
 					}
 				}
