@@ -390,9 +390,12 @@ class PhoneBrowseUiTest {
         core.await { feedCalls.get() >= 2 && !vm.browseRefreshing }
         compose.onNodeWithText("B站视频0").assertIsDisplayed()
 
-        // 发现 again opens the platform switcher (iOS), not another reload.
+        // 发现 again goes back to the top and reloads, from anywhere in the list (#1755).
+        compose.onNode(hasScrollToIndexAction() and verticalScroll).performScrollToNode(hasText("B站视频10"))
         compose.onNodeWithText("发现").performClick()
-        compose.onNodeWithText("切换平台").assertIsDisplayed()
+        core.await { feedCalls.get() >= 3 && !vm.browseRefreshing }
+        compose.onNodeWithText("B站视频0").assertIsDisplayed()
+        compose.onNodeWithText("切换平台").assertDoesNotExist()
     }
 
     @Test

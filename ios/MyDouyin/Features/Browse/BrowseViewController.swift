@@ -656,47 +656,6 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
         updateCollectionViewInsets()
     }
 
-    /// Called by `MainShellController` when the user taps the already-selected Discover tab:
-    /// refreshes at index 0 or scrolls back to the first item in embedded swipe feeds, and scrolls
-    /// to top or refreshes in browse grids.
-    func scrollToTopOrRefreshActiveFeed() {
-        guard isViewLoaded else { return }
-        if let inbox { return inbox.refreshFromTop() }
-        if isShowingImmersiveSwipe {
-            guard let swipeVC = embeddedSwipeVC else {
-                if let key = currentFeedKey {
-                    pendingEmbeddedResetKey = key
-                    loadFeed(key, reset: true)
-                }
-                return
-            }
-            if swipeVC.currentPageIndex == 0 {
-                if let key = currentFeedKey {
-                    UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-                    pendingEmbeddedResetKey = key
-                    swipeVC.beginPullToRefreshVisual()
-                    loadFeed(key, reset: true)
-                }
-            } else {
-                UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                swipeVC.scrollToPage(0, animated: true)
-            }
-        } else {
-            let topOffsetY = -collectionView.contentInset.top
-            if collectionView.contentOffset.y > topOffsetY + 20 {
-                UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                collectionView.setContentOffset(CGPoint(x: 0, y: topOffsetY), animated: true)
-            } else {
-                if !refreshControl.isRefreshing {
-                    refreshControl.beginRefreshing()
-                    let refreshOffset = CGPoint(x: 0, y: topOffsetY - refreshControl.bounds.height)
-                    collectionView.setContentOffset(refreshOffset, animated: true)
-                }
-                handlePullToRefresh()
-            }
-        }
-    }
-
     // MARK: - Presentation B: Floating Transparent-to-Frosted Top Bar
 
     private func setupFloatingBrowseHeader() {
@@ -2857,7 +2816,8 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
         return .armedDoubleTap
     }
 
-    private func refreshActiveFeedAndScrollToTop() {
+    /// A second tap on the channel's tab (#1291) or a tap on the shell's 发现 while it shows (#1755).
+    func refreshActiveFeedAndScrollToTop() {
         guard isViewLoaded else { return }
         if let inbox { return inbox.refreshFromTop() }
         if isShowingImmersiveSwipe {

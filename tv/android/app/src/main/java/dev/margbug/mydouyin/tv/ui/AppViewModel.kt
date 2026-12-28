@@ -4828,10 +4828,17 @@ class AppViewModel internal constructor(
         resetComments()
     }
 
-    /** Pulled down on the embedded feed's first video: reload the channel and start it over from the top. */
+    /** Pulled down on the embedded feed's first video, or 发现 tapped on any: reload the channel and start it over from the top. */
     internal fun refreshEmbeddedShortFeed(feedKey: String) {
+        playbackQueue?.takeIf { it.feedKey == feedKey && it.index > 0 }?.let { stepQueue(-it.index) }
         embeddedIndex.remove(feedKey)
         refreshCurrentBrowseList()
+    }
+
+    /** 发现 tapped while it is showing (#1755): back to the top, and the channel reloads. */
+    internal fun refreshDiscover() {
+        val swiping = embeddedFeedKey
+        if (swiping != null) refreshEmbeddedShortFeed(swiping) else refreshCurrentBrowseList()
     }
 
     /**

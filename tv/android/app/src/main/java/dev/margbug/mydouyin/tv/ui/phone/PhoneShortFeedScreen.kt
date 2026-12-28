@@ -256,7 +256,7 @@ internal fun EmbeddedPhoneShortFeed(vm: AppViewModel, mode: Mode, cards: List<Me
         val auto = vm.feedAutoLandscape && playing && vm.playback.session?.let { it.isDouyinShortVideo && it.photos.isEmpty() } == true
         TouchPlayerOrientation(vm.playback, autoLandscape = auto, orientationPref = vm.touchOrientation)
     }
-    val refreshing = vm.feeds[feedKey]?.load is Load.Loading
+    val refreshing = vm.browseListRefreshing()
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         if (!playing) {
             vm.embeddedCard(feedKey, cards)?.let { LeftVideoCover(vm, it) }
