@@ -106,7 +106,7 @@ func (a *app) pluginGalleryView(c *ui.Context, p *pluginApp, pg *pluginPage) {
 	winW, winH := a.roomSize(c)
 	inset := pluginPageInset(winW)
 	width := winW - a.pageLeft() - 2*inset
-	narrow := width < 710
+	narrow := width < pluginNarrowW
 	prefix := "pl-" + p.id + "-gallery"
 	if pluginIsTimeline(p) {
 		a.pluginTimelineGalleryView(c, p, pg)
