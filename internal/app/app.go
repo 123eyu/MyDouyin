@@ -6723,9 +6723,17 @@ func (a *app) openAuthorHandle(p *page, name, id, handle string) {
 }
 
 // openAuthorAt is openAuthorHandle from v, a video playing that id made: on
-// Douyin their works show around it (#1390).
+// Douyin their works show around it (#1390). A video playing over the author's
+// page goes back to it; TA的作品 playing is a page of theirs with no profile,
+// so theirs opens (#1706).
 func (a *app) openAuthorAt(p *page, name, id, handle string, v dy.Video) {
-	if id == "" || p.authorID == id {
+	if id == "" {
+		return
+	}
+	if p.authorID == id && p.grid {
+		if p.playing {
+			a.back()
+		}
 		return
 	}
 	if a.openAuthorFn != nil {
