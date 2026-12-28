@@ -320,7 +320,7 @@ type liveApp struct {
 	danmakuOn              bool
 	dmSettingsOpen         bool
 	chatOpen               bool
-	dyChat                 *liveWebPage // the signed-in Douyin room page the last send opened
+	dyChat                 *liveWebPage // the signed-in Douyin room page: the focused room's, or the last send's
 	pipSlot                int          // the cell 小窗 plays, -1 for none
 	cells                  [4]*liveCell // Moving a room keeps its player and in-flight callbacks together.
 
@@ -647,7 +647,7 @@ func (a *app) ensureLive() *liveApp {
 		cfg.DouyuCookiesUpdatedAt = l.douyuCookiesUpdatedAt
 		cfg.Bili = a.ensureBili().svc
 		cfg.Douyin = a.c
-		cfg.DouyinJoins = func() bool { return !a.hub.Pause().For(hub.Live) }
+		cfg.DouyinGuest = func() bool { return a.hub.Pause().For(hub.Live) }
 		cfg.DouyinChat = func(ctx context.Context, webRID, text string) (dy.LiveMessage, error) {
 			return a.liveSendDouyinChat(ctx, l, webRID, text)
 		}
@@ -786,6 +786,9 @@ func (a *app) liveSuspend() {
 		a.liveCloseAuthDialog()
 		a.liveClosePip()
 		l.modeSuspended = true
+		if l.dyChat != nil && !l.dyChat.sending() {
+			a.setMyLiveDouyinPage(l, "") // the account leaves the room with the viewer
+		}
 		l.dmSettingsOpen = false
 		for _, cell := range l.cells {
 			cell.menuOpen = ""
