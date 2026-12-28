@@ -67,7 +67,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import dev.margbug.mydouyin.tv.R
 import dev.margbug.mydouyin.tv.core.MediaCard
@@ -78,6 +77,7 @@ import dev.margbug.mydouyin.tv.core.QualityOption
 import dev.margbug.mydouyin.tv.core.VideoScaleMode
 import dev.margbug.mydouyin.tv.core.isDouyinShortVideo
 import dev.margbug.mydouyin.tv.player.PlaybackController
+import dev.margbug.mydouyin.tv.ui.ScaledPopup
 import dev.margbug.mydouyin.tv.ui.designsystem.AvatarBadgeView
 import dev.margbug.mydouyin.tv.ui.designsystem.MyDouyinColors
 import dev.margbug.mydouyin.tv.ui.designsystem.PhoneBottomSheet
@@ -529,7 +529,7 @@ private fun BarMenu(label: String, choices: List<Pair<String, () -> Unit>>, chos
         BarText(label) { open = true }
         if (open) {
             val lift = with(LocalDensity.current) { 44.dp.roundToPx() }
-            Popup(Alignment.BottomCenter, IntOffset(0, -lift), { open = false }, PopupProperties(focusable = true)) {
+            ScaledPopup(Alignment.BottomCenter, IntOffset(0, -lift), { open = false }, PopupProperties(focusable = true)) {
                 Column(
                     Modifier.width(IntrinsicSize.Max).heightIn(max = 320.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xF01C1C1E))
                         .verticalScroll(rememberScrollState()).padding(vertical = 4.dp),

@@ -425,6 +425,7 @@ private const val PREF_YOUTUBE_LIST = "youtubeList"
 private const val PREF_YOUTUBE_HIDE_SHORTS = "youtubeHideShorts"
 private const val PREF_YOUTUBE_SPONSOR_BLOCK = "youtubeSponsorBlock"
 private const val PREF_LIQUID_GLASS_DOCK = "liquidGlassDock"
+private const val PREF_UI_SCALE = "uiScale"
 private const val PREF_SHORT_COVERS_LARGE = "shortCoversLarge"
 private const val PREF_DOUYIN_RECOMMEND_GRID = "douyinRecommendGrid"
 private const val PREF_DOUYIN_GRID_ASPECT = "douyinGridAspect"
@@ -1374,6 +1375,15 @@ class AppViewModel internal constructor(
     internal fun chooseLiquidGlassDock(on: Boolean) {
         liquidGlassDock = on
         modePreferences.edit().putBoolean(PREF_LIQUID_GLASS_DOCK, on).apply()
+    }
+
+    /** 界面缩放 (#1758) as chosen on this device; [UiScaleRoot] draws the most of it that fits. */
+    internal var uiScale by mutableStateOf(modePreferences.getFloat(PREF_UI_SCALE, 1f))
+        private set
+
+    internal fun chooseUiScale(scale: Float) {
+        uiScale = scale
+        modePreferences.edit().putFloat(PREF_UI_SCALE, scale).apply()
     }
 
     internal var appIcon by mutableStateOf(AppIcon.current(app))

@@ -39,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
@@ -62,6 +63,7 @@ import dev.margbug.mydouyin.tv.ui.Page
 import dev.margbug.mydouyin.tv.ui.SettingsCategory
 import dev.margbug.mydouyin.tv.ui.RELEASE_PAGE
 import dev.margbug.mydouyin.tv.ui.UpdateUi
+import dev.margbug.mydouyin.tv.ui.fittingUiScale
 import dev.margbug.mydouyin.tv.ui.releaseSourceLabel
 import dev.margbug.mydouyin.tv.ui.appVersionLine
 import dev.margbug.mydouyin.tv.ui.companionSyncTime
@@ -86,6 +88,7 @@ import dev.margbug.mydouyin.tv.ui.release
 import dev.margbug.mydouyin.tv.ui.sleepTimerSettingsSummary
 import dev.margbug.mydouyin.tv.ui.theme.AppThemeMode
 import dev.margbug.mydouyin.tv.ui.theme.LocalAccent
+import dev.margbug.mydouyin.tv.ui.uiScaleLabel
 import java.net.URI
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -197,7 +200,7 @@ private fun settingsDiagnosticsReport(vm: AppViewModel, coreSummary: String, hea
         内核接口: ${vm.client?.endpoint?.apiBaseUrl ?: "无"} | 伴侣在线: ${if (health?.companionOnline == true) "是" else "否"}
         图片缓存: $cacheLabel
         运行环境: Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}) · ${Build.MANUFACTURER} ${Build.MODEL}
-        外观主题: ${vm.themeMode.label} | 竖屏氛围光: ${onOff(!s.oledPureBlack)} | 屏幕方向: ${vm.touchOrientation.label}
+        外观主题: ${vm.themeMode.label} | 竖屏氛围光: ${onOff(!s.oledPureBlack)} | 屏幕方向: ${vm.touchOrientation.label} | 界面缩放: ${uiScaleLabel(vm.uiScale)}
         当前平台: ${vm.modeInfo().label} (${vm.mode.id}) | 默认启动: ${vm.modeInfo(s.defaultMode).label}
         平台可见: $visible/${all.size} | 新增默认隐藏: ${if (s.newModesDisabled) "是" else "否"}
         播放偏好: ${speedLabel(PlaybackController.normalizeDefaultSpeed(s.defaultSpeed))} | 连播:${onOff(s.autoplayNext)} | 跳片头:${onOff(s.skipIntroOutro)} | 响度均衡:${onOff(s.loudnessNorm)}
@@ -343,6 +346,11 @@ private fun SettingsMainList(
                         label = { it.label },
                         onSelect = vm::chooseThemeMode,
                     )
+                }
+                PhoneHairlineDivider()
+                val smallestWidth = LocalConfiguration.current.smallestScreenWidthDp
+                SettingsValueRow(PhoneIcons.Maximize, "界面缩放", uiScaleLabel(fittingUiScale(vm.uiScale, smallestWidth))) {
+                    openPicker(uiScalePicker(vm, smallestWidth))
                 }
                 if (LocalTouchLayout.current == TouchLayout.Phone) {
                     PhoneHairlineDivider()

@@ -139,7 +139,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
-fun AppRoot(vm: AppViewModel, onExit: () -> Unit = vm::exitForSleep) {
+fun AppRoot(vm: AppViewModel, onExit: () -> Unit = vm::exitForSleep) = UiScaleRoot(vm) { AppWindow(vm, onExit) }
+
+@Composable
+private fun AppWindow(vm: AppViewModel, onExit: () -> Unit) {
     val isTv = LocalIsTv.current
     val darkTheme = vm.themeMode.isDark(isSystemInDarkTheme())
     SideEffect { vm.setTouchRouting(!isTv) }
