@@ -243,7 +243,7 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
         case noComicSources(String)
         /// A plugin with `.settings` has no cards yet: prompt to open 插件设置.
         case noPluginSettings(String)
-        case failed(message: String, action: CoreErrorAction)
+        case failed(message: String, action: CoreErrorAction, verify: CoreVerifyChallenge?)
     }
 
     private enum DiskRow {
@@ -1796,13 +1796,21 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
 
     private static func failure(_ error: any Error) -> BrowseStatus {
         if case .server(_, let detail)? = error as? CoreClientError {
-            return .failed(message: detail.message, action: detail.action)
+            return .failed(message: detail.message, action: detail.action, verify: detail.verify)
         }
-        return .failed(message: error.localizedDescription, action: .retry)
+        return .failed(message: error.localizedDescription, action: .retry, verify: nil)
     }
 
     /// The status row's button: sign in, set the proxy, pair the desktop, or try again.
     private func performStatusAction(_ action: CoreErrorAction) {
+        if let key = currentFeedKey, let challenge = feedStates[key]?.error?.verifyChallenge {
+            DouyinVerifyViewController.present(challenge, mode: key.mode, store: store, from: self) { [weak self] in
+                guard let self, key == self.currentFeedKey else { return }
+                self.loadFeed(key, reset: true)
+                self.reloadFeedContent(scrollToTop: false)
+            }
+            return
+        }
         switch action {
         case .login:
             router.openAccounts(highlighting: store.activeMode, from: self)
@@ -4859,7 +4867,7 @@ private final class BrowseStatusView: UIView {
             (spinning, message, actionTitle) = (false, text, "漫源管理")
         case .noPluginSettings(let text):
             (spinning, message, actionTitle) = (false, text, "插件设置")
-        case .failed(let text, let failureAction):
+        case .failed(let text, let failureAction, let verify):
             (spinning, message, action) = (false, text, failureAction)
             switch failureAction {
             case .login: actionTitle = "去登录"
@@ -4867,6 +4875,7 @@ private final class BrowseStatusView: UIView {
             case .companion: actionTitle = "连接伴侣"
             default: actionTitle = "重试"
             }
+            if let verify { actionTitle = verify.actionTitle }
         }
         spinner.isHidden = !spinning
         if spinning { spinner.startAnimating() } else { spinner.stopAnimating() }

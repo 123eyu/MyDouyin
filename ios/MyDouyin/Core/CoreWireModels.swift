@@ -539,6 +539,7 @@ struct CoreSearchSection: Codable, Sendable, Hashable {
     @Lenient var items: [CoreMediaCard] = []
     @Lenient var error: String = ""
     @Lenient var errorCode: String = ""
+    var verify: CoreVerifyChallenge? = nil
     @Lenient var nextCursor: String = ""
     @Lenient var localType3: [String] = []
     @Lenient var skippedType3: [String] = []

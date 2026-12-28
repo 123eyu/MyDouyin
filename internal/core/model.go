@@ -138,7 +138,7 @@ type FeedPage struct {
 	// PrevCursor reads the items before Items, in a list opened part way down:
 	// 抖音's author:<id> with the filter at=<video id> (#1390). "" at the top.
 	PrevCursor string `json:"prevCursor,omitempty"`
-	// ItemsError is why Items did not come when the Hero did: 抖音's author:<id>.
+	// ItemsError is why Items did not come when the Hero did: 抖音's and TikTok's author:<id>.
 	// Empty Items without it are all there are.
 	ItemsError *Error `json:"itemsError,omitempty"`
 }
@@ -540,6 +540,8 @@ type SearchSection struct {
 	Items     []MediaCard `json:"items"`
 	Error     string      `json:"error"`
 	ErrorCode string      `json:"errorCode,omitempty"`
+	// Verify is an Error's, with ErrorCode need_verify (#1748).
+	Verify *VerifyChallenge `json:"verify,omitempty"`
 	// NextCursor pages a single-mode search; "" when there is no more.
 	NextCursor   string   `json:"nextCursor,omitempty"`
 	LocalType3   []string `json:"localType3,omitempty"`

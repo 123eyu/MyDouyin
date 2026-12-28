@@ -151,6 +151,8 @@ final class CoreContractTests: XCTestCase {
         XCTAssertEqual(response.sections.first?.kind, "video")
         XCTAssertEqual(response.sections.first?.nextCursor, "2")
         XCTAssertEqual(response.sections.first?.items.count, 1)
+        XCTAssertEqual(response.sections.last?.errorCode, "need_verify")
+        XCTAssertEqual(response.sections.last?.verify?.pageUrl, "https://www.tiktok.com/explore")
 
         let tvbox = try decode(CoreSearchSection.self, "tvboxSearch")
         XCTAssertEqual(tvbox.localType3, ["本机站"])

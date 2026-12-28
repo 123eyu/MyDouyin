@@ -403,6 +403,10 @@ func contractFixtures() map[string]any {
 		"searchResponse": map[string]any{
 			"sections": []SearchSection{
 				{Source: ModeBili, Kind: "video", Label: "B站", Items: []MediaCard{card}, Error: "", NextCursor: "2"},
+				{Source: ModeTikTok, Label: "TikTok", Items: []MediaCard{}, Error: "TikTok 要求先完成验证", ErrorCode: "need_verify", Verify: &VerifyChallenge{
+					PageURL:  "https://www.tiktok.com/explore",
+					ProbeURL: "https://www.tiktok.com/api/search/general/full/?keyword=cat",
+				}},
 			},
 		},
 		"danmakuPage": map[string]any{

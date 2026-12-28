@@ -1518,6 +1518,17 @@
         ],
         "error": "",
         "nextCursor": "2"
+      },
+      {
+        "source": "tiktok",
+        "label": "TikTok",
+        "items": [],
+        "error": "TikTok 要求先完成验证",
+        "errorCode": "need_verify",
+        "verify": {
+          "pageUrl": "https://www.tiktok.com/explore",
+          "probeUrl": "https://www.tiktok.com/api/search/general/full/?keyword=cat"
+        }
       }
     ]
   },

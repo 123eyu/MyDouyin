@@ -239,7 +239,7 @@ data class FeedState(
     val filter: Map<String, String> = emptyMap(),
     val loadingMore: Boolean = false,
     /** Why the last next page did not come; null once another is asked for. */
-    val loadMoreError: String? = null,
+    val loadMoreError: ErrorDetail? = null,
     /** A first page is being re-fetched behind the one on screen. */
     val refreshing: Boolean = false,
     val hongguoThemes: FilterGroup? = null,
@@ -1069,6 +1069,7 @@ internal fun SearchSection.mergePage(next: SearchSection): SearchSection =
         nextCursor = if (next.error.isNotEmpty() && next.nextCursor.isEmpty()) nextCursor else next.nextCursor,
         error = next.error,
         errorCode = next.errorCode,
+        verify = next.verify,
     )
 
 internal fun SearchResponse.mergeSectionPage(sectionKey: String, next: SearchSection): SearchResponse =
@@ -2814,7 +2815,7 @@ class AppViewModel internal constructor(
                     hasMore = next.hasMore,
                 )
             }
-            feeds[key] = st.copy(load = Load.Ready(merged), loadMoreError = fetched.exceptionOrNull()?.let { errorOf(it).message })
+            feeds[key] = st.copy(load = Load.Ready(merged), loadMoreError = fetched.exceptionOrNull()?.let(::errorOf))
             val shown = shownCards(key, additions)
             playbackQueue?.let { q ->
                 if (q.feedKey != key || shown.isEmpty()) return@let
@@ -3872,6 +3873,21 @@ class AppViewModel internal constructor(
     fun reloadCreator() {
         val ui = creator ?: return
         loadFeed(ui.source, ui.channel, ui.filter)
+    }
+
+    /** The button of [footer], under the works of [ui]. */
+    internal fun onWorksFooter(ui: CreatorUi, footer: WorksFooter) {
+        val more = { loadMore(ui.source, ui.channel) }
+        when {
+            footer.reloads -> reloadCreator()
+            footer.verify != null -> startVerification(ui.source, footer.verify, more)
+            else -> more()
+        }
+    }
+
+    /** Asks again for what [section] did not get. */
+    internal fun retrySearch(section: SearchSection) {
+        if (section.nextCursor.isEmpty() || section.errorCode == "cursor_expired") retrySearch() else loadMoreSearch(section, retry = true)
     }
 
     /** 看最新: the works from the newest, on a page that opened at a video. */
@@ -5797,7 +5813,7 @@ class AppViewModel internal constructor(
             val sections = result.getOrNull()?.sections.orEmpty()
             val nextSection = sections.firstOrNull { it.sectionKey == key }
                 ?: sections.singleOrNull()?.takeIf { it.source == latest.source && (it.error.isNotEmpty() || latest.kind.isEmpty()) }
-                ?: latest.copy(items = emptyList(), error = result.exceptionOrNull()?.let { errorOf(it).message } ?: "未收到下一页，请重试", errorCode = "")
+                ?: latest.copy(items = emptyList(), error = result.exceptionOrNull()?.let { errorOf(it).message } ?: "未收到下一页，请重试", errorCode = "", verify = null)
             val merged = curReady.mergeSectionPage(key, nextSection)
             search = search.copy(submission = curSub.copy(load = Load.Ready(merged), loadingMoreKeys = nextKeys))
             val qKey = searchQueueFeedKey(query, key)

@@ -937,6 +937,8 @@ data class SearchSection(
     val error: String = "",
     val nextCursor: String = "",
     val errorCode: String = "",
+    /** The verification [error] asks for, which this device can show itself (#1748). */
+    val verify: VerifyChallenge? = null,
     val localType3: List<String> = emptyList(),
     val skippedType3: List<String> = emptyList(),
     /**

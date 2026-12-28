@@ -598,6 +598,8 @@ struct SearchSectionData: Hashable, Sendable {
     /// Why this mode's search failed; empty when it did not.
     var errorMessage: String = ""
     var errorCode: String = ""
+    /// The verification the error asks for, which this device can show itself (#1748).
+    var verify: CoreVerifyChallenge?
     var nextCursor: String = ""
 }
 

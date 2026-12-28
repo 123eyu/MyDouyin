@@ -766,7 +766,8 @@ func (c *Core) searchMode(ctx context.Context, m Mode, q, cursor string, filter 
 	case ans := <-got:
 		if ans.err != nil {
 			sec.Error = ans.err.Error()
-			sec.ErrorCode = asError(ans.err).Code
+			e := asError(ans.err)
+			sec.ErrorCode, sec.Verify = e.Code, e.Verify
 			return sec
 		}
 		sec.Items, sec.NextCursor = ans.s.Items, ans.s.NextCursor

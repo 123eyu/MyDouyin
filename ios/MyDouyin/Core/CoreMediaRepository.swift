@@ -974,6 +974,7 @@ final class CoreMediaRepository: AsyncMediaRepository {
                 items: section.items.map(card),
                 errorMessage: section.error,
                 errorCode: section.errorCode,
+                verify: section.verify,
                 nextCursor: section.nextCursor
             )
         }

@@ -210,10 +210,13 @@ class ContractJsonTest {
         assertEquals("true", liveReq["keepLive"]!!.jsonPrimitive.content)
 
         val search = fixture("searchResponse", SearchResponse.serializer())
-        assertEquals(Mode.BILI, search.sections.single().source)
-        assertEquals("video", search.sections.single().kind)
-        assertEquals("2", search.sections.single().nextCursor)
-        assertTrue(search.sections.single().localType3.isEmpty())
+        val (found, held) = search.sections
+        assertEquals(Mode.BILI, found.source)
+        assertEquals("video", found.kind)
+        assertEquals("2", found.nextCursor)
+        assertTrue(found.localType3.isEmpty())
+        assertEquals("need_verify", held.errorCode)
+        assertEquals("https://www.tiktok.com/explore", held.verify?.pageUrl)
         val tvboxSearch = fixture("tvboxSearch", SearchSection.serializer())
         assertEquals(listOf("本机站"), tvboxSearch.localType3)
         assertEquals(listOf("伴侣站"), tvboxSearch.skippedType3)
