@@ -179,7 +179,8 @@ internal fun readableByOthers(cacheDir: File, apk: File) {
  * Hands a checked APK to Android's [PackageInstaller.Session] so the full archive is staged inside
  * the system installer before our app leaves the foreground (#410), avoiding LMK process death,
  * cache eviction, and OEM FileProvider/file:// parse failures. Falls back to ACTION_VIEW if session
- * creation or commit throws, or if the committed session never answers (#975).
+ * creation or commit throws, or if the committed session never answers (#975). Where
+ * [prefersActionViewInstall] says so, ACTION_VIEW goes first and the session is the fallback.
  */
 object ApkInstall {
     internal const val TAG = "ApkInstall"
@@ -190,6 +191,7 @@ object ApkInstall {
         "com.miui.packageinstaller",
         "com.miui.global.packageinstaller",
     )
+    private const val GOOGLE_INSTALLER_PACKAGE = "com.google.android.packageinstaller"
     private val XIAOMI_BRANDS = setOf("xiaomi", "redmi", "poco")
 
     /**
@@ -351,12 +353,12 @@ object ApkInstall {
         return packages.toList()
     }
 
-    private fun hasMiuiPackageInstaller(context: Context): Boolean {
+    private fun systemInstallers(context: Context): List<String> {
         val probe = Intent(Intent.ACTION_VIEW).setDataAndType(
             Uri.parse("content://${context.packageName}.update/probe.apk"),
             APK_MIME_TYPE,
         )
-        return resolveInstallerPackages(context, probe).any { it in MIUI_INSTALLER_PACKAGES }
+        return resolveInstallerPackages(context, probe)
     }
 
     /**
@@ -365,8 +367,13 @@ object ApkInstall {
      * is enabled: its confirmation trampoline flashes briefly and exits silently without installing
      * or emitting a retryable error (#1320). On Android 7+ (API 24+, where FileProvider content://
      * URIs work), launch MIUI/HyperOS directly through ACTION_VIEW + FileProvider + ClipData +
-     * explicit URI read grants instead of committing a session first; API 22/23 legacy builds and
-     * non-MIUI devices keep the PackageInstaller.Session primary path (#410).
+     * explicit URI read grants instead of committing a session first.
+     *
+     * Android's installer shows its progress and 完成 / 打开 pages only for an APK it was asked to
+     * open. For a session its confirmation closes at 安装, and as the update then kills this app, the
+     * user is left on the home screen with nothing said (#1739, a Shield TV on Android 9). So Google's
+     * own installer gets ACTION_VIEW too. API 22/23 and the installers TV makers changed keep the
+     * PackageInstaller.Session primary path (#410).
      */
     internal fun prefersActionViewInstall(
         context: Context,
@@ -375,7 +382,7 @@ object ApkInstall {
         brand: String = Build.BRAND.orEmpty(),
     ): Boolean {
         if (sdkInt < Build.VERSION_CODES.N) return false
-        if (hasMiuiPackageInstaller(context)) return true
+        if (systemInstallers(context).any { it in MIUI_INSTALLER_PACKAGES || it == GOOGLE_INSTALLER_PACKAGE }) return true
         if (isMiuiOrHyperOs()) return true
         return sdkInt >= Build.VERSION_CODES.Q && isXiaomiDevice(manufacturer, brand)
     }
@@ -395,7 +402,7 @@ object ApkInstall {
             if (viewResult !is ApkInstallResult.Failed) {
                 return viewResult
             }
-            Log.w(TAG, "ACTION_VIEW install failed on MIUI/Xiaomi (${viewResult.message}), falling back to PackageInstaller.Session")
+            Log.w(TAG, "ACTION_VIEW install failed (${viewResult.message}), falling back to PackageInstaller.Session")
             return try {
                 val sessionId = installViaSession(context, apk)
                 main.postDelayed({ fallBackIfUnanswered(context, sessionId, apk) }, COMMIT_ANSWER_TIMEOUT_MS)
