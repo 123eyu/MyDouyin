@@ -784,8 +784,10 @@ struct PlaySessionData: Hashable, Sendable {
     let aspectRatio: CGFloat
     let durationSec: Int
     let resumePositionSec: Int
-    let skipIntroSec: Int
-    let skipOutroSec: Int
+    var skipIntroSec: Int
+    var skipOutroSec: Int
+    /// The user sets the two for the title (#1745).
+    var canSetSkip = false
     let qualities: [PlayOptionItem]
     let audioQualities: [PlayOptionItem]
     var audioTracks: [PlayOptionItem] = []

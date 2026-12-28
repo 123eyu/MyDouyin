@@ -4,17 +4,18 @@ import UIKit
 
 /// Timing rules shared by the video and audio players, kept pure so tests can pin them.
 enum PlaybackMath {
-    /// Where a VOD stream starts: the resume point, or past the intro when skipping it.
-    static func startPosition(resumeSec: Int, skipIntroSec: Int, skipIntro: Bool, isLive: Bool) -> Int {
+    /// Where a VOD stream starts: the resume point, or past the intro when skipping it. As on the desktop, an
+    /// episode too short for the rule is left alone; `durationSec` is 0 when unknown.
+    static func startPosition(resumeSec: Int, skipIntroSec: Int, skipIntro: Bool, isLive: Bool, durationSec: Int = 0) -> Int {
         guard !isLive else { return 0 }
         let resume = max(0, resumeSec)
-        if skipIntro, skipIntroSec > 0, resume < skipIntroSec { return skipIntroSec }
+        if skipIntro, resume < skipIntroSec, durationSec == 0 || durationSec > skipIntroSec + 15 { return skipIntroSec }
         return resume
     }
 
     /// Whether playback reached the outro the core marked, which counts as the end.
     static func reachedOutro(positionSec: Double, durationSec: Double, skipOutroSec: Int, skipOutro: Bool, isLive: Bool) -> Bool {
-        guard !isLive, skipOutro, skipOutroSec > 0, durationSec > Double(skipOutroSec) else { return false }
+        guard !isLive, skipOutro, skipOutroSec > 0, durationSec > Double(skipOutroSec + 30) else { return false }
         return positionSec >= durationSec - Double(skipOutroSec)
     }
 
@@ -540,6 +541,12 @@ final class PlaybackEngine: NSObject {
         attach(session, startAt: startAt)
     }
 
+    /// The title playing skips `introSec` and `outroSec` from now on (#1745).
+    func setSkip(introSec: Int, outroSec: Int) {
+        state.session?.skipIntroSec = introSec
+        state.session?.skipOutroSec = outroSec
+    }
+
     /// Opens the last request again, for a Retry button.
     func retry() {
         let position = isCurrentStreamLive ? nil : (state.currentSec > 1 ? Int(state.currentSec) : nil)
@@ -608,7 +615,7 @@ final class PlaybackEngine: NSObject {
         lastReport = Date()
         pendingStartSec = isLive ? nil : (startAt ?? PlaybackMath.startPosition(
             resumeSec: session.resumePositionSec, skipIntroSec: session.skipIntroSec,
-            skipIntro: store.settings.skipIntroOutro, isLive: false
+            skipIntro: store.settings.skipIntroOutro, isLive: false, durationSec: session.durationSec
         ))
         isAtStart = false
         player.replaceCurrentItem(with: item)

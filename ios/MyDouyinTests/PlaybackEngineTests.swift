@@ -311,6 +311,7 @@ final class PlaybackEngineTests: XCTestCase {
         XCTAssertEqual(PlaybackMath.startPosition(resumeSec: 30, skipIntroSec: 90, skipIntro: false, isLive: false), 30, "the setting is off")
         XCTAssertEqual(PlaybackMath.startPosition(resumeSec: -4, skipIntroSec: 0, skipIntro: true, isLive: false), 0)
         XCTAssertEqual(PlaybackMath.startPosition(resumeSec: 300, skipIntroSec: 90, skipIntro: true, isLive: true), 0, "live starts at the edge")
+        XCTAssertEqual(PlaybackMath.startPosition(resumeSec: 0, skipIntroSec: 90, skipIntro: true, isLive: false, durationSec: 100), 0, "an episode too short for the intro is left alone")
     }
 
     func testOutroCountsAsTheEnd() {

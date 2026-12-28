@@ -321,7 +321,7 @@ func (t *tvboxMode) playVod(ctx context.Context, scope *PlayScope, site tvbox.Si
 		s.ResumePositionSec = int(hist.Position.Seconds())
 	}
 	rule := t.store.GetSkipRule(site.Key, vodID)
-	s.SkipIntroSec, s.SkipOutroSec = rule.IntroSec, rule.OutroSec
+	s.CanSetSkip, s.SkipIntroSec, s.SkipOutroSec = true, rule.IntroSec, rule.OutroSec
 	t.remember(scope, tvboxSession{siteName: site.Name, flag: route.Flag, epName: ep.Name, title: v.Title, cover: v.CoverURL})
 	return s, nil
 }
@@ -590,18 +590,18 @@ func (t *tvboxMode) playDisk(ctx context.Context, scope *PlayScope, libID, fileP
 		s.ResumePositionSec = int(h.Position.Seconds())
 	}
 	rule := t.store.GetSkipRule(key, filePath)
-	s.SkipIntroSec, s.SkipOutroSec = rule.IntroSec, rule.OutroSec
+	s.CanSetSkip, s.SkipIntroSec, s.SkipOutroSec = true, rule.IntroSec, rule.OutroSec
 	t.remember(scope, tvboxSession{siteName: lib.Name, flag: lib.Kind.Label(), epName: path.Base(filePath), title: card.Title})
 	return s, nil
 }
 
 // SetSkip keeps the intro and outro to skip in a film's episodes.
-func (t *tvboxMode) SetSkip(in TVSkipRule) error {
-	siteKey, vodID, err := splitTVBoxID(in.ID, "")
+func (t *tvboxMode) SetSkip(id string, rule tvbox.SkipRule) error {
+	siteKey, vodID, err := splitTVBoxID(id, "")
 	if err != nil {
 		return err
 	}
-	_, err = t.store.SetSkipRule(siteKey, vodID, tvbox.SkipRule{IntroSec: in.IntroSec, OutroSec: in.OutroSec})
+	_, err = t.store.SetSkipRule(siteKey, vodID, rule)
 	return err
 }
 

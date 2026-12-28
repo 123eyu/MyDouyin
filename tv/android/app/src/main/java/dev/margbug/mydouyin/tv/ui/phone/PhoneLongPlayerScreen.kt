@@ -1662,7 +1662,7 @@ private fun MoreSheet(vm: AppViewModel, s: PlaySession, card: MediaCard?, grid: 
             if (s.subtitles.isNotEmpty()) SubtitleSection(vm, s)
             if (s.danmaku.supported) DanmakuSection(vm)
             if (!s.isLive) SwitchRow("自动连播", if (s.source == Mode.BILI || s.source == Mode.YOUTUBE) "播完接着播下一集或列表里的下一个视频" else "播完自动播放下一集", vm.settings.autoplayNext) { on -> vm.updateSettings { it.copy(autoplayNext = on) } }
-            if (s.hasSkip || s.setsSkip) SkipSection(vm, s)
+            if (s.hasSkip || s.canSetSkip) SkipSection(vm, s)
             SwitchRow("后台听视频", "锁屏或切到后台时继续播放声音", vm.playback.backgroundVideoAudio) { on ->
                 vm.playback.backgroundVideoAudio = on
                 vm.showToast(if (on) "已开启后台听视频（锁屏/切后台继续播放声音）" else "已关闭后台听视频")
@@ -1716,7 +1716,7 @@ private fun SwitchRow(title: String, subtitle: String, checked: Boolean, onChang
     }
 }
 
-/** 跳过片头片尾 and, for a MyTV title, how long they are: set by hand, kept for the whole title (#1542). */
+/** 跳过片头片尾 and, for a film or drama, how long they are: set by hand, kept for the whole title (#1542, #1745). */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SkipSection(vm: AppViewModel, s: PlaySession) {
@@ -1724,7 +1724,7 @@ private fun SkipSection(vm: AppViewModel, s: PlaySession) {
     SwitchRow("跳过片头片尾", skipSummary(s.skipIntroSec, s.skipOutroSec), vm.settings.skipIntroOutro) { on ->
         vm.updateSettings { it.copy(skipIntroOutro = on) }
     }
-    if (!s.setsSkip) return
+    if (!s.canSetSkip) return
     for ((name, now, set) in listOf(
         Triple("片头", s.skipIntroSec) { sec: Int -> vm.setSkip(sec, s.skipOutroSec) },
         Triple("片尾", s.skipOutroSec) { sec: Int -> vm.setSkip(s.skipIntroSec, sec) },

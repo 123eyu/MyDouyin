@@ -654,6 +654,8 @@ struct CorePlaySession: Codable, Sendable, Hashable {
     @Lenient var resumePositionSec: Int = 0
     @Lenient var skipIntroSec: Int = 0
     @Lenient var skipOutroSec: Int = 0
+    /// The user sets the two for the title, as its site does not say them (`CoreSkipRule`).
+    @Lenient var canSetSkip: Bool = false
     @Lenient var qualities: [CoreQuality] = []
     @Lenient var audioQualities: [CoreQuality] = []
     @Lenient var audioTracks: [CoreQuality] = []
@@ -1429,6 +1431,13 @@ struct CoreFanqieSources: Codable, Sendable, Hashable {
     @Lenient var added: Int = 0
 }
 
+/// How many seconds are left out at either end of each episode of the title `id`; both 0 for none.
+struct CoreSkipRule: Codable, Sendable, Hashable {
+    @Lenient var id: String = ""
+    @Lenient var introSec: Int = 0
+    @Lenient var outroSec: Int = 0
+}
+
 struct CoreDownloadItem: Codable, Sendable, Hashable {
     @Lenient var jobId: String = ""
     @Lenient var source: ModeID = ModeID()
@@ -1453,6 +1462,9 @@ struct CoreDownloadItem: Codable, Sendable, Hashable {
     @Lenient var bytesTotal: Int64 = 0
     @Lenient var filePath: String = ""
     @Lenient var fileUrl: String = ""
+    @Lenient var skipIntroSec: Int = 0
+    @Lenient var skipOutroSec: Int = 0
+    @Lenient var canSetSkip: Bool = false
     @Lenient var error: String = ""
     @Lenient var createdAt: String = ""
     @Lenient var updatedAt: String = ""

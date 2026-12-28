@@ -144,6 +144,9 @@ final class CoreContractTests: XCTestCase {
         XCTAssertEqual(session.actions.shareCount, 78)
         XCTAssertEqual(session.chapters.first?.startSec, 15)
         XCTAssertNil(session.nextCard)
+        XCTAssertTrue(session.canSetSkip)
+        let rule = try decode(CoreSkipRule.self, "skipRule")
+        XCTAssertEqual(rule, CoreSkipRule(id: "site::42", introSec: 90, outroSec: 60))
     }
 
     func testSearchDecodesSectionsAndErrors() throws {

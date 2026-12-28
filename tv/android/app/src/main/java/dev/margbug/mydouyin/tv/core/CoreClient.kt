@@ -437,6 +437,9 @@ class CoreClient(
         send<Unit>("DELETE", v1("hub", "history").addQueryParameter("source", source.id))
     }
 
+    /** Keeps how much of each episode of a title is skipped (#1542, #1745). */
+    suspend fun setSkip(mode: Mode, rule: SkipRule): SkipRule = post(v1("modes", mode.id, "skip"), rule)
+
     // --- MyTV sources, disks, live ---
 
     suspend fun tvboxSources(): TvboxSources = get(v1("tvbox", "sources"))
@@ -449,7 +452,6 @@ class CoreClient(
     suspend fun activateSource(id: String) { post<Map<String, String>, Unit>(v1("tvbox", "sources", id, "activate"), emptyMap()) }
     suspend fun diskList(sourceId: String, path: String): List<DiskEntry> =
         get<DiskListing>(v1("tvbox", "disk", "list").addQueryParameter("sourceId", sourceId).addQueryParameter("path", path)).entries
-    suspend fun setTvboxSkip(rule: TvSkipRule): TvSkipRule = post(v1("tvbox", "skip"), rule)
     suspend fun liveGroups(): List<LiveGroup> = get<LiveGroups>(v1("tvbox", "live", "groups")).groups
 
     /** An empty [item] is where the book was left, else its first chapter. Literal

@@ -97,8 +97,8 @@ import dev.margbug.mydouyin.tv.core.ToastLevel
 import dev.margbug.mydouyin.tv.core.SubtitleTrack
 import dev.margbug.mydouyin.tv.core.TvSettings
 import dev.margbug.mydouyin.tv.core.VideoScaleMode
-import dev.margbug.mydouyin.tv.core.TvSkipRule
 import dev.margbug.mydouyin.tv.core.TvboxSources
+import dev.margbug.mydouyin.tv.core.SkipRule
 import dev.margbug.mydouyin.tv.core.VerifyChallenge
 import dev.margbug.mydouyin.tv.core.WATCH_LATER_FOLDER
 import dev.margbug.mydouyin.tv.core.WebDavPatch
@@ -201,6 +201,8 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -3330,6 +3332,7 @@ class AppViewModel internal constructor(
             resumePositionSec = startAtSec,
             skipIntroSec = item.skipIntroSec,
             skipOutroSec = item.skipOutroSec,
+            canSetSkip = item.canSetSkip || item.source == Mode.TVBOX, // MyTV downloads from before the core said so
             nextCard = if (streamsOn && last && card.episode < item.totalEpisodes) card.copy(subtitle = "", episode = card.episode + 1) else null,
             danmaku = if (item.danmakuEndpoint.isEmpty()) DanmakuInfo() else DanmakuInfo(true, DanmakuMode.VOD, item.danmakuEndpoint),
         )
@@ -3361,14 +3364,20 @@ class AppViewModel internal constructor(
         openDownload(saved, startAtSec = saved.positionSec.takeIf { it > 0 } ?: recorded, streamsOn = true)
     }
 
-    /** Keeps how much of the MyTV title playing is skipped at either end of every episode (#1542). */
+    private val savingSkip = Mutex()
+
+    /**
+     * Keeps how much of the title playing is skipped at either end of every episode (#1542). It holds at once, so that
+     * quick steps of a remote add up (#1745), and is saved in the order asked.
+     */
     internal fun setSkip(introSec: Int, outroSec: Int) {
         val c = client ?: return
         val s = playback.session ?: return
+        val rule = SkipRule(s.id, introSec.coerceAtLeast(0), outroSec.coerceAtLeast(0))
+        playback.setSkip(rule.id, rule.introSec, rule.outroSec)
         viewModelScope.launch {
             try {
-                val rule = c.setTvboxSkip(TvSkipRule(s.id, introSec, outroSec))
-                playback.setSkip(rule.id, rule.introSec, rule.outroSec)
+                savingSkip.withLock { c.setSkip(s.source, rule) }
                 // An episode already resolved carries the rule before this one.
                 clearPrefetched()
                 val on = rule.introSec > 0 || rule.outroSec > 0
@@ -3377,6 +3386,7 @@ class AppViewModel internal constructor(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                playback.setSkip(s.id, s.skipIntroSec, s.skipOutroSec)
                 showError(e)
             }
         }

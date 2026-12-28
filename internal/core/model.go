@@ -402,6 +402,7 @@ type PlaySession struct {
 	ResumePositionSec   int               `json:"resumePositionSec"`
 	SkipIntroSec        int               `json:"skipIntroSec"`
 	SkipOutroSec        int               `json:"skipOutroSec"`
+	CanSetSkip          bool              `json:"canSetSkip,omitempty"` // the user sets the two for the title (POST /modes/{mode}/skip)
 	Qualities           []Quality         `json:"qualities"`
 	AudioQualities      []Quality         `json:"audioQualities,omitempty"`
 	AudioTracks         []Quality         `json:"audioTracks,omitempty"` // a dubbed video's languages, when it has more than one
@@ -657,9 +658,10 @@ type DownloadItem struct {
 	PositionSec int  `json:"positionSec"`
 	DurationSec int  `json:"durationSec"`
 	Watched     bool `json:"watched"`
-	// SkipIntroSec and SkipOutroSec are a PlaySession's.
+	// SkipIntroSec, SkipOutroSec and CanSetSkip are a PlaySession's.
 	SkipIntroSec int    `json:"skipIntroSec"`
 	SkipOutroSec int    `json:"skipOutroSec"`
+	CanSetSkip   bool   `json:"canSetSkip,omitempty"`
 	Error        string `json:"error"`
 	CreatedAt    string `json:"createdAt"`
 	UpdatedAt    string `json:"updatedAt"`

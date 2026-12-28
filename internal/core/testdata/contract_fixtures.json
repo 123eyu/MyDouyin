@@ -677,6 +677,7 @@
         "watched": true,
         "skipIntroSec": 90,
         "skipOutroSec": 60,
+        "canSetSkip": true,
         "error": "",
         "createdAt": "2026-12-03T18:00:00Z",
         "updatedAt": "2026-12-03T18:05:00Z"
@@ -1132,6 +1133,7 @@
     "resumePositionSec": 145,
     "skipIntroSec": 0,
     "skipOutroSec": 0,
+    "canSetSkip": true,
     "qualities": [
       {
         "id": "80",
@@ -1659,6 +1661,11 @@
       "wget.la"
     ]
   },
+  "skipRule": {
+    "id": "site::42",
+    "introSec": 90,
+    "outroSec": 60
+  },
   "startCoreConfig": {
     "deviceId": "android-tv-uuid",
     "deviceName": "客厅电视",
@@ -1696,11 +1703,6 @@
     "total": 18145861,
     "path": "/data/user/0/dev.margbug.mydouyin.tv/cache/core/update/1/mydouyin-tv-0.2.91-arm64-v8a.apk",
     "error": ""
-  },
-  "tvSkipRule": {
-    "id": "site::42",
-    "introSec": 90,
-    "outroSec": 60
   },
   "tvUpdate": {
     "current": "0.2.90",

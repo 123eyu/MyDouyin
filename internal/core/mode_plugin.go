@@ -26,6 +26,7 @@ import (
 	"douyin/internal/hub"
 	"douyin/internal/media"
 	"douyin/internal/plugin"
+	"douyin/internal/tvbox"
 )
 
 const (
@@ -2448,6 +2449,10 @@ func (p *pluginMode) Play(ctx context.Context, scope *PlayScope, req PlayRequest
 		CurrentEpisodeIndex: idx,
 		Subtitles:           p.pluginSubtitles(scope, res),
 	}
+	if p.keepsSkips() && !isLive && !res.IsAudioOnly() {
+		rule := tvbox.LoadDramaSkip(p.e.profileDir, p.skipSource(), variantID)
+		sess.CanSetSkip, sess.SkipIntroSec, sess.SkipOutroSec = true, rule.IntroSec, rule.OutroSec
+	}
 	if isLive {
 		sess.Description = adaptFirst(bundle.Detail.Description, card.Description)
 		sess.Subtitle = adaptFirst(card.Remarks, subtitle)
@@ -2481,6 +2486,24 @@ func (p *pluginMode) Play(ctx context.Context, scope *PlayScope, req PlayRequest
 	}
 	p.startPlayProgressSession(scope, variantID, realEpID, token, res, resumePos, sess.DurationSec, isLive)
 	return sess, nil
+}
+
+// keepsSkips is whether the plugin's works are films and dramas, with an intro
+// and an outro to skip, rather than a community's videos, live rooms or audio.
+func (p *pluginMode) keepsSkips() bool {
+	m := p.manifest()
+	return m.EffectiveGroup() == plugin.GroupVODDrama && !m.IsAudio()
+}
+
+// skipSource names the plugin in tvbox.LoadDramaSkip, as on the desktop.
+func (p *pluginMode) skipSource() string { return "plugin:" + string(p.mode) }
+
+// SetSkip keeps the intro and outro to skip in a work's episodes.
+func (p *pluginMode) SetSkip(id string, rule tvbox.SkipRule) error {
+	if !p.keepsSkips() {
+		return errNoSkip
+	}
+	return tvbox.SaveDramaSkip(p.e.profileDir, p.skipSource(), id, rule)
 }
 
 func (p *pluginMode) danmakuRequest(ctx context.Context, workID, epID string) plugin.DanmakuRequest {

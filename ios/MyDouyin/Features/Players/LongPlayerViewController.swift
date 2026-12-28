@@ -2631,7 +2631,7 @@ final class LongPlayerViewController: UIViewController {
                 self.rebuildMoreMenu()
             })
 
-            actions.append(UIAction(
+            let skipToggle = UIAction(
                 title: store.settings.skipIntroOutro ? "关闭跳过片头片尾" : "开启跳过片头片尾",
                 image: UIImage(systemName: "forward.frame")
             ) { [weak self] _ in
@@ -2639,7 +2639,12 @@ final class LongPlayerViewController: UIViewController {
                 self.store.settings.skipIntroOutro.toggle()
                 ToastPresenter.show(self.store.settings.skipIntroOutro ? "已开启跳过片头片尾" : "已关闭跳过片头片尾", in: self)
                 self.rebuildMoreMenu()
-            })
+            }
+            if let session, session.canSetSkip {
+                actions.append(skipMenu(for: session, toggle: skipToggle))
+            } else {
+                actions.append(skipToggle)
+            }
         }
 
         actions.append(UIAction(
@@ -2671,6 +2676,58 @@ final class LongPlayerViewController: UIViewController {
         })
 
         moreButton.menu = UIMenu(children: actions)
+    }
+
+    /// 片头片尾 of a film or drama: whether they are skipped, and how long each is, for the whole title (#1745).
+    private func skipMenu(for session: PlaySessionData, toggle: UIAction) -> UIMenu {
+        let (intro, outro) = (session.skipIntroSec, session.skipOutroSec)
+        func lengths(_ name: String, now: Int, set: @escaping (Int) -> Void) -> UIMenu {
+            UIMenu(title: "\(name) · \(now > 0 ? "\(now) 秒" : "不跳")", children: [0, 30, 60, 90, 120].map { sec in
+                UIAction(title: sec == 0 ? "不跳" : "\(sec) 秒", state: sec == now ? .on : .off) { _ in set(sec) }
+            })
+        }
+        return UIMenu(
+            title: "片头片尾 · \(Self.skipSummary(introSec: intro, outroSec: outro))",
+            image: UIImage(systemName: "forward.frame"),
+            children: [
+                toggle,
+                UIAction(title: "当前进度设为片头") { [weak self] _ in
+                    guard let self else { return }
+                    self.setSkip(introSec: Int(self.engine.state.currentSec), outroSec: outro)
+                },
+                UIAction(title: "剩余时间设为片尾") { [weak self] _ in
+                    guard let self else { return }
+                    let left = Int(self.engine.state.durationSec - self.engine.state.currentSec)
+                    if left > 0 { self.setSkip(introSec: intro, outroSec: left) }
+                },
+                lengths("片头", now: intro) { [weak self] in self?.setSkip(introSec: $0, outroSec: outro) },
+                lengths("片尾", now: outro) { [weak self] in self?.setSkip(introSec: intro, outroSec: $0) },
+            ]
+        )
+    }
+
+    private static func skipSummary(introSec: Int, outroSec: Int) -> String {
+        let parts = [introSec > 0 ? "片头 \(introSec)s" : nil, outroSec > 0 ? "片尾 \(outroSec)s" : nil].compactMap { $0 }
+        return parts.isEmpty ? "未设置" : parts.joined(separator: " · ")
+    }
+
+    func setSkip(introSec: Int, outroSec: Int) {
+        guard let session else { return }
+        let rule = CoreSkipRule(id: session.card.id, introSec: introSec, outroSec: outroSec)
+        Task { [weak self, store] in
+            do {
+                _ = try await store.client().setSkip(mode: session.card.source, rule: rule)
+                guard let self else { return }
+                let on = introSec > 0 || outroSec > 0
+                if on { store.settings.skipIntroOutro = true }
+                if self.session?.card.id == rule.id { self.engine.setSkip(introSec: introSec, outroSec: outroSec) }
+                ToastPresenter.show(on ? "\(Self.skipSummary(introSec: introSec, outroSec: outroSec))，整部剧生效" : "已关闭这部剧的片头片尾跳过", in: self)
+                self.rebuildMoreMenu()
+            } catch {
+                guard let self else { return }
+                ToastPresenter.show("保存失败：\(PlaybackEngine.message(for: error))", in: self)
+            }
+        }
     }
 
     // MARK: - Portrait Tab Content

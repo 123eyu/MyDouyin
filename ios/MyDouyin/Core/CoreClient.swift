@@ -699,6 +699,11 @@ final class CoreClient: Sendable {
         try await send("POST", ["auth", mode.rawValue, "logout"], body: [String: String]())
     }
 
+    /// Keeps how much of each episode of a title is skipped (#1745).
+    func setSkip(mode: ModeID, rule: CoreSkipRule) async throws -> CoreSkipRule {
+        try await send("POST", ["modes", mode.rawValue, "skip"], body: rule)
+    }
+
     /// Tells the core the user passed a local verification challenge (`POST /api/v1/auth/{mode}/verified`).
     func verified(mode: ModeID) async throws {
         try await send("POST", ["auth", mode.rawValue, "verified"], body: [String: String]())

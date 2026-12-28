@@ -566,6 +566,8 @@ data class PlaySession(
     val resumePositionSec: Int = 0,
     val skipIntroSec: Int = 0,
     val skipOutroSec: Int = 0,
+    /** The user sets the two for the title, as its site does not say them ([SkipRule]). */
+    val canSetSkip: Boolean = false,
     val qualities: List<QualityOption> = emptyList(),
     val audioQualities: List<QualityOption> = emptyList(),
     /** A dubbed video's languages (YouTube), shown as 音轨 when there is more than one. */
@@ -896,6 +898,7 @@ data class DownloadItem(
     val watched: Boolean = false,
     val skipIntroSec: Int = 0,
     val skipOutroSec: Int = 0,
+    val canSetSkip: Boolean = false,
     val error: String = "",
     val createdAt: String = "",
     val updatedAt: String = "",
@@ -921,9 +924,9 @@ val DownloadItem.isComic: Boolean get() = mediaType == "comic"
 /** What one download of a title is counted in. */
 val DownloadItem.unit: String get() = if (isComic) "话" else "集"
 
-/** The seconds left out at either end of each episode of the MyTV title [id] (#1542). */
+/** The seconds left out at either end of each episode of the title [id] (#1542); both 0 for none. */
 @Serializable
-data class TvSkipRule(val id: String, val introSec: Int = 0, val outroSec: Int = 0)
+data class SkipRule(val id: String, val introSec: Int = 0, val outroSec: Int = 0)
 
 @Serializable
 data class DownloadsResponse(val items: List<DownloadItem> = emptyList())
