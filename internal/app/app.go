@@ -2673,25 +2673,30 @@ func (a *app) closePips() {
 	}
 }
 
-func (a *app) openPipWindow() pipWindow {
+func (a *app) openPipWindow() pipWindow { return a.newWindow(a.pipWindowOptions()) }
+
+func (a *app) pipWindowOptions() mygo.WindowOptions {
 	opts := mygo.WindowOptions{
-		Title:           rawStr(a.osWindowTitle(tl("MyDouyin 小窗"))),
-		Width:           480,
-		Height:          270,
-		MinWidth:        240,
-		MinHeight:       135,
-		StateKey:        "pip",
-		Panel:           runtime.GOOS == "windows", // only the main window belongs in Alt+Tab
-		Frameless:       true,
-		BackgroundColor: "#000000",
-		Content:         ui.View(a.pipView),
+		Title:     rawStr(a.osWindowTitle(tl("MyDouyin 小窗"))),
+		Width:     480,
+		Height:    270,
+		MinWidth:  240,
+		MinHeight: 135,
+		StateKey:  "pip",
+		Panel:     runtime.GOOS == "windows", // only the main window belongs in Alt+Tab
+		Frameless: true,
+		// macOS opens a window that can go full screen in full screen while
+		// the main one is, and StateKey then has it so ever after (#1738).
+		DisableFullScreen: true,
+		BackgroundColor:   "#000000",
+		Content:           ui.View(a.pipView),
 	}
 	if a.fqReaderPip() {
 		opts.StateKey = "fq-pip"
 		opts.MinWidth, opts.MinHeight = 340, 220
 		opts.Height = 420
 	}
-	return a.newWindow(opts)
+	return opts
 }
 
 // pipMinSide is the least 小窗's shorter side can be.
