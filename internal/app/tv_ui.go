@@ -439,7 +439,7 @@ func (a *app) tvSitePill(c *ui.Context, t *tvApp) {
 	name := "选择站点"
 	var badge string
 	if s, ok := t.activeSite(); ok {
-		name, badge = s.Name, s.Type.Label()
+		name, badge = s.Name, s.TypeLabel()
 	}
 	b := ui.ButtonBase(c.Key("tv-site-pill")).Row().Height(30).Padding(0, 8, 0, 11).Gap(6).Radius(15).
 		AlignItems(ui.Center).FocusRing(false).Shrink(1).MinWidth(0).Label(tl("切换站点：" + name))
@@ -573,7 +573,7 @@ func (a *app) tvSiteMenu(c *ui.Context, t *tvApp) {
 					ui.Text(c, tl("不可搜")).FontSize(10.5).TextColor(pal.faint).SingleLine()
 				}
 				tvLatencyBadge(c, t, s.Key)
-				tvProtoBadge(c, s.Type.Label())
+				tvProtoBadge(c, s.TypeLabel())
 				ui.Box(c).Size(14, 14).Center().Children(func() {
 					if active {
 						ui.Icon(c, iconCheck).Size(14, 14).TextColor(pal.accent)
@@ -631,7 +631,7 @@ func (a *app) tvFormats(c *ui.Context, t *tvApp, key string) {
 			return
 		}
 		ui.Row(c).Wrap().Gap(6).Children(func() {
-			for _, s := range []string{"TVBox 订阅链接（JSON）", "alist-tvbox 的 /t4/{token} 地址", "CMS 接口（JSON / XML）", "M3U / TXT 直播源", "名称|接口地址，一行一个"} {
+			for _, s := range []string{"TVBox 订阅链接（JSON）", "alist-tvbox 的 /t4/{token} 地址", "CMS 接口（JSON / XML）", "M3U / TXT 直播源", "纯 JS 站点（type 3，不带 JAR）", "名称|接口地址，一行一个"} {
 				tvTag(c, s, pal.text)
 			}
 		})
@@ -2226,6 +2226,9 @@ func (a *app) tvSubsPanel(c *ui.Context, t *tvApp) {
 				if t.loaded != nil {
 					d := t.loaded.Diag
 					summary := fmt.Sprintf("支持 %d 个站源 · %d 个直播源", len(t.sites()), len(t.loaded.Lives))
+					if d.EnabledJS > 0 {
+						summary += fmt.Sprintf(" · %d 个 JS 源", d.EnabledJS)
+					}
 					if d.EnabledType3 > 0 {
 						summary += fmt.Sprintf(" · 已启用 %d 个 T3 源", d.EnabledType3)
 					}

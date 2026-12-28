@@ -1028,9 +1028,13 @@ type spiderReply struct {
 	Stage  flexString      `json:"stage"`
 }
 
-// spiderCall runs one spider method in the companion and returns the
-// method's JSON payload (TVBox's homeContent/categoryContent/... shape).
+// spiderCall runs one spider method, in the companion unless the site needs
+// no engine, and returns the method's JSON payload (TVBox's
+// homeContent/categoryContent/... shape).
 func (c *Client) spiderCall(ctx context.Context, site Site, method string, fields map[string]string) ([]byte, error) {
+	if site.IsJSSpider() {
+		return c.jsSpiders().call(ctx, site, method, fields)
+	}
 	if !c.companionReady() {
 		return nil, ErrUnsupportedType3
 	}
