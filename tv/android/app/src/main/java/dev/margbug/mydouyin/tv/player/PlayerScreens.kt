@@ -696,10 +696,10 @@ fun LongPlayerScreen(vm: AppViewModel, state: RemoteState.LongPlayer) {
                 LoadingPlayerDrawer(vm, Modifier.align(Alignment.BottomCenter))
             }
         } else {
-            pb.sponsorSkip?.let { skip ->
-                // 空降助手's skip just made (#758); OK takes it back (AppViewModel.sponsorUndoKey).
+            (pb.sponsorSkip?.let { "已跳过「${it.label}」· 按 OK 撤销" } ?: pb.sponsorOffer?.let { "按 OK 跳过「${it.label}」" })?.let { notice ->
+                // 空降助手's skip just made (#758), or the one it offers (#1716); OK takes it (AppViewModel.sponsorKey).
                 Text(
-                    "已跳过「${skip.label}」· 按 OK 撤销",
+                    notice,
                     style = MaterialTheme.typography.labelLarge,
                     color = Color.White,
                     modifier = Modifier.align(Alignment.BottomEnd)
@@ -1094,7 +1094,7 @@ private fun PlayerChrome(
                     val corner = CornerRadius(thick / 2)
                     drawRoundRect(Color(0x44FFFFFF), Offset(0f, top), Size(size.width, thick), corner)
                     drawRoundRect(accent, Offset(0f, top), Size(size.width * fraction, thick), corner)
-                    if (vm.skipsSponsors(s)) drawSkipSegments(s.skipSegments, dur, thick)
+                    drawSkipSegments(vm.coloredSegments(s), dur, thick)
                     drawChapterMarks(s.chapters, dur)
                     if (lit) drawCircle(accent, 8.dp.toPx(), Offset(size.width * fraction, center.y))
                 }

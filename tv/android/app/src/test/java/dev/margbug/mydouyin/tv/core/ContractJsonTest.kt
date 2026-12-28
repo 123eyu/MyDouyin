@@ -538,6 +538,7 @@ class ContractJsonTest {
         assertTrue(s.refreshOnEnter)
         assertTrue(s.biliSponsor)
         assertEquals("https://bsb.example.com", s.biliSponsorServer)
+        assertEquals(mapOf("intro" to "manual", "filler" to "off"), s.biliSponsorPolicy)
         val back = CoreJson.parseToJsonElement(CoreJson.encodeToString(TvSettings.serializer(), s)) as JsonObject
         assertEquals(core.keys, back.keys)
         core.forEach { (k, v) ->

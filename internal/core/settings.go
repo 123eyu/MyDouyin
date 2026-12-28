@@ -174,6 +174,9 @@ type Settings struct {
 	// 2026-12 (#1108), so there is no default server.
 	BiliSponsor       bool   `json:"biliSponsor"`
 	BiliSponsorServer string `json:"biliSponsorServer"`
+	// BiliSponsorPolicy is one of bili.SponsorPolicies by segment category,
+	// where the user picked one (#1716); clients have their own defaults.
+	BiliSponsorPolicy map[string]string `json:"biliSponsorPolicy"`
 }
 
 // incognitoPause is where 无痕模式 is on, as the settings have it.
@@ -341,6 +344,7 @@ func cloneSettings(s Settings) Settings {
 	s.HiddenDouyinPickTabs = slices.Clone(s.HiddenDouyinPickTabs)
 	s.PluginMarketURLs = slices.Clone(s.PluginMarketURLs)
 	s.IncognitoSources = maps.Collect(maps.All(s.IncognitoSources)) // {}, not null, when there are none
+	s.BiliSponsorPolicy = maps.Collect(maps.All(s.BiliSponsorPolicy))
 	s.DouyinFilter.BlockedAuthors = append([]dy.BlockedAuthor{}, s.DouyinFilter.BlockedAuthors...)
 	s.DouyinFilter.Keywords = append([]string{}, s.DouyinFilter.Keywords...)
 	return s
@@ -413,6 +417,11 @@ func (st *settingsStore) Patch(patch []byte) (old, cur Settings, err error) {
 	if next.BiliSponsorServer != "" {
 		if err := bili.CheckSponsorServer(next.BiliSponsorServer); err != nil {
 			return old, old, errBadRequest(err.Error())
+		}
+	}
+	for cat, p := range next.BiliSponsorPolicy {
+		if !slices.Contains(bili.SponsorCategories, cat) || !slices.Contains(bili.SponsorPolicies, p) {
+			return old, old, errBadRequest("未知空降类型或处理方式：" + cat + " " + p)
 		}
 	}
 	if next.DefaultSpeed == 0 {

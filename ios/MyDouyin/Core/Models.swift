@@ -797,6 +797,8 @@ struct PlaySessionData: Hashable, Sendable {
     let nextCard: MediaCard?
     /// A 图文 post's pictures (#1388); the stream is the music under them.
     var photoURLs: [URL] = []
+    /// What 空降助手 may skip or color (#1716).
+    var skipSegments: [CoreSkipSegment] = []
 }
 
 struct CompanionStatusSnapshot: Hashable, Sendable {
@@ -979,6 +981,10 @@ struct AppSettings: Hashable, Sendable {
 
     var preferredQuality: String = "智能"
     var biliAudioTier: String = "无损（跳过杜比）"
+    /// B站空降助手 (#1716), its server, and the `SponsorPolicy` picked by `SponsorCategory`.
+    var biliSponsor: Bool = false
+    var biliSponsorServer: String = ""
+    var biliSponsorPolicy: [String: String] = [:]
     /// 播放时携带 YouTube 登录态 (#1349).
     var youtubeSignedPlay: Bool = true
     /// TikTok's and YouTube's captions and comments show in Chinese without a tap on each (#1651).

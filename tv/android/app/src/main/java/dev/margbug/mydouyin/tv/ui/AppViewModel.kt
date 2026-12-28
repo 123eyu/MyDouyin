@@ -91,6 +91,7 @@ import dev.margbug.mydouyin.tv.core.SavedAccount
 import dev.margbug.mydouyin.tv.core.SearchResponse
 import dev.margbug.mydouyin.tv.core.SearchSection
 import dev.margbug.mydouyin.tv.core.Shelf
+import dev.margbug.mydouyin.tv.core.SkipSegment
 import dev.margbug.mydouyin.tv.core.SuggestResponse
 import dev.margbug.mydouyin.tv.core.ToastLevel
 import dev.margbug.mydouyin.tv.core.SubtitleTrack
@@ -136,7 +137,9 @@ import dev.margbug.mydouyin.tv.player.StepSessionPlayer
 import dev.margbug.mydouyin.tv.player.albumQueue
 import dev.margbug.mydouyin.tv.player.feedQueue
 import dev.margbug.mydouyin.tv.player.isLowRamDevice
-import dev.margbug.mydouyin.tv.player.skipsSponsors
+import dev.margbug.mydouyin.tv.player.SponsorCategory
+import dev.margbug.mydouyin.tv.player.SponsorPolicy
+import dev.margbug.mydouyin.tv.player.coloredSegments
 import dev.margbug.mydouyin.tv.player.listenTitleFor
 import dev.margbug.mydouyin.tv.player.metadata
 import dev.margbug.mydouyin.tv.player.normalizeReaderAudioSpeed
@@ -1370,8 +1373,11 @@ class AppViewModel internal constructor(
         showToast(if (raw.isBlank()) "已清除空降助手服务器" else "空降助手服务器已保存")
     }
 
-    /** Whether 空降助手 skips and colors [s]'s segments: YouTube's switch here, B站's in the core settings (#1140). */
-    internal fun skipsSponsors(s: PlaySession): Boolean = skipsSponsors(s, youtubeSponsorBlock, settings)
+    /** The segments of [s] 空降助手 colors: YouTube's switch is here, B站's and the types' actions in the core settings (#1140, #1716). */
+    internal fun coloredSegments(s: PlaySession): List<SkipSegment> = coloredSegments(s, youtubeSponsorBlock, settings)
+
+    internal fun setSponsorPolicy(category: SponsorCategory, policy: SponsorPolicy) =
+        updateSettings { it.copy(biliSponsorPolicy = it.biliSponsorPolicy + (category.key to policy.key)) }
 
     /** A phone's 9:16 browse grid in two big columns instead of three compact ones (#813), switched in its top bar. */
     var shortCoversLarge by mutableStateOf(modePreferences.getBoolean(PREF_SHORT_COVERS_LARGE, false))
@@ -2036,23 +2042,27 @@ class AppViewModel internal constructor(
     }
 
     /** Feeds one key into the state machine; false hands it to Compose focus. */
-    /** True from an OK that took back a 空降助手 skip until its release, which the player must not see. */
+    /** True from an OK that answered 空降助手 until its release, which the player must not see. */
     private var sponsorOkHeld = false
 
     /**
-     * YouTube 空降助手's 撤销 on a remote (#758): OK while a skip's notice shows goes back over it instead
-     * of pausing. True when [input] was that press, or its repeats and release.
+     * 空降助手's 撤销 and 跳过 on a remote (#758, #1716): OK while a skip's notice or offer shows takes it
+     * instead of pausing. True when [input] was that press, or its repeats and release.
      */
-    private fun sponsorUndoKey(input: KeyInput): Boolean {
+    private fun sponsorKey(input: KeyInput): Boolean {
         if (input.key != RemoteKey.OK) return false
         if (sponsorOkHeld) {
             if (input.phase == KeyPhase.UP) sponsorOkHeld = false
             return true
         }
         val r = remote as? RemoteState.LongPlayer ?: return false
-        if (r.phase != LongPhase.Playing || input.phase != KeyPhase.DOWN || input.repeat > 0 || playback.sponsorSkip == null) return false
+        if (r.phase != LongPhase.Playing || input.phase != KeyPhase.DOWN || input.repeat > 0) return false
+        when {
+            playback.sponsorSkip != null -> playback.undoSponsorSkip()
+            playback.sponsorOffer != null -> playback.takeSponsorOffer()
+            else -> return false
+        }
         sponsorOkHeld = true
-        playback.undoSponsorSkip()
         return true
     }
 
@@ -2079,7 +2089,7 @@ class AppViewModel internal constructor(
             }
             return false
         }
-        if (sponsorUndoKey(input)) return true
+        if (sponsorKey(input)) return true
         val activeDynamic = dynamicPost
         if ((remote as? RemoteState.Modal)?.kind == ModalKind.DYNAMIC_POST && activeDynamic != null && activeDynamic.fullscreenImage) {
             if (input.phase == KeyPhase.DOWN) {

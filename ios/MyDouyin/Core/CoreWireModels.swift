@@ -664,6 +664,16 @@ struct CorePlaySession: Codable, Sendable, Hashable {
     var nextCard: CoreMediaCard? = nil
     /// A 图文 post's pictures; `streamUrl` is the music under them.
     @Lenient var photos: [CoreSessionPhoto] = []
+    @Lenient var skipSegments: [CoreSkipSegment] = []
+}
+
+/// A stretch the SponsorBlock community marked, `category` its type; 空降助手 skips those whose `action` is "skip" (#1716).
+struct CoreSkipSegment: Codable, Sendable, Hashable {
+    @Lenient var id: String = ""
+    @Lenient var category: String = ""
+    @Lenient var action: String = ""
+    @Lenient var startSec: Double = 0
+    @Lenient var endSec: Double = 0
 }
 
 struct CoreSessionPhoto: Codable, Sendable, Hashable {
@@ -1218,6 +1228,8 @@ struct CoreSettings: Codable, Sendable, Hashable {
     /// B站空降助手 (#1140): Core asks `biliSponsorServer`, a SponsorBlock-compatible server, for segments to skip.
     @Lenient var biliSponsor: Bool = false
     @Lenient var biliSponsorServer: String = ""
+    /// What it does with each type of segment the user picked for (#1716).
+    @Lenient var biliSponsorPolicy: [String: String] = [:]
     /// TikTok's and YouTube's captions and comments show in Chinese without a tap on each (#1651).
     @Lenient var autoTranslate: Bool = false
     /// 无痕模式 (#1645): plays leave no record and 继续观看 hides what is there until it is off again.

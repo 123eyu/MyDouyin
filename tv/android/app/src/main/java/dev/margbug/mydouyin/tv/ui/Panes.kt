@@ -113,7 +113,10 @@ import dev.margbug.mydouyin.tv.core.WebLoginSite
 import dev.margbug.mydouyin.tv.core.isUserCard
 import dev.margbug.mydouyin.tv.core.pickId
 import dev.margbug.mydouyin.tv.player.DANMAKU_LINES
+import dev.margbug.mydouyin.tv.player.SponsorCategory
+import dev.margbug.mydouyin.tv.player.SponsorPolicy
 import dev.margbug.mydouyin.tv.player.danmakuLinesLabel
+import dev.margbug.mydouyin.tv.player.sponsorPolicy
 import dev.margbug.mydouyin.tv.ui.phone.PhoneCompanionScreen
 import dev.margbug.mydouyin.tv.ui.phone.PhoneLibraryScreen
 import dev.margbug.mydouyin.tv.ui.phone.PhoneSearchScreen
@@ -1534,7 +1537,10 @@ private fun LazyListScope.platformAccountSettingsItems(
             }
         }
         item { SettingRow("B 站空降助手", biliSponsorSummary(s)) { set { it.copy(biliSponsor = !it.biliSponsor) } } }
-        if (s.biliSponsor) item { BiliSponsorServerField(vm) }
+        if (s.biliSponsor) {
+            item { BiliSponsorServerField(vm) }
+            sponsorPolicyRows(vm)
+        }
     }
     if (Mode.YOUTUBE !in hidden) {
         item { SettingsHeader("YouTube") }
@@ -1550,10 +1556,12 @@ private fun LazyListScope.platformAccountSettingsItems(
         }
         item { SettingRow("YouTube 浏览布局", if (vm.youtubeList) "单列列表" else "网格") { vm.toggleYouTubeLayout() } }
         item {
-            SettingRow("YouTube 空降助手（SponsorBlock）", if (vm.youtubeSponsorBlock) "开 · 跳过赞助、片头与片尾" else "关") {
+            SettingRow("YouTube 空降助手（SponsorBlock）", if (vm.youtubeSponsorBlock) "开 · ${sponsorAutoSummary(s)}" else "关") {
                 vm.setYouTubeSponsorBlock(!vm.youtubeSponsorBlock)
             }
         }
+        // B站's rows above set both.
+        if (vm.youtubeSponsorBlock && (Mode.BILI in hidden || !s.biliSponsor)) sponsorPolicyRows(vm)
     }
     item { SettingsHeader("网络与代理") }
     item { SettingRow("海外代理（YouTube / TikTok）", s.proxyUrl.ifEmpty { "跟随系统" } + " · 用手机修改") { vm.openPhoneRemote() } }
@@ -2146,7 +2154,18 @@ private fun PairingPad(vm: AppViewModel, p: PairUi) {
 internal fun biliSponsorSummary(s: TvSettings): String = when {
     !s.biliSponsor -> "关"
     s.biliSponsorServer.isEmpty() -> "开 · 请先填写服务器"
-    else -> "开 · 跳过广告、片头与片尾"
+    else -> "开 · ${sponsorAutoSummary(s)}"
+}
+
+/** The types of segment 空降助手 skips by itself. */
+internal fun sponsorAutoSummary(s: TvSettings): String =
+    SponsorCategory.entries.filter { s.sponsorPolicy(it) == SponsorPolicy.AUTO }.joinToString("、") { it.label }
+        .let { if (it.isEmpty()) "没有自动跳过的类型" else "自动跳过$it" }
+
+/** What 空降助手 does with each type of segment (#1716); OK goes to the next. */
+private fun LazyListScope.sponsorPolicyRows(vm: AppViewModel) = items(SponsorCategory.entries) { category ->
+    val policy = vm.settings.sponsorPolicy(category)
+    SettingRow("空降 · ${category.label}", policy.label) { vm.setSponsorPolicy(category, cycle(SponsorPolicy.entries, policy)) }
 }
 
 /** The 空降助手 server, saved via the keyboard's 完成 or the 保存 button below it. */

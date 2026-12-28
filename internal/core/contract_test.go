@@ -78,6 +78,7 @@ func contractFixtures() map[string]any {
 	settings.AutoTranslate = true
 	settings.BiliSponsor = true
 	settings.BiliSponsorServer = "https://bsb.example.com"
+	settings.BiliSponsorPolicy = map[string]string{"intro": "manual", "filler": "off"}
 	return map[string]any{
 		"startCoreConfig": Config{
 			DeviceID:        "android-tv-uuid",

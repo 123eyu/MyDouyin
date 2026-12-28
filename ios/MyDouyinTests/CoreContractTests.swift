@@ -156,6 +156,7 @@ final class CoreContractTests: XCTestCase {
         XCTAssertEqual(settings.biliAudioQuality, "flac")
         XCTAssertTrue(settings.biliSponsor)
         XCTAssertEqual(settings.biliSponsorServer, "https://bsb.example.com")
+        XCTAssertEqual(settings.biliSponsorPolicy, ["intro": "manual", "filler": "off"])
         XCTAssertEqual(settings.hiddenModes, ["tiktok"])
         XCTAssertEqual(settings.danmakuBlock, ["剧透"])
         XCTAssertTrue(settings.danmakuBehindHeader && settings.showAINotice)

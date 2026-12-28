@@ -1628,6 +1628,10 @@
     "refreshOnEnter": true,
     "biliSponsor": true,
     "biliSponsorServer": "https://bsb.example.com",
+    "biliSponsorPolicy": {
+      "filler": "off",
+      "intro": "manual"
+    },
     "douyinPickTabs": [
       {
         "value": "",

@@ -76,7 +76,7 @@ func portableSettings(s Settings) map[string]any {
 		"tapToPause": s.TapToPause, "doubleTapLike": s.DoubleTapLike, "doubleTapSeek": s.DoubleTapSeek,
 		"backgroundPlayback": s.BackgroundPlayback, "incognito": s.Incognito, "incognitoSources": cloneSettings(s).IncognitoSources, "refreshOnEnter": s.RefreshOnEnter,
 		"autoTranslate": s.AutoTranslate,
-		"biliSponsor":   s.BiliSponsor,
+		"biliSponsor":   s.BiliSponsor, "biliSponsorPolicy": cloneSettings(s).BiliSponsorPolicy,
 	}
 }
 

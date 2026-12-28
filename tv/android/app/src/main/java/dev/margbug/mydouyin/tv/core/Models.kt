@@ -1513,6 +1513,8 @@ data class TvSettings(
     val biliSponsor: Boolean = false,
     /** Empty until the user sets one: bsbsb.top stopped in 2026-12 (#1108). */
     val biliSponsorServer: String = "",
+    /** What 空降助手 does with each type of segment the user picked for, `auto`, `manual`, `mark` or `off` by SponsorBlock category (#1716). */
+    val biliSponsorPolicy: Map<String, String> = emptyMap(),
 ) {
     fun incognitoFor(mode: Mode): Boolean = incognitoSources[mode] ?: incognito
 

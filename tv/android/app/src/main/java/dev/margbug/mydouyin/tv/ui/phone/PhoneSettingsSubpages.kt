@@ -74,9 +74,12 @@ import dev.margbug.mydouyin.tv.core.VideoScaleMode
 import dev.margbug.mydouyin.tv.core.pickId
 import dev.margbug.mydouyin.tv.player.DANMAKU_LINES
 import dev.margbug.mydouyin.tv.player.MOBILE_DATA_MAX_HEIGHTS
+import dev.margbug.mydouyin.tv.player.SponsorCategory
+import dev.margbug.mydouyin.tv.player.SponsorPolicy
 import dev.margbug.mydouyin.tv.player.mobileDataQualityLabel
 import dev.margbug.mydouyin.tv.player.PlaybackController
 import dev.margbug.mydouyin.tv.player.danmakuLinesLabel
+import dev.margbug.mydouyin.tv.player.sponsorPolicy
 import dev.margbug.mydouyin.tv.ui.AppIcon
 import dev.margbug.mydouyin.tv.ui.AppIconTile
 import dev.margbug.mydouyin.tv.ui.AppViewModel
@@ -108,6 +111,7 @@ import dev.margbug.mydouyin.tv.ui.nextBiliAudioTier
 import dev.margbug.mydouyin.tv.ui.nextYouTubeQuality
 import dev.margbug.mydouyin.tv.ui.platformSettingsVisibility
 import dev.margbug.mydouyin.tv.ui.shortVideoSettingsHeader
+import dev.margbug.mydouyin.tv.ui.sponsorAutoSummary
 import dev.margbug.mydouyin.tv.ui.theme.LocalAccent
 import dev.margbug.mydouyin.tv.ui.tvboxProxySummary
 import dev.margbug.mydouyin.tv.ui.releaseSourceLabel
@@ -416,6 +420,14 @@ internal fun biliAudioPicker(vm: AppViewModel): SettingsPicker = SettingsPicker(
     options = BILI_AUDIO_TIERS.map { PickerOption(it, biliAudioTierLabel(it)) },
     selected = vm.settings.biliAudioQuality,
     onSelect = { tier -> vm.updateSettings { it.copy(biliAudioQuality = tier) } },
+)
+
+internal fun sponsorPolicyPicker(vm: AppViewModel, category: SponsorCategory) = SettingsPicker(
+    title = "空降 · ${category.label}",
+    message = "播放到这类片段时怎么处理，B 站和 YouTube 空降助手共用",
+    options = SponsorPolicy.entries.map { PickerOption(it.key, it.label) },
+    selected = vm.settings.sponsorPolicy(category).key,
+    onSelect = { key -> vm.setSponsorPolicy(category, SponsorPolicy.entries.first { it.key == key }) },
 )
 
 internal fun danmakuAreaPicker(vm: AppViewModel): SettingsPicker {
@@ -1011,11 +1023,21 @@ internal fun PhoneAccountsProxyPage(vm: AppViewModel, onBack: () -> Unit, openPi
                         subtitle = when {
                             !s.biliSponsor -> "按社区标注跳过广告、片头与片尾，需先填写服务器"
                             s.biliSponsorServer.isEmpty() -> "请先在下方填写服务器"
-                            else -> "自动跳过广告、片头与片尾，并在进度条上标出片段"
+                            else -> "${sponsorAutoSummary(s)}，并在进度条上标出片段"
                         },
                     ) { on -> set { it.copy(biliSponsor = on) } }
                 }
                 if (Mode.BILI !in hidden && s.biliSponsor) add { BiliSponsorEditor(vm) }
+                // They hold for B站 and YouTube alike, as on the desktop (#1716), and come under the first switch that is on.
+                val sponsorTypes = SponsorCategory.entries.map { category ->
+                    @Composable {
+                        SettingsValueRow(PhoneIcons.SkipForward, "空降 · ${category.label}", s.sponsorPolicy(category).label) {
+                            openPicker(sponsorPolicyPicker(vm, category))
+                        }
+                    }
+                }
+                val typesUnderBili = Mode.BILI !in hidden && s.biliSponsor
+                if (typesUnderBili) addAll(sponsorTypes)
                 if (TranslatedModes.any { it !in hidden }) add {
                     SettingsSwitchRow(
                         PhoneIcons.Comment,
@@ -1054,9 +1076,10 @@ internal fun PhoneAccountsProxyPage(vm: AppViewModel, onBack: () -> Unit, openPi
                             PhoneIcons.SkipForward,
                             "YouTube 空降助手（SponsorBlock）",
                             vm.youtubeSponsorBlock,
-                            subtitle = "自动跳过赞助、片头与片尾，并在进度条上标出片段",
+                            subtitle = "${sponsorAutoSummary(s)}，并在进度条上标出片段",
                         ) { vm.setYouTubeSponsorBlock(it) }
                     }
+                    if (vm.youtubeSponsorBlock && !typesUnderBili) addAll(sponsorTypes)
                 }
                 if (vis.showDouyinOptions) {
                     add {
