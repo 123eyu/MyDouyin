@@ -802,6 +802,7 @@ private fun ShortFeedContent(vm: AppViewModel, host: ShortFeedHost, slots: Short
                         card = card,
                         context = context,
                         toggleClean = { setClean(!clean) },
+                        underTabs = host.embedded && LocalTouchLayout.current == TouchLayout.Phone,
                         onDouyinShare = { douyinShareOpen = true },
                         onLock = {
                             lock = TouchLock.OPEN.iconTapped()
@@ -1579,6 +1580,8 @@ private fun moreActions(
     card: MediaCard?,
     context: Context,
     toggleClean: () -> Unit,
+    /** The feed has the tabs over it, which 弹幕位置 is about (#1744). */
+    underTabs: Boolean,
     onDouyinShare: () -> Unit = {},
     onLock: () -> Unit,
 ) = ShortMoreActions(
@@ -1607,7 +1610,7 @@ private fun moreActions(
     onCast = vm::openCastModal,
     onSleepTimer = vm::openSleepTimerModal,
     sleepLabel = sleepTimerButtonLabel(vm.sleepTimer.state),
-    danmaku = if (session.danmaku.supported) ({ DanmakuSection(vm) }) else null,
+    danmaku = if (session.danmaku.supported) ({ DanmakuSection(vm, underTabs) }) else null,
 )
 
 /** 下载当前集 goes through the same queue as 多选 (#1068). */

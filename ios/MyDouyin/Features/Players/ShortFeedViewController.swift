@@ -2284,6 +2284,12 @@ final class ShortFeedViewController: UIViewController {
             })
         }
 
+        if !card.isLive, pool.activeEngine?.state.session?.danmaku.supported == true {
+            extraActions.append(DouyinShareUtilityAction(id: "danmaku", title: "弹幕设置", systemImage: "slider.horizontal.3") { [weak self] in
+                self?.presentDanmakuSettings()
+            })
+        }
+
         extraActions.append(DouyinShareUtilityAction(
             id: "clean_screen",
             title: isCleanScreen ? "退出清屏" : "清屏模式",

@@ -7,8 +7,11 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
@@ -160,8 +163,12 @@ class LandscapeDanmaku1458Test {
         assertLayer(top = 60f, height = (844f - 60f) * 0.35f)
         val tabs = compose.onNodeWithText("推荐").getUnclippedBoundsInRoot()
         assertTrue("clear of the tabs (#1700)", tabs.bottom < layer().top)
-        compose.runMain { vm.updateSettings { it.copy(danmakuBehindHeader = true) } }
+        // 弹幕位置 is in the player's own sheet, not in 设置 alone (#1744).
+        compose.onNodeWithContentDescription("分享和更多").performClick()
         settle()
+        compose.onNodeWithText("顶部").performScrollTo().performClick()
+        settle()
+        assertTrue(vm.settings.danmakuBehindHeader)
         assertLayer(top = 0f, height = 844f * 0.35f)
     }
 

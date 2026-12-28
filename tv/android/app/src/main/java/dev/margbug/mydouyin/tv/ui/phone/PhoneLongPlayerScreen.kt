@@ -1767,7 +1767,7 @@ private fun SubtitleSection(vm: AppViewModel, s: PlaySession) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun DanmakuSection(vm: AppViewModel) {
+internal fun DanmakuSection(vm: AppViewModel, underTabs: Boolean = false) {
     val settings = vm.settings
     SwitchRow("弹幕", if (settings.danmakuBlock.isEmpty()) "显示视频弹幕" else "已屏蔽 ${settings.danmakuBlock.size} 个关键词", settings.danmakuEnabled) { on ->
         vm.updateSettings { it.copy(danmakuEnabled = on) }
@@ -1786,6 +1786,14 @@ internal fun DanmakuSection(vm: AppViewModel) {
     row("显示区域", listOf(0.25f to "1/4", 0.35f to "1/3", 0.5f to "半屏", 0.75f to "3/4", 1f to "全屏"), settings.danmakuArea) { a -> vm.updateSettings { it.copy(danmakuArea = a) } }
     row("字号", listOf(0.8f to "小", 1f to "标准", 1.2f to "大"), settings.danmakuFontScale) { f -> vm.updateSettings { it.copy(danmakuFontScale = f) } }
     row("不透明度", listOf(0.5f to "50%", 0.85f to "85%", 1f to "100%"), settings.danmakuOpacity) { o -> vm.updateSettings { it.copy(danmakuOpacity = o) } }
+    if (underTabs) Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        PhoneText("弹幕位置", style = PhoneTypography.meta, color = MyDouyinColors.current.textSecondary)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(false, true).forEach { behind ->
+                PhoneChip(danmakuPositionLabel(behind), settings.danmakuBehindHeader == behind, { vm.updateSettings { it.copy(danmakuBehindHeader = behind) } })
+            }
+        }
+    }
 }
 
 /** Live channels: switches the room that is heard (#1508), or with [addToGrid] adds one beside the rest. */
