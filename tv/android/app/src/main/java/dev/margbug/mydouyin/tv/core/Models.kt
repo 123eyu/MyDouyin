@@ -408,6 +408,8 @@ data class PostBody(val title: String = "", val blocks: List<PostBlock>, val ima
 data class HongguoUpdatesResult(
     val checked: Int = 0,
     val updated: Int = 0,
+    /** The 出品方 followed that put out dramas not seen yet (#1707). */
+    val producers: Int = 0,
 )
 
 @Serializable
@@ -1001,7 +1003,7 @@ val MediaCard.isPhotoNote: Boolean
 val MediaCard.creatorAuthorId: String
     get() = authorId.ifEmpty { if (id.startsWith("user:")) id.removePrefix("user:") else "" }
 
-/** Leads the author id of a 红果 出品方, `producer:<name>`, whose page is a creator feed (#1651). */
+/** Leads the author id of a 红果 出品方, whose page is a creator feed (#1651). */
 const val PRODUCER_AUTHOR_PREFIX = "producer:"
 
 /** The 出品方 a 红果 drama's detail names: a card its page opens from. */
@@ -1024,7 +1026,7 @@ val MediaCard.relatedSearches: List<String>
 val MediaCard.authorAvatarUrl: String
     get() = if (isUserCard) cover else extra["authorAvatar"]?.jsonPrimitive?.contentOrNull.orEmpty()
 
-/** The update marker attached to a Hongguo followed-drama card after 检查更新. */
+/** The update marker attached to a followed Hongguo drama or 出品方 after 检查更新. */
 val MediaCard.hongguoUpdateBadge: String
     get() = if (source == Mode.HONGGUO) extra["update"]?.jsonPrimitive?.contentOrNull.orEmpty() else ""
 

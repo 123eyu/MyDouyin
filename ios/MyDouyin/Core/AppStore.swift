@@ -88,6 +88,7 @@ final class AppStore {
     private var hongguoSyncTask: Task<Void, Never>?
     private var lastHongguoSync: Date?
     private var isCheckingHongguoUpdates = false
+    private var lastHongguoUpdateCheck = Date.distantPast
     private static let hongguoSyncInterval: TimeInterval = 45
     private let startRuntime: (@Sendable () async -> CoreRuntimeState)?
     private let coreClientConfiguration: URLSessionConfiguration?
@@ -1807,10 +1808,22 @@ final class AppStore {
         defer { isCheckingHongguoUpdates = false }
         do {
             let result = try await client().checkHongguoUpdates()
+            lastHongguoUpdateCheck = Date()
             notifyHongguoTrackChanged()
             return "已检查 \(result.checked) 部追剧，" + (result.updated > 0 ? "\(result.updated) 部有更新" : "暂无更新")
+                + (result.producers > 0 ? "，\(result.producers) 家出品方上新" : "")
         } catch {
             return "检查更新失败：\(PlaybackEngine.message(for: error))"
+        }
+    }
+
+    /// The check 追剧 makes by itself when opened, as on Android; its cards load again only when something is new.
+    func checkHongguoUpdatesQuietly() {
+        guard Date().timeIntervalSince(lastHongguoUpdateCheck) >= 45 else { return }
+        lastHongguoUpdateCheck = Date()
+        Task {
+            guard let result = try? await client().checkHongguoUpdates(), result.updated + result.producers > 0 else { return }
+            notifyHongguoTrackChanged()
         }
     }
 

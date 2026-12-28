@@ -1742,6 +1742,7 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
                 next.hasMore = page.hasMore && !page.nextCursor.isEmpty
                 next.isLoading = false
                 self.feedStates[key] = next
+                if reset, Self.isHongguoTrack(key) { self.store.checkHongguoUpdatesQuietly() }
             } catch {
                 guard !Task.isCancelled else { return }
                 loadError = error

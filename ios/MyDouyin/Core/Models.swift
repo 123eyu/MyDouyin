@@ -111,7 +111,7 @@ struct MediaCard: Hashable, Sendable {
     var extra: [String: JSONValue] = [:]
     var authorAvatarURL: URL? = nil
 
-    /// What a followed 红果 drama has new since the user last opened it: "有新季", "更新至45集" (#1578).
+    /// What a followed 红果 drama or 出品方 has new since the user last opened it: "有新季", "更新至45集" (#1578), "上新2部" (#1707).
     var updateText: String { extra["update"]?.stringValue ?? "" }
 
     /// A work of the same IP, as 红果 lists them (#1626).
@@ -392,7 +392,7 @@ struct CastMember: Hashable, Sendable {
 }
 
 struct DetailProducer: Hashable, Sendable {
-    /// Leads a 出品方's author id, `producer:<name>`.
+    /// Leads a 出品方's author id.
     static let idPrefix = "producer:"
     let id: String
     let name: String

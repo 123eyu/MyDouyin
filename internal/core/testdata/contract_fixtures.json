@@ -936,7 +936,8 @@
   },
   "hongguoUpdatesResult": {
     "checked": 4,
-    "updated": 2
+    "updated": 2,
+    "producers": 1
   },
   "importSourcesRequest": {
     "text": "{\"urls\":[{\"name\":\"主源\",\"url\":\"https://example.com/a.json\"}]}",

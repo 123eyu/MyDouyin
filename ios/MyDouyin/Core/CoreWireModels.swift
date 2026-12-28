@@ -499,6 +499,8 @@ struct CoreBackupImportResult: Codable, Sendable, Hashable {
 struct CoreHongguoUpdates: Codable, Sendable, Hashable {
     @Lenient var checked: Int = 0
     @Lenient var updated: Int = 0
+    /// The 出品方 followed that put out dramas not seen yet (#1707).
+    @Lenient var producers: Int = 0
 }
 
 /// The room followed; `added` is false when it already was.

@@ -2950,7 +2950,7 @@ class AppViewModel internal constructor(
         }
         hongguoUpdatePlayJob?.cancel()
         forceHongguoAutoplay = false
-        if (card.source == Mode.HONGGUO && card.hongguoUpdateBadge.isNotEmpty()) {
+        if (card.source == Mode.HONGGUO && card.hongguoUpdateBadge.isNotEmpty() && !card.isUserCard) {
             playHongguoUpdate(card)
             return
         }
