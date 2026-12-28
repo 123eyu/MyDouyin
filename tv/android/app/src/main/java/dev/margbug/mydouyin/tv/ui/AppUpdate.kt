@@ -113,7 +113,19 @@ internal fun validateApkArchive(
     else -> null
 }
 
+/**
+ * Whether the ROM refuses installs made from inside an app, whatever the APK. MIUI TV on Android 6 answers
+ * STATUS=7 · INSTALL_FAILED_USER_RESTRICTED: Failed INSTALL_CANCELED_BY_USER for one that adb installs (#1200).
+ */
+internal fun isUserRestricted(status: Int, statusMessage: String?): Boolean =
+    status == PackageInstaller.STATUS_FAILURE_INCOMPATIBLE && statusMessage != null &&
+        ("INSTALL_FAILED_USER_RESTRICTED" in statusMessage || "INSTALL_CANCELED_BY_USER" in statusMessage)
+
 internal fun installEventFromStatus(status: Int, statusMessage: String?): ApkInstallEvent {
+    if (isUserRestricted(status, statusMessage)) {
+        val reason = "系统拦截了应用内安装（常见于小米 MIUI），请在系统的安全设置或应用管理里允许本应用安装应用，或手动安装"
+        return ApkInstallEvent.Failed(withDetail(reason, statusDetail(status, statusMessage)))
+    }
     val reason = when (status) {
         PackageInstaller.STATUS_PENDING_USER_ACTION -> return ApkInstallEvent.PendingUserAction
         PackageInstaller.STATUS_SUCCESS -> return ApkInstallEvent.Succeeded
@@ -678,6 +690,13 @@ class ApkInstallReceiver : BroadcastReceiver() {
             apk != null &&
             fallbackToActionView(context, apk, detail)
         ) {
+            return
+        }
+        // The system's own installer screen is not held to that. It never answers here, so this cannot go round (#1200).
+        if (isUserRestricted(status, message) && apk != null &&
+            ApkInstall.startViaActionView(context, apk) is ApkInstallResult.StartedFallback
+        ) {
+            ApkInstall.emitEvent(ApkInstallEvent.PendingUserAction)
             return
         }
         ApkInstall.emitEvent(installEventFromStatus(status, message))
