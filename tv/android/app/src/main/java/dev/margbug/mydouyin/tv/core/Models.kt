@@ -643,6 +643,15 @@ internal val RouteOption.mixLabel: String
 internal val PlaySession.isDouyinShortVideo: Boolean
     get() = source == Mode.DOUYIN && !isLive && episodes.size <= 1 && !id.startsWith("mix:")
 
+/**
+ * Swiped through with the phone held one way (#633, 小红书 #1723): 横屏 turns it for one video, and a wide video does
+ * so by itself only under 横屏视频自动横屏播放.
+ */
+internal val PlaySession.turnsForOneVideo: Boolean
+    get() = isDouyinShortVideo || source.isXhs && !isLive
+
+internal val Mode.isXhs: Boolean get() = id == "xhs"
+
 @Serializable
 enum class InteractAction {
     @SerialName("like") LIKE,

@@ -1081,6 +1081,14 @@ internal fun PhoneAccountsProxyPage(vm: AppViewModel, onBack: () -> Unit, openPi
                     }
                     if (vm.youtubeSponsorBlock && !typesUnderBili) addAll(sponsorTypes)
                 }
+                if (vis.showFeedAutoLandscape) add {
+                    SettingsSwitchRow(
+                        PhoneIcons.Maximize,
+                        "横屏视频自动横屏播放",
+                        vm.feedAutoLandscape,
+                        subtitle = "抖音和小红书刷到横屏视频时转为横屏，刷回竖屏视频时恢复；关闭时保持竖屏，可点「横屏」手动转。屏幕方向为「自动」时生效，小窗不转屏",
+                    ) { on -> vm.updateFeedAutoLandscape(on) }
+                }
                 if (vis.showDouyinOptions) {
                     add {
                         LaunchedEffect(Unit) { vm.loadDouyinChannelCatalog() }
@@ -1117,14 +1125,6 @@ internal fun PhoneAccountsProxyPage(vm: AppViewModel, onBack: () -> Unit, openPi
                             vm.douyinRecommendOrient.label,
                             subtitle = "「推荐」只留竖屏或横屏视频；直播、未知尺寸和方形的视频照常显示",
                         ) { openPicker(douyinRecommendOrientPicker(vm)) }
-                    }
-                    add {
-                        SettingsSwitchRow(
-                            PhoneIcons.Maximize,
-                            "横屏视频自动横屏播放",
-                            vm.douyinAutoLandscape,
-                            subtitle = "刷到横屏视频时转为横屏，刷回竖屏视频时恢复；屏幕方向为「自动」时生效，小窗不转屏",
-                        ) { on -> vm.updateDouyinAutoLandscape(on) }
                     }
                     add {
                         SettingsSwitchRow(

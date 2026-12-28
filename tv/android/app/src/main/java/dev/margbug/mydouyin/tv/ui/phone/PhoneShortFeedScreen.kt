@@ -103,6 +103,7 @@ import dev.margbug.mydouyin.tv.core.creatorAuthorId
 import dev.margbug.mydouyin.tv.core.douyinMix
 import dev.margbug.mydouyin.tv.core.episodeIndex
 import dev.margbug.mydouyin.tv.core.isDouyinShortVideo
+import dev.margbug.mydouyin.tv.core.turnsForOneVideo
 import dev.margbug.mydouyin.tv.core.isDynamicPostCard
 import dev.margbug.mydouyin.tv.core.isUserCard
 import dev.margbug.mydouyin.tv.core.photoCount
@@ -251,7 +252,7 @@ internal fun EmbeddedPhoneShortFeed(vm: AppViewModel, mode: Mode, cards: List<Me
     val playing = vm.embeddedFeedKey == feedKey && vm.playbackQueue?.feedKey == feedKey
     // Douyin 推荐 turns for its 横屏 pill, or with 横屏视频自动横屏播放 for a wide video; never in a shared window (#1021, #969).
     if (mode == Mode.DOUYIN && onTop) {
-        val auto = vm.douyinAutoLandscape && playing && vm.playback.session?.let { it.isDouyinShortVideo && it.photos.isEmpty() } == true
+        val auto = vm.feedAutoLandscape && playing && vm.playback.session?.let { it.isDouyinShortVideo && it.photos.isEmpty() } == true
         TouchPlayerOrientation(vm.playback, autoLandscape = auto, orientationPref = vm.touchOrientation)
     }
     val refreshing = vm.feeds[feedKey]?.load is Load.Loading
@@ -764,10 +765,10 @@ private fun ShortFeedContent(vm: AppViewModel, host: ShortFeedHost, slots: Short
                 pb, "", (chrome || session == null || listening) && !inPip && !locked,
                 // Its 返回 is the way out, so 界面显隐与防烧屏 fades it but never hides it (#1032).
                 Modifier.align(Alignment.TopCenter).alpha(look.topAlpha),
-                autoLandscape = session?.isDouyinShortVideo != true || vm.douyinAutoLandscape,
+                autoLandscape = session?.turnsForOneVideo != true || vm.feedAutoLandscape,
                 orientationPref = vm.touchOrientation,
                 // 抖音 has its own 锁定横屏 (#1021), and 红果 turns for each drama's own shape.
-                staysLandscape = session != null && session.source != Mode.DOUYIN && session.source != Mode.HONGGUO,
+                staysLandscape = session != null && !session.turnsForOneVideo && session.source != Mode.DOUYIN && session.source != Mode.HONGGUO,
                 onFullScreen = { setClean(true) },
                 onPip = if (pip?.supported == true && session != null && !listening) ({ if (!pip.enter()) vm.showToast("当前设备暂不支持画中画") }) else null,
             ) { host.back?.invoke() }

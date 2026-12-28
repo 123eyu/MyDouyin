@@ -100,6 +100,7 @@ import dev.margbug.mydouyin.tv.core.INCOGNITO_HISTORY_NOTE
 import dev.margbug.mydouyin.tv.core.MediaCard
 import dev.margbug.mydouyin.tv.core.Mode
 import dev.margbug.mydouyin.tv.core.ModeInfo
+import dev.margbug.mydouyin.tv.core.isXhs
 import dev.margbug.mydouyin.tv.core.SavedCompanion
 import dev.margbug.mydouyin.tv.core.SearchResponse
 import dev.margbug.mydouyin.tv.core.SearchSection
@@ -1124,6 +1125,8 @@ internal data class PlatformSettingsVisibility(
     val showShortVideoSkipLive: Boolean,
     val showDouyinOptions: Boolean,
     val showTikTokRegion: Boolean,
+    /** 横屏视频自动横屏播放, for 抖音 and 小红书 (#1723). */
+    val showFeedAutoLandscape: Boolean,
     val accountModes: List<Mode>,
 )
 
@@ -1139,6 +1142,7 @@ internal fun platformSettingsVisibility(
         showShortVideoSkipLive = shortVideoVisible,
         showDouyinOptions = douyinVisible,
         showTikTokRegion = tiktokVisible,
+        showFeedAutoLandscape = douyinVisible || modeInfos.any { it.id.isXhs && it.id !in hiddenModes },
         accountModes = accountSettingsModes(hiddenModes, modeInfos),
     )
 }

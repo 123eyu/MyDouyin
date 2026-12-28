@@ -1448,14 +1448,14 @@ class AppViewModel internal constructor(
     }
 
     /**
-     * 横屏视频自动横屏播放 (#1021): a Douyin video wider than tall turns the phone, a tall one turns it back.
-     * Off by default, so the feed keeps its orientation as #633 left it.
+     * 横屏视频自动横屏播放 (#1021): a 抖音 or 小红书 (#1723) video wider than tall turns the phone, a tall one turns it
+     * back. Off by default, so the feed keeps its orientation as #633 left it.
      */
-    var douyinAutoLandscape by mutableStateOf(modePreferences.getBoolean(PREF_DOUYIN_AUTO_LANDSCAPE, false))
+    var feedAutoLandscape by mutableStateOf(modePreferences.getBoolean(PREF_DOUYIN_AUTO_LANDSCAPE, false))
         private set
 
-    fun updateDouyinAutoLandscape(on: Boolean) {
-        douyinAutoLandscape = on
+    fun updateFeedAutoLandscape(on: Boolean) {
+        feedAutoLandscape = on
         modePreferences.edit().putBoolean(PREF_DOUYIN_AUTO_LANDSCAPE, on).apply()
     }
 
