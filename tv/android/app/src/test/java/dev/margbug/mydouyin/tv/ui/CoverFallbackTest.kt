@@ -1,6 +1,7 @@
 package dev.margbug.mydouyin.tv.ui
 
 import android.graphics.Bitmap
+import android.net.ConnectivityManager
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
@@ -14,6 +15,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
 import androidx.core.view.drawToBitmap
+import coil3.network.ConnectivityChecker
 import coil3.request.ErrorResult
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
@@ -21,18 +23,23 @@ import dev.margbug.mydouyin.tv.core.CoreClient
 import dev.margbug.mydouyin.tv.core.CoreEndpoint
 import dev.margbug.mydouyin.tv.image.CoverImages
 import dev.margbug.mydouyin.tv.image.HeifDecodeException
+import dev.margbug.mydouyin.tv.player.PlaybackDiagnostics
 import dev.margbug.mydouyin.tv.ui.theme.TvColors
 import kotlinx.coroutines.runBlocking
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import okio.Buffer
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeFalse
+import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowLooper
@@ -74,6 +81,72 @@ class CoverFallbackTest {
             compose.waitUntil(60_000) { !old.exists() }
         } finally {
             loader.shutdown()
+        }
+    }
+
+    @Config(sdk = [34])
+    @Test fun loopbackCoverWorksWithoutActiveNetwork() {
+        val context = compose.activity
+        shadowOf(context.application).grantPermissions(android.Manifest.permission.ACCESS_NETWORK_STATE)
+        val connectivity = context.application.getSystemService(ConnectivityManager::class.java)
+        shadowOf(connectivity).clearAllNetworks()
+        assertNull(connectivity.activeNetwork)
+        assertFalse(ConnectivityChecker(context).isOnline())
+        assertLoopbackCoverLoads()
+    }
+
+    @Test fun loopbackCoverWorksWithReadOnlyCache() {
+        val dir = compose.activity.cacheDir.resolve("covers-v2")
+        dir.mkdirs()
+        assumeTrue(dir.setWritable(false, false))
+        try {
+            assumeFalse(dir.canWrite())
+            assertLoopbackCoverLoads()
+            assertTrue(CoverImages.diagnostics().contains("磁盘缓存不可用，仅用内存"))
+        } finally {
+            dir.setWritable(true)
+        }
+    }
+
+    private fun assertLoopbackCoverLoads() {
+        val context = compose.activity
+        MockWebServer().use { server ->
+            server.start()
+            val client = CoreClient(CoreEndpoint(apiBaseUrl = server.url("/").toString()))
+            val loader = CoverImages.loader(context, client)
+            val url = server.url("/api/v1/image?source=hongguo&url=https%3A%2F%2Fcdn.test%2Fa.jpg")
+            val request = ImageRequest.Builder(context).data(url.toString()).size(16, 16).build()
+            val webp = Buffer().write(android.util.Base64.decode("UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA==", android.util.Base64.DEFAULT))
+            server.enqueue(MockResponse().setHeader("Content-Type", "image/webp").setBody(webp))
+            try {
+                val result = runBlocking { loader.execute(request) }
+                assertTrue((result as? ErrorResult)?.throwable.toString(), result is SuccessResult)
+                assertEquals(1, server.requestCount)
+            } finally {
+                loader.shutdown()
+            }
+        }
+    }
+
+    @Test fun diagnosticsShowUpstreamFailureWithoutTheSignedUrl() {
+        MockWebServer().use { server ->
+            server.start()
+            val client = CoreClient(CoreEndpoint(apiBaseUrl = server.url("/").toString()))
+            val loader = CoverImages.loader(compose.activity, client)
+            val url = server.url("/api/v1/image").newBuilder()
+                .addQueryParameter("url", "https://img9.doubanio.com/private.jpg?sign=hidden-query")
+                .addQueryParameter("token", "hidden-core-value").build()
+            val request = ImageRequest.Builder(compose.activity).data(url.toString()).size(16, 16).build()
+            server.enqueue(MockResponse().setResponseCode(502).setHeader("X-Upstream-Status", "429"))
+            try {
+                assertTrue(runBlocking { loader.execute(request) } is ErrorResult)
+                val report = PlaybackDiagnostics { null }.report(compose.activity)
+                assertTrue(report.contains("img9.doubanio.com  HttpException  HTTP 502，上游 HTTP 429"))
+                assertFalse(report.contains("private.jpg"))
+                assertFalse(report.contains("hidden-"))
+            } finally {
+                loader.shutdown()
+            }
         }
     }
 

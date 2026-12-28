@@ -20,6 +20,7 @@ import dev.margbug.mydouyin.tv.core.CoreRuntime
 import dev.margbug.mydouyin.tv.core.runningAbi
 import dev.margbug.mydouyin.tv.core.NativeCrash
 import dev.margbug.mydouyin.tv.core.PlaySession
+import dev.margbug.mydouyin.tv.image.CoverImages
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -203,6 +204,7 @@ internal class PlaybackDiagnostics(private val currentSession: () -> PlaySession
         appendLine("ABI  ${runningAbi(context).orEmpty()}")
         appendLine("支持的 ABI  ${Build.SUPPORTED_ABIS.joinToString()}")
         appendLine("Android ${Build.VERSION.RELEASE}  SDK=${Build.VERSION.SDK_INT}  lowRamDevice=${am?.isLowRamDevice}")
+        appendLine(CoverImages.diagnostics())
         appendLine("\n最近播放")
         appendLine(summary)
         appendLine("视频解码器  $videoDecoder")
