@@ -1540,7 +1540,7 @@ type VideoDecoder struct {
 	stride  int32
 	nv12    bool // the reader puts out NV12, else RGB32
 	at      time.Duration
-	samples sampleQueue
+	queued  ui.VideoFrame
 	closed  bool
 	onClose func()
 }
@@ -1550,9 +1550,7 @@ func (f *File) Video() (*VideoDecoder, error) {
 	if finish == nil {
 		return nil, context.Canceled
 	}
-	v := &VideoDecoder{f: f, onClose: finish}
-	v.samples = sampleQueue{read: v.readSampleLocked, picture: v.pictureLocked, release: func(s timedSample) { mfRelease(&s.sample) }}
-	return v, nil
+	return &VideoDecoder{f: f, onClose: finish}, nil
 }
 
 func (v *VideoDecoder) openLocked() error {
@@ -1658,6 +1656,7 @@ func (v *VideoDecoder) RewindTo(at time.Duration) error {
 		_, err := v.soft.Seek(at)
 		return err
 	}
+	v.queued = ui.VideoFrame{}
 	v.at = max(0, at)
 	if v.reader != 0 {
 		leave, err := enterMediaCOM()
@@ -1665,7 +1664,6 @@ func (v *VideoDecoder) RewindTo(at time.Duration) error {
 			return err
 		}
 		defer leave()
-		v.samples.reset()
 		return v.seekLocked(v.at)
 	}
 	return nil
@@ -1688,15 +1686,16 @@ func (v *VideoDecoder) Seek(at time.Duration) (time.Duration, error) {
 		return 0, err
 	}
 	defer leave()
-	v.samples.reset()
+	v.queued = ui.VideoFrame{}
 	if err := v.openLocked(); err != nil {
 		return 0, err
 	}
 	if err := v.seekLocked(at); err != nil {
 		return 0, err
 	}
-	defer logStalledRead("video", at)()
-	return v.samples.seek(at)
+	f, ts, err := v.readFrameLocked(at)
+	v.queued = f
+	return ts, err
 }
 
 func (v *VideoDecoder) Next() (ui.VideoFrame, error) {
@@ -1708,6 +1707,11 @@ func (v *VideoDecoder) Next() (ui.VideoFrame, error) {
 	if v.soft != nil {
 		return v.soft.Next()
 	}
+	if v.queued.Image != nil {
+		f := v.queued
+		v.queued = ui.VideoFrame{}
+		return f, nil
+	}
 	leave, err := enterMediaCOM()
 	if err != nil {
 		return ui.VideoFrame{}, err
@@ -1716,13 +1720,17 @@ func (v *VideoDecoder) Next() (ui.VideoFrame, error) {
 	if err := v.openLocked(); err != nil {
 		return ui.VideoFrame{}, err
 	}
-	defer logStalledRead("video", 0)()
-	return v.samples.next()
+	f, _, err := v.readFrameLocked(0)
+	return f, err
 }
 
-// readSampleLocked is the reader's next picture, or io.EOF.
-func (v *VideoDecoder) readSampleLocked() (timedSample, error) {
-	var s timedSample
+func (v *VideoDecoder) readFrameLocked(target time.Duration) (ui.VideoFrame, time.Duration, error) {
+	defer logStalledRead("video", target)()
+	// Keep just the last pre-target sample in case the video track ends
+	// before the requested position (the audio track can be longer).
+	var last uintptr
+	var lastAt, lastDur time.Duration
+	defer mfRelease(&last)
 	for {
 		var streamIdx, flags uint32
 		var ts int64
@@ -1733,96 +1741,108 @@ func (v *VideoDecoder) readSampleLocked() (timedSample, error) {
 			uintptr(unsafe.Pointer(&ts)),
 			uintptr(unsafe.Pointer(&sample)))
 		if mfFailed(hr) {
-			return timedSample{}, fmt.Errorf("media: ReadSample failed (%#x)", uint32(hr))
+			return ui.VideoFrame{}, 0, fmt.Errorf("media: ReadSample failed (%#x)", uint32(hr))
 		}
 		if flags&mfStreamFlagError != 0 { // the reader stops: no sample comes again
 			mfRelease(&sample)
-			return timedSample{}, errors.New("media: the video stream failed to decode")
+			return ui.VideoFrame{}, 0, errors.New("media: the video stream failed to decode")
 		}
 		if flags&(mfStreamFlagNativeTypeChanged|mfStreamFlagCurrentTypeChanged) != 0 {
-			s.newFormat = true
+			mfRelease(&last)
 			v.refreshFormatLocked()
 		}
-		if sample == 0 {
-			if flags&mfStreamFlagEOS != 0 {
-				return timedSample{}, io.EOF
-			}
+		if sample == 0 && flags&mfStreamFlagEOS == 0 {
 			continue
 		}
-		var dur100 int64
-		_ = mfCall(sample, vtSampleGetDuration, uintptr(unsafe.Pointer(&dur100)))
-		s.sample, s.at, s.dur = sample, time.Duration(ts)*100, time.Duration(dur100)*100
-		if s.dur <= 0 {
-			s.dur = time.Duration(float64(time.Second) / v.f.fps)
+
+		at, dur := time.Duration(ts)*100, time.Duration(0)
+		if sample != 0 {
+			var dur100 int64
+			_ = mfCall(sample, vtSampleGetDuration, uintptr(unsafe.Pointer(&dur100)))
+			dur = time.Duration(dur100) * 100
+			if dur <= 0 {
+				dur = time.Duration(float64(time.Second) / v.f.fps)
+			}
+			if flags&mfStreamFlagEOS == 0 && target > 0 && at+dur <= target {
+				mfRelease(&last)
+				last, lastAt, lastDur = sample, at, dur
+				continue
+			}
+		} else if last != 0 {
+			sample, at, dur = last, lastAt, lastDur
+			last = 0
+		} else {
+			return ui.VideoFrame{}, 0, io.EOF
 		}
-		return s, nil
-	}
-}
 
-// pictureLocked copies s out of Media Foundation, in the format the reader
-// puts out now.
-func (v *VideoDecoder) pictureLocked(s timedSample) (image.Image, error) {
-	var buf uintptr
-	hr := mfCall(s.sample, vtSampleConvertToContiguousBuf, uintptr(unsafe.Pointer(&buf)))
-	mfRelease(&s.sample)
-	if mfFailed(hr) || buf == 0 {
-		return nil, nil // skipped
-	}
-	defer mfRelease(&buf)
+		var buf uintptr
+		hr = mfCall(sample, vtSampleConvertToContiguousBuf, uintptr(unsafe.Pointer(&buf)))
+		mfRelease(&sample)
+		if mfFailed(hr) || buf == 0 {
+			continue
+		}
 
-	var dataPtr uintptr
-	var maxLen, curLen uint32
-	hr = mfCall(buf, vtBufLock, uintptr(unsafe.Pointer(&dataPtr)), uintptr(unsafe.Pointer(&maxLen)), uintptr(unsafe.Pointer(&curLen)))
-	if mfFailed(hr) || dataPtr == 0 {
-		return nil, nil
-	}
-	defer mfCall(buf, vtBufUnlock)
+		var dataPtr uintptr
+		var maxLen, curLen uint32
+		hr = mfCall(buf, vtBufLock, uintptr(unsafe.Pointer(&dataPtr)), uintptr(unsafe.Pointer(&maxLen)), uintptr(unsafe.Pointer(&curLen)))
+		if mfFailed(hr) || dataPtr == 0 {
+			mfRelease(&buf)
+			continue
+		}
 
-	w, h := v.w, v.h
-	srcBytes := unsafe.Slice((*byte)(mfCPtr(dataPtr)), int(curLen))
-	if v.nv12 {
+		w, h := v.w, v.h
+		srcBytes := unsafe.Slice((*byte)(mfCPtr(dataPtr)), int(curLen))
+		if v.nv12 {
+			stride := int(v.stride)
+			luma := stride * v.rows
+			if stride < w || len(srcBytes) < luma+stride*((h+1)/2) {
+				mfCall(buf, vtBufUnlock)
+				mfRelease(&buf)
+				return ui.VideoFrame{}, 0, errors.New("media: the decoder gave a short picture")
+			}
+			// As Media Foundation's own RGB32 does, whatever the file is
+			// marked as: the same pixels at every size tried on Windows 11.
+			colors := bt709
+			if h <= 576 {
+				colors = bt601
+			}
+			img := yuvPicture{y: srcBytes, u: srcBytes[luma:], v: srcBytes[luma+1:], strideY: stride, strideC: stride, stepC: 2, w: w, h: h}.rgba(colors)
+			mfCall(buf, vtBufUnlock)
+			mfRelease(&buf)
+			return ui.VideoFrame{Image: img, Duration: dur}, at, nil
+		}
+		img := image.NewRGBA(image.Rect(0, 0, w, h))
 		stride := int(v.stride)
-		luma := stride * v.rows
-		if stride < w || len(srcBytes) < luma+stride*((h+1)/2) {
-			return nil, errors.New("media: the decoder gave a short picture")
+		absStride := stride
+		if absStride < 0 {
+			absStride = -absStride
 		}
-		// As Media Foundation's own RGB32 does, whatever the file is
-		// marked as: the same pixels at every size tried on Windows 11.
-		colors := bt709
-		if h <= 576 {
-			colors = bt601
+		if absStride < w*4 {
+			absStride = w * 4
 		}
-		return yuvPicture{y: srcBytes, u: srcBytes[luma:], v: srcBytes[luma+1:], strideY: stride, strideC: stride, stepC: 2, w: w, h: h}.rgba(colors), nil
+		for y := 0; y < h; y++ {
+			srcY := y
+			if stride < 0 { // bottom-up: the buffer's first row is the padded picture's last
+				srcY = v.rows - 1 - y
+			}
+			rowStart := srcY * absStride
+			if rowStart+w*4 > len(srcBytes) {
+				break
+			}
+			srcRow := srcBytes[rowStart : rowStart+w*4]
+			dstRow := img.Pix[y*img.Stride : y*img.Stride+w*4]
+			for x := 0; x < w*4; x += 4 {
+				// RGB32 in memory is B, G, R, X.
+				dstRow[x] = srcRow[x+2]
+				dstRow[x+1] = srcRow[x+1]
+				dstRow[x+2] = srcRow[x]
+				dstRow[x+3] = 255
+			}
+		}
+		mfCall(buf, vtBufUnlock)
+		mfRelease(&buf)
+		return ui.VideoFrame{Image: img, Duration: dur}, at, nil
 	}
-	img := image.NewRGBA(image.Rect(0, 0, w, h))
-	stride := int(v.stride)
-	absStride := stride
-	if absStride < 0 {
-		absStride = -absStride
-	}
-	if absStride < w*4 {
-		absStride = w * 4
-	}
-	for y := 0; y < h; y++ {
-		srcY := y
-		if stride < 0 { // bottom-up: the buffer's first row is the padded picture's last
-			srcY = v.rows - 1 - y
-		}
-		rowStart := srcY * absStride
-		if rowStart+w*4 > len(srcBytes) {
-			break
-		}
-		srcRow := srcBytes[rowStart : rowStart+w*4]
-		dstRow := img.Pix[y*img.Stride : y*img.Stride+w*4]
-		for x := 0; x < w*4; x += 4 {
-			// RGB32 in memory is B, G, R, X.
-			dstRow[x] = srcRow[x+2]
-			dstRow[x+1] = srcRow[x+1]
-			dstRow[x+2] = srcRow[x]
-			dstRow[x+3] = 255
-		}
-	}
-	return img, nil
 }
 
 func (v *VideoDecoder) Close() error {
@@ -1848,7 +1868,6 @@ func (v *VideoDecoder) closeLocked() {
 	if leave, err := enterMediaCOM(); err == nil {
 		defer leave()
 	}
-	v.samples.reset()
 	mfRelease(&v.reader)
 }
 
