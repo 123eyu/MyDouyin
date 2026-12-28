@@ -1720,7 +1720,15 @@ func (m *dyMode) playPhotos(ctx context.Context, scope *PlayScope, v dy.Video, c
 	s.DurationSec = 0
 	for _, p := range v.Album.Photos {
 		// The JPEG: App 推荐's first address is often a VVIC, which no phone decodes.
-		s.Photos = append(s.Photos, SessionPhoto{URL: m.e.ImageURL(ModeDouyin, cmp.Or(p.FallbackURL, p.URL)), Width: p.W, Height: p.H})
+		photo := SessionPhoto{URL: m.e.ImageURL(ModeDouyin, cmp.Or(p.FallbackURL, p.URL)), Width: p.W, Height: p.H}
+		if p.IsLive() {
+			if u, err := scope.Stream(ctx, p.LiveVideoURL, media.StreamOptions{Headers: dyVideoHeaders}, true); err == nil {
+				photo.LiveURL, photo.LiveMs = u, int(p.LiveDuration.Milliseconds())
+			} else {
+				log.Printf("core: douyin photo post %s: live clip: %v", v.ID, err) // the picture shows still
+			}
+		}
+		s.Photos = append(s.Photos, photo)
 	}
 	if first := v.Album.Photos[0]; first.W > 0 && first.H > 0 {
 		s.AspectRatio, s.IsVertical = float64(first.W)/float64(first.H), first.H >= first.W
