@@ -1718,7 +1718,7 @@ func (a *app) ytStage(c *ui.Context, y *ytApp, yp *ytPlayer) {
 		}
 		hasNative := !a.ytSubtitlesOff && yp.activeSubIdx >= 0 && (yp.subLoading || len(yp.subCues) > 0)
 		if !a.syncAndDrawAISubtitle(c, "yt", yp.aiSubSource(), at, yp.paused, hasNative, bottomOffset, bounds.H) {
-			if !a.clear && hasNative {
+			if hasNative { // in 清屏 too, as tvSubtitleOverlay
 				if cue, ok := ytActiveCue(yp.subCues, at); ok {
 					ui.Column(c.Key("yt-sub-overlay")).Absolute().Left(32).Right(32).Bottom(bottomOffset).
 						AlignItems(ui.Center).PassThrough().ZIndex(12).Children(func() {

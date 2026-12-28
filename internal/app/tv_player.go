@@ -2308,11 +2308,9 @@ func (a *app) tvStage(c *ui.Context, t *tvApp, tp *tvPlayer) {
 	})
 }
 
-// tvSubtitleOverlay draws the external or container-embedded subtitle cue at at.
+// tvSubtitleOverlay draws the external or container-embedded subtitle cue at
+// at, in 清屏 too: the subtitle menu alone turns it off (#1746).
 func (a *app) tvSubtitleOverlay(c *ui.Context, tp *tvPlayer, at time.Duration, bottom float32, stage ui.Rect, controls bool) {
-	if a.clear {
-		return
-	}
 	if isPictureTrack(tp.embedSubs, tp.embedSubNum) {
 		if prov := tp.trackProvider(); prov != nil {
 			tp.subPicture.draw(c, "tv-subtitle-picture-", prov, tp.embedSubNum, tp.pl.vp, a.mainVideo.orientationOf(tp.pl.vp), at, tp.paused,
