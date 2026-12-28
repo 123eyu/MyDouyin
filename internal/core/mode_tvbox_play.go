@@ -4,11 +4,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
+	"maps"
 	"net"
 	"net/http"
 	"net/url"
 	"path"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -331,10 +334,26 @@ func (t *tvboxMode) openStream(ctx context.Context, scope *PlayScope, res *tvbox
 	src, qualities := tvboxStream(res, quality)
 	opts := media.StreamOptions{Headers: res.Headers, Client: t.svc.MediaClient(), FilterAds: t.store.LoadState().AdsFiltered()}
 	u, err := scope.Stream(ctx, src, opts, true)
+	log.Printf("tvbox: stream %s, open error: %v", tvboxStreamNote(src, res.Headers), err)
 	if err != nil {
 		return "", nil, t.streamErr(src, err)
 	}
 	return u, qualities, nil
+}
+
+// tvboxStreamNote tells a bug report where a stream comes from and which
+// headers go with it, without the link or a header's value: a CDN that wants
+// others may answer and then only trickle (#1625).
+func tvboxStreamNote(src string, headers map[string]string) string {
+	host := "?"
+	_, loopback := tvbox.LoopbackPort(src)
+	if u, err := url.Parse(src); err == nil {
+		host = u.Host
+		if do := u.Query().Get("do"); do != "" && loopback {
+			host += " do=" + do
+		}
+	}
+	return fmt.Sprintf("%s with %v", host, slices.Sorted(maps.Keys(headers)))
 }
 
 // nextLine opens the same episode on another route once route ri's stream did
