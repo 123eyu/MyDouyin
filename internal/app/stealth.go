@@ -116,7 +116,7 @@ func (a *app) stealthTarget() stealthWindow {
 // 透明度, as syncAlwaysOnTop gives them.
 func (a *app) shownOpacity(w stealthWindow) float64 {
 	if a.pip != nil && w == stealthWindow(a.pip) {
-		return 1 - a.seeThrough
+		return 1 - a.pipSeeThrough
 	}
 	return 1 - onOff(a.alwaysOnTop, a.seeThrough, 0)
 }

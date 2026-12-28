@@ -222,7 +222,7 @@ func TestSeeThroughMenuAndSlider(t *testing.T) {
 	a.alwaysOnTop = false
 	a.openSettings(settingsLook)
 	tt.Frame()
-	if !tt.HasText("透明度") || !tt.HasText("0%") {
+	if !tt.HasText("主窗口透明度") || !tt.HasText("0%") {
 		t.Fatalf("settings 外观与窗口: %q", tt.Texts())
 	}
 	tvClickScrolled(t, a, tt, "窗口透明度")

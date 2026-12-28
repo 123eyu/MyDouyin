@@ -219,7 +219,6 @@ var enTextSettings = map[string]string{
 	"播放时隐藏侧栏":  "Hide sidebar while playing",
 	"播放视频时左侧栏收起，画面用满宽度；鼠标移到窗口左边缘时滑出": "While a video plays, the left sidebar tucks away so the video gets the full width; move the mouse to the window's left edge to bring it back",
 	"播放时隐藏侧栏开关": "Hide sidebar while playing toggle",
-	"透明度":       "Opacity",
 	"窗口置顶和小窗时生效，也可按 %s 或右键置顶按钮": "Applies when always on top or in mini player; you can also press %s or right-click the always-on-top button",
 	"窗口透明度":     "Window opacity",
 	"关闭窗口时缩到托盘": "Minimize to tray on close",

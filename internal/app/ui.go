@@ -704,7 +704,7 @@ func (a *app) view(c *ui.Context) {
 	a.browserWindowKeys(c, modalOpen, textFocused)
 	if !a.browser.on {
 		a.windowPinKeys(c, true, a.toggleAlwaysOnTop)
-		a.windowSeeThroughKeys(c, true, false)
+		a.windowSeeThroughKeys(c, false)
 	}
 	a.windowZoomKeys(c, false)
 	a.openSettingsKeys(c, modalOpen, textFocused)
@@ -3778,7 +3778,7 @@ func (a *app) pipView(c *ui.Context) {
 		a.volumeKeys(c, false, func(d float64) { a.liveNudgeCellVolume(ls, d) })
 	}
 	a.windowPinKeys(c, false, a.togglePipAlwaysOnTop)
-	a.windowSeeThroughKeys(c, false, true)
+	a.windowSeeThroughKeys(c, true)
 	t := *ui.DarkTheme()
 	t.Inverse, t.InverseText = t.Text, t.Background // keep tooltip text opaque over the transparent video surface
 	t.Background = ui.Color{}
@@ -4036,8 +4036,10 @@ func (a *app) pipView(c *ui.Context) {
 				ui.Row(c).Wrap().GapX(4).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
 					a.pipShapeButton(c)
 					pipPinLabel := onOff(a.pipPinned(), "取消置顶", "窗口置顶")
-					if iconButton(c.Key("pip-pin"), onOff(a.pipPinned(), iconPinFilled, iconPin), 16, onOff(a.pipPinned(), vid.accent, white), pipPinLabel).
-						Tooltip(tl(pipPinLabel)).Clicked() {
+					pin := iconButton(c.Key("pip-pin"), onOff(a.pipPinned(), iconPinFilled, iconPin), 16, onOff(a.pipPinned(), vid.accent, white), pipPinLabel).
+						Tooltip(tl(onOff(a.pipPinned(), "取消置顶，右键调透明度", "窗口置顶，右键调透明度")))
+					seeThroughMenu(pin, a.pipSeeThrough, a.pickPipSeeThrough)
+					if pin.Clicked() {
 						a.togglePipAlwaysOnTop()
 					}
 					through := a.pipThroughLabel()

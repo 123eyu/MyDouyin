@@ -705,7 +705,8 @@ type app struct {
 	stealth        stealth    // 隐身模式 (#370)
 	pipThrough     pipThrough // 小窗鼠标穿透 (#1523)
 	alwaysOnTop    bool       // 窗口置顶: session-only, resets to false on restart
-	seeThrough     float64    // how see-through the pinned window and 小窗 are, 0 (opaque) to maxSeeThrough (#15)
+	seeThrough     float64    // how see-through the main window is, 0 (opaque) to maxSeeThrough (#15)
+	pipSeeThrough  float64    // and 小窗, apart from it (#1725)
 	// minimizeToTray hides the window in the tray as it is minimized, and
 	// trayKeepsPlaying keeps what plays playing there (#362).
 	// alwaysShowTray keeps the system tray icon resident from launch (#503).
@@ -2645,7 +2646,7 @@ func (a *app) setPip(on bool) {
 	if mw, ok := w.(*mygo.Window); ok {
 		a.pip = mw
 		mw.SetAlwaysOnTop(!a.pipUnpinned)
-		mw.SetOpacity(1 - a.seeThrough)
+		mw.SetOpacity(1 - a.pipSeeThrough)
 	}
 	if gen == a.pipGen && a.win != nil {
 		a.win.Minimize()
@@ -2798,7 +2799,7 @@ func (a *app) syncAlwaysOnTop() {
 	if a.pip != nil {
 		a.pip.SetAlwaysOnTop(!a.pipUnpinned)
 		if !a.stealth.hides(a.pip) {
-			a.pip.SetOpacity(1 - a.seeThrough)
+			a.pip.SetOpacity(1 - a.pipSeeThrough)
 		}
 	}
 }
@@ -2815,11 +2816,22 @@ func seeThroughLabel(v float64) string {
 	return fmt.Sprintf("透明度 %d%%", int(math.Round(v*100)))
 }
 
-// setSeeThrough makes the windows v see-through, in tenths, for watching over
-// other work (#15, #485), as the keys, the pin button's menu and the settings'
-// slider do.
+// clampSeeThrough is v in tenths, opaque to maxSeeThrough.
+func clampSeeThrough(v float64) float64 {
+	return min(maxSeeThrough, max(0, math.Round(v*10)/10))
+}
+
+// setSeeThrough makes the main window v see-through, in tenths, for watching
+// over other work (#15, #485), as the keys, the pin button's menu and the
+// settings' slider do.
 func (a *app) setSeeThrough(v float64) {
-	a.seeThrough = min(maxSeeThrough, max(0, math.Round(v*10)/10))
+	a.seeThrough = clampSeeThrough(v)
+	a.syncAlwaysOnTop()
+}
+
+// setPipSeeThrough is setSeeThrough for 小窗, open or not (#1725).
+func (a *app) setPipSeeThrough(v float64) {
+	a.pipSeeThrough = clampSeeThrough(v)
 	a.syncAlwaysOnTop()
 }
 
@@ -2828,6 +2840,25 @@ func (a *app) setSeeThrough(v float64) {
 func (a *app) pickSeeThrough(v float64) {
 	a.setSeeThrough(v)
 	a.toast = seeThroughLabel(a.seeThrough)
+}
+
+// pickPipSeeThrough is setPipSeeThrough from 小窗 itself, which says so.
+func (a *app) pickPipSeeThrough(v float64) {
+	a.setPipSeeThrough(v)
+	*a.pipIndicator() = indicator{label: seeThroughLabel(a.pipSeeThrough), fresh: true}
+	a.redraw()
+}
+
+// seeThroughMenu gives b, a window's pin button, the 透明度 now to pick from
+// at a right click, the keys' steps (#15).
+func seeThroughMenu(b ui.Element, now float64, pick func(float64)) {
+	b.ContextMenu(func(m *ui.Menu) {
+		for _, v := range seeThroughSteps {
+			if m.Item(seeThroughLabel(v)).Radio(now == v).Chosen() {
+				pick(v)
+			}
+		}
+	})
 }
 
 // toggleAlwaysOnTop pins the main window over the others, or not, for this
