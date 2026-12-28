@@ -37,7 +37,7 @@ final class LongPlayerViewController: UIViewController {
     private var isDescriptionExpanded: Bool = false
 
     // Playback
-    private lazy var engine: PlaybackEngine = makeEngine()
+    private(set) lazy var engine: PlaybackEngine = makeEngine()
     private lazy var danmakuEngine = DanmakuEngine(store: store)
     /// The core's like / collect / follow state for the card on stage.
     private var actions: PlayActionState?
@@ -475,6 +475,9 @@ final class LongPlayerViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
+    /// It was playing when a page, as the creator's, covered it: it plays on once that closes (#1715).
+    private var pausedByCover = false
+
         view.backgroundColor = .black
 
         setupStage()
@@ -528,6 +531,10 @@ final class LongPlayerViewController: UIViewController {
         scheduleAutoHideHUD()
     }
 
+        if pausedByCover {
+            pausedByCover = false
+            engine.play()
+        }
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
         hudHideTimer?.invalidate()
@@ -549,6 +556,7 @@ final class LongPlayerViewController: UIViewController {
         } else {
             engine.pause()
         }
+            pausedByCover = engine.state.isPlaying
     }
 
     override func viewDidDisappear(_ animated: Bool) {

@@ -3377,7 +3377,10 @@ class AppViewModel internal constructor(
         aiSearchUi = null
     }
 
-    /** Before a touch page is pushed: a chain rooted at the tabs starts a new stack, otherwise the covered page's state is saved. */
+    /**
+     * Before a touch page is pushed: a chain rooted at the tabs starts a new stack, otherwise the covered page's
+     * state is saved; then the player or post on screen, to come back to.
+     */
     private fun beginPhoneRoute() {
         if (!touchRouting) return
         val root = phoneChainRoot(remote)
@@ -3387,11 +3390,10 @@ class AppViewModel internal constructor(
         when {
             root == RemoteState.DetailSheet && top is PhoneRoute.Detail && ui != null -> phoneNav.replaceTop(PhoneRoute.Detail(ui))
             root == RemoteState.CreatorSheet && top is PhoneRoute.Creator && profile != null -> phoneNav.replaceTop(PhoneRoute.Creator(profile))
-            else -> {
-                phoneNav.clear()
-                return
-            }
+            else -> phoneNav.clear()
         }
+        (coveredShortFeed() ?: coveredLongPlayer())?.let(phoneNav::push)
+        if (phoneNav.depth == 0) return
         val post = dynamicPost
         if ((remote as? RemoteState.Modal)?.kind == ModalKind.DYNAMIC_POST && post != null) phoneNav.push(PhoneRoute.DynamicPost(post.card))
     }
@@ -3403,6 +3405,17 @@ class AppViewModel internal constructor(
         if (!touchRouting || base !is RemoteState.ShortFeed || queue == null) return null
         val opened = playback.request?.takeIf { it.source == queue.current.source && it.id == queue.current.id }
         return PhoneRoute.ShortFeed(queue, opened, (playback.positionMs() / 1000).toInt())
+    }
+
+    /** The long player on screen, to come back to from the page about to cover it (#1715). */
+    private fun coveredLongPlayer(): PhoneRoute.LongPlayer? {
+        val player = ((remote as? RemoteState.Modal)?.returnTo ?: remote) as? RemoteState.LongPlayer ?: return null
+        val card = playOrigin
+        val opened = playback.request.takeIf { !playback.switching }
+        return PhoneRoute.LongPlayer(
+            card, playbackQueue, liveList, opened ?: card?.let(::requestFor) ?: return null, player.live,
+            if (opened == null) 0 else (playback.positionMs() / 1000).toInt(),
+        )
     }
 
     /** Back on a stacked touch page shows the page under it; false leaves it to the state machine (back to the tabs). */
@@ -3433,6 +3446,14 @@ class AppViewModel internal constructor(
                 phoneNav.pop()
                 showPhoneRoute()
                 openDynamicPost(top.card)
+            }
+            is PhoneRoute.LongPlayer -> {
+                phoneNav.pop()
+                if (phoneNav.top == null) remote = RemoteState.BrowseContent else showPhoneRoute()
+                playbackQueue = top.queue
+                liveList = top.liveList
+                playOrigin = top.card
+                play(top.request, top.live, top.positionSec.takeIf { it > 0 })
             }
             is PhoneRoute.ShortFeed -> {
                 phoneNav.pop()
@@ -3643,7 +3664,6 @@ class AppViewModel internal constructor(
         }
         if (unlockFirst(ui.source) { openCreator(ui) }) return
         beginPhoneRoute()
-        coveredShortFeed()?.let(phoneNav::push)
         creator = ui
         if (touchRouting) phoneNav.push(PhoneRoute.Creator(ui))
         intent(UiIntent.OpenCreator)
