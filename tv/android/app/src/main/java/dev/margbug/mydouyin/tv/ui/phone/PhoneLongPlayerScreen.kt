@@ -1236,7 +1236,7 @@ private fun StageBottomBar(
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             StageIconButton(playIcon, if (pb.isPlaying) "暂停" else "播放", play)
-            if (s.episodes.size > 1) StageIconButton(PhoneIcons.SkipForward, "下一集", { playNextEpisode(vm, s); onPoke() })
+            if (stepsEpisodes(s)) StageIconButton(PhoneIcons.SkipForward, "下一集", { playNextEpisode(vm); onPoke() })
             Spacer(Modifier.weight(1f))
             if (s.danmaku.supported) {
                 StageTextButton(if (vm.settings.danmakuEnabled) "弹 开" else "弹 关", { vm.updateSettings { it.copy(danmakuEnabled = !it.danmakuEnabled) }; onPoke() }, vm.settings.danmakuEnabled)
@@ -1285,11 +1285,9 @@ private fun StageScrubber(
     }
 }
 
-private fun playNextEpisode(vm: AppViewModel, s: PlaySession) {
-    val pos = s.episodes.indexOfFirst { it.index == s.currentEpisodeIndex }
-    val next = s.episodes.getOrNull(pos + 1) ?: return vm.showToast("已是最后一集")
-    vm.playEpisode(next.index)
-    vm.showToast("已切换至 ${next.title.ifBlank { "第${pos + 2}集" }}")
+private fun playNextEpisode(vm: AppViewModel) {
+    val next = vm.stepEpisode(+1) ?: return
+    vm.showToast("已切换至 ${next.title.ifBlank { "第${next.index + 1}集" }}")
 }
 
 // ---------------------------------------------------------------- live grid

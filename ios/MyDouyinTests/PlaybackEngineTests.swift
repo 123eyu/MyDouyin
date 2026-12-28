@@ -973,6 +973,41 @@ final class LongPlayerControls1304Tests: XCTestCase {
         XCTAssertEqual(off.playingCard.id, "v0")
     }
 
+    /// #1759: a B 站 video opens on its own 分P; 下一集 and 自动连播 go on into the 合集 beside them, before the list.
+    func testTheNextOfABiliVideoGoesOnIntoItsCollection() async throws {
+        let harness = try DouyinHarness()
+        let clip = try await DouyinHarness.clip(width: 160, height: 90)
+        let collection = #"[{"index":0,"id":"BV0","title":"第一集"},{"index":1,"id":"BV1","title":"第二集"},{"index":2,"id":"BV2","title":"第三集"}]"#
+        let part = #"[{"index":0,"id":"11","title":"P1"}]"#
+        func session(_ id: String, season: Bool, at index: Int) -> Data {
+            Data(#"{"sessionId":"\#(id)","source":"bili","id":"BV0","title":"\#(id)","streamUrl":"\#(clip.absoluteString)","streamType":"progressive","durationSec":60,"episodes":\#(season ? collection : part),"currentEpisodeIndex":\#(index),"routes":[{"id":"route-0","name":"选集","active":\#(!season)},{"id":"season","name":"合集","active":\#(season)}],"danmaku":{},"actions":{}}"#.utf8)
+        }
+        func asked() -> [String] {
+            MockURLProtocol.captured(path: "/api/v1/play").compactMap { try? JSONSerialization.jsonObject(with: $0.body) as? [String: Any] }
+                .map { "\($0["routeId"] ?? "")/\($0["episodeId"] ?? "")" }
+        }
+        MockURLProtocol.route("/api/v1/modes/bili/detail", 200, Data(#"{"card":{"source":"bili","id":"BV0","title":"一"},"resumeRouteId":"route-0","routes":[{"id":"route-0","name":"选集","episodes":\#(part)},{"id":"season","name":"合集","episodes":\#(collection)}]}"#.utf8))
+        MockURLProtocol.route("/api/v1/play", 200, session("s0", season: false, at: 0))
+        let cards = ["BV0", "BVlist"].map { harness.repository.card(CoreMediaCard(source: .bili, id: $0, title: $0, aspect: "16:9", durationSec: 60)) }
+        let vc = LongPlayerViewController(card: cards[0], episodeIndex: 0, multiLive: false, playlist: cards, store: harness.store, router: harness.router)
+        let window = harness.show(vc)
+        await waitFor("the 合集 bar", in: window) { !asked().isEmpty && vc.view.shows("1/3") }
+
+        MockURLProtocol.route("/api/v1/play", 200, session("s1", season: true, at: 1))
+        window.frame = CGRect(x: 0, y: 0, width: 844, height: 390)
+        func next() -> UIButton? { vc.view.shown(UIButton.self).first { $0.accessibilityLabel == "下一集" } }
+        await waitFor("下一集 in full screen", in: window) { next() != nil }
+        try XCTUnwrap(next()).sendActions(for: .touchUpInside)
+        await waitFor("the second video of the 合集", in: window) { asked().last == "season/BV1" && vc.view.shows("第二集") }
+
+        MockURLProtocol.route("/api/v1/play", 200, session("s2", season: true, at: 2))
+        vc.playbackEnded()
+        await waitFor("the third", in: window) { asked().last == "season/BV2" && vc.view.shows("第三集") }
+        XCTAssertEqual(vc.playingCard.id, "BV0", "still in the 合集")
+        vc.playbackEnded()
+        XCTAssertEqual(vc.playingCard.id, "BVlist", "then the list")
+    }
+
     private func makePlayer(card: MediaCard, size: CGSize, idiom: UIUserInterfaceIdiom, repository: MediaRepository = MockMediaRepository.shared) -> (LongPlayerViewController, AppStore, UIWindow) {
         let store = AppStore(repository: repository)
         store.attachCore(state: .unavailable, client: nil, repository: nil)

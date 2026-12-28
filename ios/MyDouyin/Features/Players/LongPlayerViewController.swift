@@ -375,10 +375,19 @@ final class LongPlayerViewController: UIViewController {
     /// The playing video's place in the 合集. `card` stays the video the player opened with, so once
     /// the 合集 plays only `episodeIndex` tells which one is on (#1476).
     private var seasonPosition: Int {
-        if routeOptions.indices.contains(selectedRouteIndex), routeOptions[selectedRouteIndex].id == "season" {
-            return episodeIndex
-        }
+        if playsSeason { return episodeIndex }
         return seasonRoute?.episodes.firstIndex { $0.id == card.id } ?? 0
+    }
+
+    private var playsSeason: Bool {
+        routeOptions.indices.contains(selectedRouteIndex) && routeOptions[selectedRouteIndex].id == "season"
+    }
+
+    /// The 合集 video after this one, while its own 分P play with the 合集 beside them.
+    private var nextSeasonEpisode: EpisodeItem? {
+        guard !playsSeason, let episodes = seasonRoute?.episodes,
+              let position = episodes.firstIndex(where: { $0.id == card.id }), episodes.indices.contains(position + 1) else { return nil }
+        return episodes[position + 1]
     }
 
     private var displayedComments: [CommentItem] {
@@ -1261,7 +1270,7 @@ final class LongPlayerViewController: UIViewController {
         qualityButton.isHidden = !singleStage
         routeButton.isHidden = !singleStage || playableRoutes.count <= 1
         speedButton.isHidden = !singleStage || isLiveMode
-        nextEpisodeButton.isHidden = !singleStage || isLiveMode || currentEpisodes.count <= 1 || !wide
+        nextEpisodeButton.isHidden = !singleStage || isLiveMode || (currentEpisodes.count <= 1 && seasonRoute == nil) || !wide
         episodesSheetButton.isHidden = !singleStage || isLiveMode || currentEpisodes.count <= 1 || !wide
         fullscreenButton.isHidden = false
     }
@@ -4666,6 +4675,30 @@ final class LongPlayerViewController: UIViewController {
         rebuildInfoTab()
     }
 
+    private func playSeasonEpisode(_ episode: EpisodeItem) {
+        if let season = routeOptions.firstIndex(where: { $0.id == "season" }) { selectedRouteIndex = season }
+        episodeIndex = episode.index
+        resetPortraitCollapseProgress()
+        engine.reopen({ $0.routeId = "season"; $0.episodeIndex = episode.index; $0.episodeId = episode.id }, keepPosition: false)
+        refreshStageContent()
+        updatePortraitStageHeight(for: view.bounds.size, animated: true)
+        rebuildInfoTab()
+    }
+
+    /// Plays the next episode and returns it, nil when there is none. A B 站 video opens on its own 分P, so past
+    /// the last of them its 合集 goes on (#1759), as on Android and the desktop.
+    private func playNextEpisode() -> EpisodeItem? {
+        let episodes = currentEpisodes
+        if let position = episodes.firstIndex(where: { $0.index == episodeIndex }), episodes.indices.contains(position + 1) {
+            let next = episodes[position + 1]
+            playEpisode(next.index)
+            return next
+        }
+        guard let next = nextSeasonEpisode else { return nil }
+        playSeasonEpisode(next)
+        return next
+    }
+
     private func playbackStateChanged(_ state: PlaybackState) {
         if let session = state.session, session.sessionId != loadedSessionId {
             sessionDidChange(session)
@@ -4890,10 +4923,7 @@ final class LongPlayerViewController: UIViewController {
 
     func playbackEnded() {
         guard !isLiveMode, store.settings.autoplayNext else { return }
-        let episodes = currentEpisodes
-        if let position = episodes.firstIndex(where: { $0.index == episodeIndex }), episodes.indices.contains(position + 1) {
-            let next = episodes[position + 1]
-            playEpisode(next.index)
+        if let next = playNextEpisode() {
             ToastPresenter.show("自动连播：\(next.title)", in: self)
         } else if let next = session?.nextCard {
             switchToCard(next)
@@ -5645,13 +5675,10 @@ final class LongPlayerViewController: UIViewController {
     }
 
     @objc private func didTapNextEpisode() {
-        let episodes = currentEpisodes
-        guard let position = episodes.firstIndex(where: { $0.index == episodeIndex }), episodes.indices.contains(position + 1) else {
+        guard let next = playNextEpisode() else {
             ToastPresenter.show("已是最后一集", in: self)
             return
         }
-        let next = episodes[position + 1]
-        playEpisode(next.index)
         ToastPresenter.show("已切换至 \(next.title)", in: self)
     }
 
@@ -6155,12 +6182,7 @@ final class LongPlayerViewController: UIViewController {
             },
             onSelectEpisode: { [weak self] epIdx in
                 guard let self, let ep = season.episodes.first(where: { $0.index == epIdx }) else { return }
-                self.episodeIndex = epIdx
-                self.resetPortraitCollapseProgress()
-                self.engine.reopen({ $0.routeId = "season"; $0.episodeIndex = epIdx; $0.episodeId = ep.id }, keepPosition: false)
-                self.refreshStageContent()
-                self.updatePortraitStageHeight(for: self.view.bounds.size, animated: true)
-                self.rebuildInfoTab()
+                self.playSeasonEpisode(ep)
             }
         )
         if let sheet = sheetVC.sheetPresentationController {

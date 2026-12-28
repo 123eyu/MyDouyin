@@ -173,6 +173,7 @@ import dev.margbug.mydouyin.tv.ui.phone.DownloadPhase
 import dev.margbug.mydouyin.tv.ui.phone.DownloadsStore
 import dev.margbug.mydouyin.tv.ui.phone.EpisodeSwitchCue
 import dev.margbug.mydouyin.tv.ui.phone.PhoneOverlayPrefs
+import dev.margbug.mydouyin.tv.ui.phone.collectionStep
 import dev.margbug.mydouyin.tv.ui.phone.offlineEpisodes
 import dev.margbug.mydouyin.tv.ui.phone.phase
 import dev.margbug.mydouyin.tv.ui.phone.skipSummary
@@ -822,6 +823,7 @@ private tailrec fun phoneChainRoot(state: RemoteState): RemoteState = when (stat
 internal sealed interface EndOfPlaybackAction {
     data object None : EndOfPlaybackAction
     data class Episode(val index: Int) : EndOfPlaybackAction
+    data class CollectionVideo(val routeId: String, val episode: dev.margbug.mydouyin.tv.core.Episode) : EndOfPlaybackAction
     data class NextCard(val card: MediaCard, val seasonTransition: Boolean) : EndOfPlaybackAction
     data object ShortQueueNext : EndOfPlaybackAction
     data object ShowLastEpisodeToast : EndOfPlaybackAction
@@ -891,6 +893,7 @@ internal fun nextPlaybackAfterEnd(
     }
     if (!autoplayNext && session.routes.none { it.id == "collection" && it.active }) return EndOfPlaybackAction.None
     if (nextEp != null) return EndOfPlaybackAction.Episode(nextEp.index)
+    collectionStep(session, +1)?.let { (routeId, ep) -> return EndOfPlaybackAction.CollectionVideo(routeId, ep) }
     if (playableNextCard != null) {
         return EndOfPlaybackAction.NextCard(
             card = playableNextCard,
@@ -4504,6 +4507,7 @@ class AppViewModel internal constructor(
         val s = playback.session ?: return
         val current = s.episodes.firstOrNull { it.index == s.currentEpisodeIndex }
         val id = if (r.routeId == "season" && current != null) current.id else r.id
+        playback.prepareSwitch()
         resolve(r.copy(id = id, routeId = routeId, episodeIndex = ep.index, episodeId = ep.id), startAtSec = 0)
     }
 
@@ -4538,18 +4542,25 @@ class AppViewModel internal constructor(
         playEpisode(prev.episode.index, seekFromEndMs = overflowMs.coerceAtLeast(0L))
     }
 
-    internal fun stepEpisode(delta: Int): Boolean {
-        val s = playback.session ?: return false
+    /**
+     * Plays the episode [delta] away and returns it, or says there is none. A B 站 video opens on its own 分P with
+     * its 合集 beside them, so past the first or last 分P the 合集 goes on (#1759), as on the desktop.
+     */
+    internal fun stepEpisode(delta: Int): Episode? {
+        val s = playback.session ?: return null
         // A swipe while an episode still loads steps on from that one, the page on screen.
         val from = pendingEpisode(s, episodeSwitch.hop, playback.switching)?.index ?: s.currentEpisodeIndex
         val pos = s.episodes.indexOfFirst { it.index == from }
-        val next = s.episodes.getOrNull(pos + delta)
-        if (next == null) {
-            showToast(if (delta > 0) "已经是最后一集" else "已经是第一集")
-            return false
+        s.episodes.getOrNull(pos + delta)?.let { next ->
+            playEpisode(next.index)
+            return next
         }
-        playEpisode(next.index)
-        return true
+        collectionStep(s, delta)?.let { (routeId, next) ->
+            playRouteEpisode(routeId, next)
+            return next
+        }
+        showToast(if (delta > 0) "已经是最后一集" else "已经是第一集")
+        return null
     }
 
     private fun episodeStep(delta: Int) {
@@ -4691,6 +4702,7 @@ class AppViewModel internal constructor(
         when (action) {
             EndOfPlaybackAction.None -> if (autoplayNext) playNextOfList(s)
             is EndOfPlaybackAction.Episode -> playEpisode(action.index)
+            is EndOfPlaybackAction.CollectionVideo -> playRouteEpisode(action.routeId, action.episode)
             is EndOfPlaybackAction.NextCard -> advanceToNextCard(s, action.card, inShortFeed, action.seasonTransition)
             EndOfPlaybackAction.ShortQueueNext -> stepQueue(+1)
             EndOfPlaybackAction.ShowLastEpisodeToast -> showToast("已经是最后一集")

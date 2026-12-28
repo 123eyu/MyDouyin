@@ -209,6 +209,7 @@ import dev.margbug.mydouyin.tv.ui.phone.PhoneShortFeedScreen
 import dev.margbug.mydouyin.tv.ui.phone.ShortStageSlots
 import dev.margbug.mydouyin.tv.ui.phone.hasSkip
 import dev.margbug.mydouyin.tv.ui.phone.skipSummary
+import dev.margbug.mydouyin.tv.ui.phone.stepsEpisodes
 import dev.margbug.mydouyin.tv.ui.theme.LocalAccent
 import dev.margbug.mydouyin.tv.ui.theme.TvColors
 import dev.margbug.mydouyin.tv.ui.theme.TvDims
@@ -1416,12 +1417,12 @@ private fun BottomDrawer(
                 contentPadding = PaddingValues(4.dp),
                 modifier = Modifier.focusRestorer(),
             ) {
-                if (s.episodes.size > 1) {
+                if (stepsEpisodes(s)) {
                     item(key = "prev-episode") {
-                        PillButton("上一集", { if (vm.stepEpisode(-1)) picked() }, leading = Glyph.Rewind)
+                        PillButton("上一集", { if (vm.stepEpisode(-1) != null) picked() }, leading = Glyph.Rewind)
                     }
                     item(key = "next-episode") {
-                        PillButton("下一集", { if (vm.stepEpisode(+1)) picked() }, leading = Glyph.FastForward)
+                        PillButton("下一集", { if (vm.stepEpisode(+1) != null) picked() }, leading = Glyph.FastForward)
                     }
                 }
                 item(key = "up-down-key-behavior") {
