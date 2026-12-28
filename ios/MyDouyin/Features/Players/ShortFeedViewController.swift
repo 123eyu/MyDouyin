@@ -1130,6 +1130,7 @@ final class ShortFeedViewController: UIViewController {
         loadedDanmakuSession = ""
         pausedByIndex[currentIndex] = false
         pool.activate(index: currentIndex, pages: poolEntries, autoplay: true)
+        showPlaybackSpeeds()
         mountPlayerInActiveCell()
         mountNeighborEnginesIfVisible()
         requestMoreIfNeeded()
@@ -1356,21 +1357,28 @@ final class ShortFeedViewController: UIViewController {
         let current = pool.playbackRate
         let sheet = UIAlertController(title: "倍速播放", message: nil, preferredStyle: .actionSheet)
         for speed in speeds {
-            let label = Self.formatSpeed(speed)
+            let label = PlaybackMath.rateLabel(speed)
             let isCurrent = abs(speed - current) < 0.02
             sheet.addAction(UIAlertAction(title: isCurrent ? "\(label)（当前）" : label, style: .default) { [weak self] _ in
-                guard let self else { return }
-                self.pool.setPlaybackRate(speed)
-                for case let cell as ShortFeedCell in self.collectionView.visibleCells {
-                    cell.setDramaPlaybackSpeed(speed)
-                }
-                ToastPresenter.show("已切换至 \(label)", in: self)
+                self?.pickPlaybackSpeed(speed)
             })
         }
         sheet.addAction(UIAlertAction(title: "取消", style: .cancel))
         sheet.popoverPresentationController?.sourceView = anchor
         sheet.popoverPresentationController?.sourceRect = anchor.bounds
         present(sheet, animated: true)
+    }
+
+    func pickPlaybackSpeed(_ speed: Float) {
+        pool.setPlaybackRate(speed)
+        showPlaybackSpeeds()
+        ToastPresenter.show("已切换至 \(PlaybackMath.rateLabel(speed))", in: self)
+    }
+
+    private func showPlaybackSpeeds() {
+        for path in collectionView.indexPathsForVisibleItems where poolEntries.indices.contains(path.item) {
+            (collectionView.cellForItem(at: path) as? ShortFeedCell)?.setPlaybackSpeed(pool.rate(for: poolEntries[path.item].key))
+        }
     }
 
     private func presentCast() {
@@ -1405,16 +1413,6 @@ final class ShortFeedViewController: UIViewController {
         if option.applied(toLandscape: pool.isLandscape(poolEntries[currentIndex], at: currentIndex)) != option {
             ToastPresenter.show("铺满裁剪只用于竖屏视频，横屏视频仍完整显示", in: self)
         }
-    }
-
-    private static func formatSpeed(_ speed: Float) -> String {
-        if abs(speed - round(speed)) < 0.01 {
-            return String(format: "%.1fx", speed)
-        }
-        if abs(speed * 10 - round(speed * 10)) < 0.01 {
-            return String(format: "%.1fx", speed)
-        }
-        return String(format: "%.2fx", speed)
     }
 
     // MARK: - Temporary 2.0x Hold Speed Boost
@@ -2022,6 +2020,7 @@ final class ShortFeedViewController: UIViewController {
 
     @objc private func handleSettingsDidChange() {
         pool.applySettings()
+        showPlaybackSpeeds()
         danmakuEngine.applySettings()
         applyLayoutInsetsToVisibleCells(force: true)
         for case let cell as ShortFeedCell in collectionView.visibleCells {
@@ -2053,7 +2052,7 @@ final class ShortFeedViewController: UIViewController {
         }
 
         if !card.isLive {
-            let speedText = Self.formatSpeed(pool.playbackRate)
+            let speedText = PlaybackMath.rateLabel(pool.playbackRate)
             sheet.addAction(UIAlertAction(title: "倍速播放（\(speedText)）", style: .default) { [weak self] _ in
                 self?.presentSpeedPicker(from: sourceView)
             })
@@ -2258,7 +2257,7 @@ final class ShortFeedViewController: UIViewController {
         }
 
         if !card.isLive, activeCell?.showsPhotos != true {
-            let speedText = Self.formatSpeed(pool.playbackRate)
+            let speedText = PlaybackMath.rateLabel(pool.playbackRate)
             extraActions.append(DouyinShareUtilityAction(
                 id: "speed",
                 title: "倍速 \(speedText)",
@@ -2471,7 +2470,8 @@ extension ShortFeedViewController: UICollectionViewDataSource, UICollectionViewD
                     elapsedSec: elapsed,
                     isCleanScreen: isCleanScreen,
                     showBilingualCaption: showBilingual,
-                    showDanmakuToggle: card.source == .douyin && !card.isPhotoPost,
+                    playbackSpeed: pool.rate(for: poolEntries[index].key),
+                showDanmakuToggle: card.source == .douyin && !card.isPhotoPost,
                     danmakuEnabled: store.settings.danmakuEnabled
                 )
                 translateCaption(of: card, at: indexPath)
@@ -2543,7 +2543,7 @@ extension ShortFeedViewController: UICollectionViewDataSource, UICollectionViewD
                 isControlsHidden: isDramaControlsHidden,
                 danmakuEnabled: store.settings.danmakuEnabled,
                 qualityLabel: activeQuality,
-                playbackSpeed: pool.playbackRate
+                playbackSpeed: pool.rate(for: poolEntries[index].key)
             )
 
             cell.onToggleLike = { [weak self, weak cell] forcedLike in
@@ -2593,7 +2593,7 @@ extension ShortFeedViewController: UICollectionViewDataSource, UICollectionViewD
                 isCleanScreen: isCleanScreen,
                 isControlsHidden: isDramaControlsHidden,
                 danmakuEnabled: store.settings.danmakuEnabled,
-                playbackSpeed: pool.playbackRate
+                playbackSpeed: pool.rate(for: poolEntries[index].key)
             )
 
             cell.onToggleLike = { [weak self, weak cell] forcedLike in
@@ -2640,7 +2640,7 @@ extension ShortFeedViewController: UICollectionViewDataSource, UICollectionViewD
         cell.onTapDramaQuality = { [weak self] anchor in
             self?.presentQualityPicker(from: anchor)
         }
-        cell.onTapDramaSpeed = { [weak self] anchor in
+        cell.onTapSpeed = { [weak self] anchor in
             self?.presentSpeedPicker(from: anchor)
         }
         cell.onRetry = { [weak self, weak cell] in
@@ -2983,7 +2983,7 @@ private final class ShortFeedCell: UICollectionViewCell {
     var onTapDramaDanmakuSettings: (() -> Void)?
     var onEnterCleanScreen: (() -> Void)?
     var onTapDramaQuality: ((UIView) -> Void)?
-    var onTapDramaSpeed: ((UIView) -> Void)?
+    var onTapSpeed: ((UIView) -> Void)?
     var onToggleLike: ((Bool?) -> Void)?
     var onOpenCreator: (() -> Void)?
     var onToggleFollow: (() -> Void)?
@@ -3067,7 +3067,7 @@ private final class ShortFeedCell: UICollectionViewCell {
 
     // Bottom-left metadata
     private let metaStack = UIStackView()
-    /// The author, date and title, all of `metaStack` but the 弹 button.
+    /// The author, date and title, all of `metaStack` but the pills.
     private let captionStack = UIStackView()
     /// 显示 AI 生成声明 (#1698).
     var showsAINotice = false {
@@ -3077,6 +3077,9 @@ private final class ShortFeedCell: UICollectionViewCell {
         didSet { captionStack.isHidden = hidesCaption }
     }
     private let danmakuToggleButton = UIButton(type: .custom)
+    private let speedButton = UIButton(type: .custom)
+    /// 弹 and the speed, over a short video's caption; a drama has them in its control bar.
+    private let pillRow = UIStackView()
     private let authorButton = UIButton(type: .system)
     /// What follows the author, nil before the cell shows a video.
     private var shownPosted: String?
@@ -3287,6 +3290,7 @@ private final class ShortFeedCell: UICollectionViewCell {
         photoStage.show(urls)
         photoStage.isPlaying = playing
         hairlineScrubber.isHidden = !urls.isEmpty
+        if !urls.isEmpty { speedButton.isHidden = true }
     }
 
     /// A drag over the picture moves the scrubber too (#1689). The stage's width is the whole video, a minute at most.
@@ -3990,7 +3994,23 @@ private final class ShortFeedCell: UICollectionViewCell {
         audioMetaLabel.shadowColor = UIColor.black.withAlphaComponent(0.48)
         audioMetaLabel.shadowOffset = CGSize(width: 0, height: 1)
 
-        metaStack.addArrangedSubview(danmakuToggleButton)
+        // 倍速 of this video alone, in the page rather than behind 分享 (#1735)
+        speedButton.backgroundColor = UIColor.black.withAlphaComponent(0.36)
+        speedButton.layer.cornerRadius = 16
+        speedButton.layer.borderColor = UIColor.white.withAlphaComponent(0.32).cgColor
+        speedButton.titleLabel?.font = Theme.Font.tabularMeta(size: 12.5, weight: .semibold)
+        speedButton.accessibilityIdentifier = "shortFeed.speed"
+        speedButton.accessibilityLabel = "倍速"
+        speedButton.addTarget(self, action: #selector(didTapSpeed), for: .touchUpInside)
+        NSLayoutConstraint.activate([
+            speedButton.widthAnchor.constraint(equalToConstant: 52),
+            speedButton.heightAnchor.constraint(equalToConstant: 32),
+        ])
+
+        pillRow.spacing = 8
+        pillRow.addArrangedSubview(danmakuToggleButton)
+        pillRow.addArrangedSubview(speedButton)
+        metaStack.addArrangedSubview(pillRow)
         metaStack.addArrangedSubview(captionStack)
         captionStack.axis = .vertical
         captionStack.alignment = .leading
@@ -4026,7 +4046,7 @@ private final class ShortFeedCell: UICollectionViewCell {
         mixButton.isHidden = true
         mixButton.addAction(UIAction { [weak self] _ in self?.onOpenMix?() }, for: .touchUpInside)
         captionStack.addArrangedSubview(mixButton)
-        metaStack.setCustomSpacing(10, after: danmakuToggleButton)
+        metaStack.setCustomSpacing(10, after: pillRow)
         captionStack.setCustomSpacing(3, after: captionLabel)
 
         metaLeadingConstraint = metaStack.leadingAnchor.constraint(equalTo: overlayContainer.leadingAnchor, constant: 14)
@@ -4384,6 +4404,7 @@ private final class ShortFeedCell: UICollectionViewCell {
         elapsedSec: Int,
         isCleanScreen: Bool,
         showBilingualCaption: Bool,
+        playbackSpeed: Float,
         showDanmakuToggle: Bool,
         danmakuEnabled: Bool
     ) {
@@ -4421,7 +4442,10 @@ private final class ShortFeedCell: UICollectionViewCell {
         setListening(isListening && listenTitle != nil, title: listenTitle ?? "")
 
         // Meta visibility
+        pillRow.isHidden = false
         danmakuToggleButton.isHidden = !showDanmakuToggle
+        speedButton.isHidden = card.isLive || card.isPhotoPost
+        setPlaybackSpeed(playbackSpeed)
         setDanmakuEnabled(danmakuEnabled)
         authorButton.isHidden = false
         dramaBadgePill.isHidden = true
@@ -4489,10 +4513,10 @@ private final class ShortFeedCell: UICollectionViewCell {
         overlayContainer.isHidden = false
         scrubberContainer.isHidden = false
         liveOverlayContainer.isHidden = true
-        danmakuToggleButton.isHidden = true
+        pillRow.isHidden = true
         setDanmakuEnabled(danmakuEnabled)
         setDramaQualityLabel(qualityLabel)
-        setDramaPlaybackSpeed(playbackSpeed)
+        setPlaybackSpeed(playbackSpeed)
 
         stageArtwork.configure(mood: card.artworkMood, monogram: card.artworkMonogram, showBottomScrim: false, coverURL: card.coverURL)
 
@@ -4564,10 +4588,10 @@ private final class ShortFeedCell: UICollectionViewCell {
         overlayContainer.isHidden = false
         scrubberContainer.isHidden = false
         liveOverlayContainer.isHidden = true
-        danmakuToggleButton.isHidden = true
+        pillRow.isHidden = true
         setDanmakuEnabled(danmakuEnabled)
         setDramaQualityLabel(routeQuality)
-        setDramaPlaybackSpeed(playbackSpeed)
+        setPlaybackSpeed(playbackSpeed)
 
         let epNum = episode.index + 1
         stageArtwork.configure(mood: card.artworkMood, monogram: "第\(epNum)集", showBottomScrim: false, coverURL: card.coverURL)
@@ -4764,16 +4788,13 @@ private final class ShortFeedCell: UICollectionViewCell {
         dramaQualityButton.configuration = config
     }
 
-    func setDramaPlaybackSpeed(_ speed: Float) {
+    func setPlaybackSpeed(_ speed: Float) {
         let isDefault = abs(speed - 1.0) < 0.02
-        let text: String
-        if isDefault {
-            text = "倍速"
-        } else if abs(speed * 10 - round(speed * 10)) < 0.01 {
-            text = String(format: "%.1fx", speed)
-        } else {
-            text = String(format: "%.2fx", speed)
-        }
+        let label = PlaybackMath.rateLabel(speed)
+        speedButton.setTitle(label, for: .normal)
+        speedButton.accessibilityValue = label
+        speedButton.layer.borderWidth = isDefault ? 0 : 1
+        let text = isDefault ? "倍速" : label
         var config = dramaSpeedButton.configuration
         config?.baseForegroundColor = isDefault ? .white : currentAccent
         config?.attributedTitle = AttributedString(
@@ -5172,7 +5193,11 @@ private final class ShortFeedCell: UICollectionViewCell {
     }
 
     @objc private func didTapDramaSpeed() {
-        onTapDramaSpeed?(dramaSpeedButton)
+        onTapSpeed?(dramaSpeedButton)
+    }
+
+    @objc private func didTapSpeed() {
+        onTapSpeed?(speedButton)
     }
 
     @objc private func handleStageLongPress(_ gesture: UILongPressGestureRecognizer) {

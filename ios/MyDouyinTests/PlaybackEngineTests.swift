@@ -927,6 +927,11 @@ final class LongPlayerControls1304Tests: XCTestCase {
         XCTAssertEqual((vodVC.presentedViewController as? UIAlertController)?.title, "播放倍速")
         vodVC.dismiss(animated: false)
         settle(vodVC)
+
+        // The speed is this title's; 默认播放倍速 stays (#1735).
+        vodVC.applyPlaybackSpeed(1.25)
+        XCTAssertEqual(try XCTUnwrap(button(withIdentifier: "longPlayer.speed", in: vodRow)).configuration?.attributedTitle.map { String($0.characters) }, "1.25x")
+        XCTAssertEqual(store.settings.defaultSpeed, 1)
     }
 
     private func makePlayer(card: MediaCard, size: CGSize, idiom: UIUserInterfaceIdiom, repository: MediaRepository = MockMediaRepository.shared) -> (LongPlayerViewController, AppStore, UIWindow) {

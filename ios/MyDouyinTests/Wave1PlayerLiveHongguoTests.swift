@@ -154,6 +154,42 @@ final class Wave1PlayerLiveHongguoTests: XCTestCase {
         XCTAssertTrue(relaunched.settings.hidesHongguoProgress)
     }
 
+    /// #1735: 倍速 is a tap away over the video, and what is picked there ends with the video.
+    func testASpeedPickedOverAVideoIsForThatVideoAlone() async throws {
+        let harness = try DouyinHarness()
+        let clip = try await DouyinHarness.clip()
+        defer { try? FileManager.default.removeItem(at: clip) }
+        MockURLProtocol.route("/api/v1/play", 200, Data(#"{"sessionId":"s","source":"douyin","id":"v","streamUrl":"\#(clip.absoluteString)","streamType":"progressive","danmaku":{},"actions":{}}"#.utf8))
+        harness.store.settings.defaultSpeed = 1.25
+        let feed = ShortFeedViewController(items: ["a", "b"].map { harness.card($0) }, embedded: true, store: harness.store, router: harness.router)
+        let window = harness.show(feed)
+        defer { window.isHidden = true }
+        func rate() -> Float? {
+            feed.view.shown(PlayerVideoView.self).compactMap { $0.playerLayer.player?.rate }.first { $0 > 0 }
+        }
+        func pill() -> UIButton? {
+            feed.view.shown(UICollectionViewCell.self).first { $0.convert($0.bounds, to: window).minY == 0 }.flatMap { findButton(id: "shortFeed.speed", in: $0) }
+        }
+        await waitFor("默认播放倍速", in: window) { rate() == 1.25 }
+        XCTAssertEqual(pill()?.title(for: .normal), "1.25x")
+
+        pill()?.sendActions(for: .touchUpInside)
+        await waitFor("the speeds", in: window) { feed.presentedViewController is UIAlertController }
+        XCTAssertEqual((feed.presentedViewController as? UIAlertController)?.actions.map(\.title), ["0.75x", "1.0x", "1.25x（当前）", "1.5x", "2.0x", "取消"])
+        feed.dismiss(animated: false)
+        feed.pickPlaybackSpeed(2)
+        await waitFor("the picked speed", in: window) { rate() == 2 }
+        XCTAssertEqual(pill()?.title(for: .normal), "2.0x")
+        harness.store.settings.danmakuDensity = 0.3
+        XCTAssertEqual(pill()?.title(for: .normal), "2.0x", "another setting leaves it alone")
+
+        feed.scrollToPage(1, animated: false)
+        await waitFor("the next video at the default", in: window) { rate() == 1.25 && pill()?.title(for: .normal) == "1.25x" }
+        feed.scrollToPage(0, animated: false)
+        await waitFor("and so the first one again", in: window) { rate() == 1.25 && pill()?.title(for: .normal) == "1.25x" }
+        XCTAssertEqual(harness.store.settings.defaultSpeed, 1.25)
+    }
+
     func testDouyinShortVideoKeepsSingleTapPauseAndHidesDramaControlBar() throws {
         let store = AppStore(repository: MockMediaRepository.shared)
         store.attachCore(state: .unavailable, client: nil, repository: nil)

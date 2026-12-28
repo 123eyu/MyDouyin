@@ -23,6 +23,7 @@ final class LongPlayerViewController: UIViewController {
     }
 
     private(set) var selectedRouteIndex: Int = 0
+    /// 默认播放倍速, or what was picked for this title, which leaves the setting alone (#1735).
     private(set) var playbackSpeed: Float
     private(set) var isHUDVisible: Bool = true
     private var isScrubbing: Bool = false
@@ -1160,7 +1161,7 @@ final class LongPlayerViewController: UIViewController {
         routeButton.accessibilityLabel = "切换线路"
         routeButton.addTarget(self, action: #selector(didTapRoutePicker), for: .touchUpInside)
 
-        configureHUDTextButton(speedButton, title: formatSpeed(playbackSpeed))
+        configureHUDTextButton(speedButton, title: PlaybackMath.rateLabel(playbackSpeed))
         speedButton.accessibilityIdentifier = "longPlayer.speed"
         speedButton.accessibilityLabel = "播放倍速"
         speedButton.addTarget(self, action: #selector(didTapSpeedPicker), for: .touchUpInside)
@@ -2511,7 +2512,7 @@ final class LongPlayerViewController: UIViewController {
 
         var sConfig = speedButton.configuration
         sConfig?.attributedTitle = AttributedString(
-            formatSpeed(playbackSpeed),
+            PlaybackMath.rateLabel(playbackSpeed),
             attributes: AttributeContainer([.font: Theme.Font.tabularMeta(size: 12, weight: .semibold)])
         )
         speedButton.configuration = sConfig
@@ -2544,11 +2545,11 @@ final class LongPlayerViewController: UIViewController {
         if !isLiveMode {
             let speeds: [Float] = [0.5, 0.75, 1.0, 1.25, 1.5, 2.0]
             let speedItems = speeds.map { rate in
-                UIAction(title: formatSpeed(rate), state: abs(playbackSpeed - rate) < 0.05 ? .on : .off) { [weak self] _ in
+                UIAction(title: PlaybackMath.rateLabel(rate), state: abs(playbackSpeed - rate) < 0.05 ? .on : .off) { [weak self] _ in
                     self?.applyPlaybackSpeed(rate)
                 }
             }
-            actions.append(UIMenu(title: "播放倍速 · \(formatSpeed(playbackSpeed))", image: UIImage(systemName: compatSymbol("gauge.with.dots.needle.67percent", fallback: "speedometer")), children: speedItems))
+            actions.append(UIMenu(title: "播放倍速 · \(PlaybackMath.rateLabel(playbackSpeed))", image: UIImage(systemName: compatSymbol("gauge.with.dots.needle.67percent", fallback: "speedometer")), children: speedItems))
 
             let tracks = session?.subtitles ?? []
             if !tracks.isEmpty {
@@ -4827,6 +4828,9 @@ final class LongPlayerViewController: UIViewController {
         isDescriptionExpanded = false
         episodeIndex = next.episode > 0 ? next.episode - 1 : 0
         selectedRouteIndex = 0
+        // A picked speed was for the last title and its episodes (#1735).
+        playbackSpeed = PlaybackMath.clampedRate(store.settings.defaultSpeed)
+        engine.setRate(playbackSpeed)
         store.recordHistory(next)
         if shouldWaitForDetailBeforePlay(for: next) {
             loadDetail(thenPlay: true)
@@ -5247,12 +5251,6 @@ final class LongPlayerViewController: UIViewController {
         }
     }
 
-    private func formatSpeed(_ value: Float) -> String {
-        if abs(value - 1.0) < 0.01 { return "1.0x" }
-        if abs(value - 2.0) < 0.01 { return "2.0x" }
-        return String(format: "%.2gx", value)
-    }
-
     private func shareCurrentMedia(from sourceView: UIView) {
         let text = "\(card.title) · \(card.author) (\(card.source.label))"
         let activity = UIActivityViewController(activityItems: [text], applicationActivities: nil)
@@ -5663,13 +5661,12 @@ final class LongPlayerViewController: UIViewController {
         }
     }
 
-    private func applyPlaybackSpeed(_ rate: Float) {
+    func applyPlaybackSpeed(_ rate: Float) {
         playbackSpeed = rate
         engine.setRate(rate)
-        store.settings.defaultSpeed = rate
         refreshControlLabels()
         rebuildMoreMenu()
-        ToastPresenter.show("播放倍速：\(formatSpeed(rate))", in: self)
+        ToastPresenter.show("播放倍速：\(PlaybackMath.rateLabel(rate))", in: self)
         scheduleAutoHideHUD()
     }
 
@@ -5680,7 +5677,7 @@ final class LongPlayerViewController: UIViewController {
         sheet.overrideUserInterfaceStyle = store.settings.appearance.resolvedInterfaceStyle
         for rate in speeds {
             let active = abs(playbackSpeed - rate) < 0.05
-            let title = active ? "\(formatSpeed(rate)) ✓" : formatSpeed(rate)
+            let title = active ? "\(PlaybackMath.rateLabel(rate)) ✓" : PlaybackMath.rateLabel(rate)
             sheet.addAction(UIAlertAction(title: title, style: .default) { [weak self] _ in
                 self?.applyPlaybackSpeed(rate)
             })

@@ -29,6 +29,11 @@ enum PlaybackMath {
         min(max(rate, 0.5), 2.0)
     }
 
+    /// 1.0x, 1.25x: two decimals only where the rate has them.
+    static func rateLabel(_ rate: Float) -> String {
+        String(format: abs(rate * 10 - round(rate * 10)) < 0.01 ? "%.1fx" : "%.2fx", rate)
+    }
+
     static func clampedBoostRate(_ rate: Float) -> Float {
         min(max(rate, 0.5), 4.0)
     }
