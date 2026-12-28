@@ -98,7 +98,7 @@ type dyFilter struct {
 	FeedOrient     dyOrient          `json:"feedOrient,omitempty"`  // 推荐, its stream and its grid (#1037)
 	PicksOrient    dyOrient          `json:"picksOrient,omitempty"` // 精选 and its tabs (#1037)
 	Related        dyRelatedFilter   `json:"related,omitzero"`      // 相关推荐's (#1041)
-	SkipPhotos     bool              `json:"skipPhotos,omitempty"`  // 过滤图文 (#1681), which only App 推荐 brings
+	SkipPhotos     bool              `json:"skipPhotos,omitempty"`  // 过滤图文 (#1681), which 推荐 brings none of
 	AI             dy.AIFilter       `json:"ai,omitempty"`          // 不看 AI (#1756), in 精选 as well
 }
 
@@ -196,9 +196,9 @@ func (f dyFilter) reject(v dy.Video) string {
 	return ""
 }
 
-// isFeed reports whether p is 推荐 or App 推荐, which follow the same rules.
+// isFeed reports whether p is 推荐, App 推荐 or 同城, which follow the same rules.
 func (a *app) isFeed(p *page) bool {
-	return p != nil && (p == a.feed || p == a.appFeed)
+	return p != nil && (p == a.feed || p == a.appFeed || p == a.nearby)
 }
 
 // inFeed reports whether p is one of them or plays over it.
@@ -372,7 +372,7 @@ func (a *app) dyFilterSettings(s *settingsUI) {
 			}
 		})
 	}
-	s.row("不看 AI", "在推荐、App 推荐和精选生效。标准跳过抖音标明由 AI 生成或疑似 AI 的作品，严格再跳过文案或话题写明用 AI 制作的，可能误伤", func() {
+	s.row("不看 AI", "在推荐、App 推荐、同城和精选生效。标准跳过抖音标明由 AI 生成或疑似 AI 的作品，严格再跳过文案或话题写明用 AI 制作的，可能误伤", func() {
 		labels, at := make([]string, len(dyAILevels)), ""
 		for i, l := range dyAILevels {
 			labels[i] = l.label
@@ -393,7 +393,7 @@ func (a *app) dyFilterSettings(s *settingsUI) {
 		likes := func(n int) { f.MinLikes = n; a.setDyFilter(f) }
 		minLen := func(n int) { a.setDyLengths(n, f.MaxSeconds) }
 		maxLen := func(n int) { a.setDyLengths(f.MinSeconds, n) }
-		s.row("过滤图文", "推荐和 App 推荐只看视频，跳过图文作品", func() {
+		s.row("过滤图文", "推荐、App 推荐和同城只看视频，跳过图文作品", func() {
 			on := f.SkipPhotos
 			if ui.Switch(c.Key("dySkipPhotos"), &on).Label(tl("过滤图文开关")).Changed() {
 				f.SkipPhotos = on

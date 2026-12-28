@@ -480,9 +480,12 @@ type app struct {
 	dyPreview    dyCoverPreview // the cover a right click opens large (#917)
 	feedGridPref bool           // 推荐页视图: whether 推荐 shows videos as covers (#907, #1256)
 	feedRatio    string         // 推荐网格卡片比例, a value of feedCardRatios (#964)
+	dyCity       dy.City        // 同城's city, the zero one for the IP address's (#1710)
+	cityMenu     dyCityMenu     // and its menu
 
 	picks, feed  *page                    // the roots: 精选's covers, 推荐's videos one by one
 	appFeed      *page                    // App 推荐: opendy App-端 personalized feed (图文 mixed in)
+	nearby       *page                    // 同城: the App's videos of dyCity (#1710)
 	home         *page                    // 引力场: centered search with orbiting covers
 	launchPage   string                   // the root 抖音 opens on at launch, a value of launchPages (#257)
 	orbitPicks   *page                    // 引力场's own deduplicated, infinitely refreshable 精选 stream
@@ -4579,7 +4582,7 @@ func (a *app) pruneSkipped() {
 			prune(p)
 		}
 	}
-	for _, p := range []*page{a.feed, a.appFeed, a.picks, a.orbitPicks, a.follow, a.friends, a.drama, a.ttFeed, a.ttFollow} {
+	for _, p := range []*page{a.feed, a.appFeed, a.nearby, a.picks, a.orbitPicks, a.follow, a.friends, a.drama, a.ttFeed, a.ttFollow} {
 		prune(p)
 	}
 	for _, p := range a.tabPages {
@@ -7411,6 +7414,7 @@ func Run() error {
 	a.picks = picksPage(c, "精选", 0)
 	a.tabPages[0] = a.picks
 	a.appFeed = appFeedPage(c)
+	a.nearby = a.nearbyPage(c)
 	a.home = &page{title: "引力场", grid: true}
 	a.orbitPicks = a.orbitPicksPage(c)
 	a.orbit = orbitState{source: orbitPicks}
