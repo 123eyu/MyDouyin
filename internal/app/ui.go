@@ -1022,6 +1022,7 @@ func (a *app) view(c *ui.Context) {
 		a.ytAccountDialog(c)
 		a.ytVerifyDialog(c)
 		a.ytDownloadDialogs(c)
+		a.ytSaveDialog(c)
 	}
 	if a.mode == modeLive {
 		a.ytLoginDialog(c)
