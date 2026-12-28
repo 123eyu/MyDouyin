@@ -955,22 +955,26 @@ class PlaybackStabilityAndDiagnosticsTest {
 
     @Test fun softwareDecodeLagNeedsMostFramesDroppedTwoWindowsRunningAndSaysSoOnce() {
         val lag = SoftwareDecodeLag()
-        val w = SoftwareDecodeLag.WINDOW_MS
+        // Getting going, 50 dropped against 10 shown does not count.
         assertNull(lag.observe(0, 0, 0))
-        // A busy window: 40 dropped against 140 shown.
-        assertNull(lag.observe(w, 140, 40))
-        assertNull("not before the window ends", lag.observe(w + 1_000, 160, 80))
-        // One hiccup skipped to the next keyframe: 100 dropped against 40 shown, then it keeps up (#1546).
-        assertNull(lag.observe(2 * w, 180, 140))
-        assertNull(lag.observe(3 * w, 340, 145))
-        // A slide show goes on.
-        assertNull(lag.observe(4 * w, 380, 245))
-        assertEquals(90 to 50, lag.observe(5 * w, 430, 335))
-        assertNull("once", lag.observe(6 * w, 450, 500))
-        // A new player starts over.
+        assertNull(lag.observe(1_000, 2, 25))
+        assertNull(lag.observe(2_000, 10, 50))
+        // A busy window: 20 dropped against 40 shown.
+        assertNull(lag.observe(4_000, 50, 70))
+        assertNull("not before the window ends", lag.observe(5_000, 55, 95))
+        // One hiccup skipped to the next keyframe: 100 dropped against 20 shown, then it keeps up (#1546).
+        assertNull(lag.observe(6_000, 70, 170))
+        assertNull(lag.observe(8_000, 125, 175))
+        // A slide show goes on: said 4 s after it began.
+        assertNull(lag.observe(10_000, 140, 220))
+        assertEquals(40 to 20, lag.observe(12_000, 160, 260))
+        assertNull("once", lag.observe(14_000, 170, 310))
+        // The next stream on this player, whose counts start over, gets going first too.
         lag.reset()
-        assertNull(lag.observe(0, 0, 0))
-        assertNull("too few to count", lag.observe(w, 5, 20))
+        assertNull(lag.observe(20_000, 500, 100))
+        assertNull(lag.observe(21_000, 5, 40))
+        assertNull(lag.observe(23_000, 10, 90))
+        assertNull("too few to count", lag.observe(25_000, 15, 99))
     }
 
     @Test fun landscape1080pOnMtkAndPortrait1080pOnOtherDecodersPlayOn() {
