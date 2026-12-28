@@ -959,6 +959,8 @@ struct AppSettings: Hashable, Sendable {
     var leftSwipeOpensAuthor: Bool = true
     var defaultMode: ModeID = .douyin
     var autoplayNext: Bool = true
+    /// 随机连播: `autoplayNext` picks the next B 站 or YouTube video of a list at random, not in order (#1742).
+    var autoNextShuffle: Bool = false
     var skipIntroOutro: Bool = true
     var loudnessNorm: Bool = true
     var defaultSpeed: Float = 1.0

@@ -145,6 +145,9 @@ type Settings struct {
 	// by default (#1700): 0.4.20's danmakuBelowHeader, its opposite, was saved
 	// false on every device that changed any setting, so it is not read.
 	DanmakuBehindHeader bool `json:"danmakuBehindHeader"`
+	// AutoNextShuffle has AutoNext pick the next Bilibili or YouTube video at
+	// random from the list the last one was opened from, not in order (#1742).
+	AutoNextShuffle bool `json:"autoNextShuffle"`
 	// ShowAINotice shows Douyin's notice that AI made a video under its
 	// caption (#1685), off until turned on (#1698).
 	ShowAINotice bool `json:"showAINotice"`

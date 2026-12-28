@@ -1175,6 +1175,7 @@ final class CoreMediaRepository: AsyncMediaRepository {
         app.shortVideoScale = scaleIDs.first { $0.1 == core.shortVideoScale }?.0 ?? .fitCenter
         app.defaultMode = core.defaultMode.rawValue.isEmpty ? local.defaultMode : core.defaultMode
         app.autoplayNext = core.autoNext
+        app.autoNextShuffle = core.autoNextShuffle
         app.skipIntroOutro = core.skipIntroOutro
         app.loudnessNorm = core.loudnessNorm
         app.defaultSpeed = Float(core.defaultSpeed)
@@ -1225,6 +1226,7 @@ final class CoreMediaRepository: AsyncMediaRepository {
         core.shortVideoScale = scaleIDs.first { $0.0 == app.shortVideoScale }?.1 ?? "fit_center"
         core.defaultMode = app.defaultMode
         core.autoNext = app.autoplayNext
+        core.autoNextShuffle = app.autoNextShuffle
         core.skipIntroOutro = app.skipIntroOutro
         core.loudnessNorm = app.loudnessNorm
         core.defaultSpeed = keep(base.defaultSpeed, app.defaultSpeed)

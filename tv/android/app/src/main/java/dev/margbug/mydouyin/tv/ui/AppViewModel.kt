@@ -183,6 +183,7 @@ import dev.margbug.mydouyin.tv.ui.theme.AppThemeMode
 import java.io.File
 import java.util.Calendar
 import kotlin.math.abs
+import kotlin.random.Random
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -934,8 +935,22 @@ private fun swipesTweetVideos(feedKey: String?) = feedKey == "twitter/home" || f
 private const val TV_LOCKED_MESSAGE = "这个平台加了密码锁，请切回手机或平板界面解锁"
 
 /** The feed being watched. Its queue grows as more cards load. */
-data class PlaybackQueue(val cards: List<MediaCard>, val index: Int, val feedKey: String?) {
+data class PlaybackQueue(
+    val cards: List<MediaCard>,
+    val index: Int,
+    val feedKey: String?,
+    /** Where it was opened: the cards before it were passed over, so 随机连播 has them still to play. */
+    val openedAt: Int = index,
+) {
     val current: MediaCard get() = cards[index]
+
+    /** One of the cards yet to play, at random, moved to follow [current], so that ↑ goes back over what has played (#1742). */
+    fun shuffleNext(random: Random = Random): PlaybackQueue {
+        val pick = cards.indices.filter { it != index && (it < openedAt || it > index) }.randomOrNull(random) ?: return this
+        val at = if (pick < index) index - 1 else index
+        val moved = cards.toMutableList().apply { add(at + 1, removeAt(pick)) }
+        return copy(cards = moved, index = at, openedAt = if (pick < openedAt) openedAt - 1 else openedAt)
+    }
 
     fun step(delta: Int): PlaybackQueue? = (index + delta).takeIf { it in cards.indices }?.let { copy(index = it) }
 
@@ -2976,6 +2991,7 @@ class AppViewModel internal constructor(
                 playbackQueue = PlaybackQueue(cards, cards.indexOf(card).coerceAtLeast(0), feedKey)
                 playOrigin = card
                 play(requestFor(card), live = false)
+                playbackQueue?.let(::loadMoreNearEnd)
             }
             OpenAction.LIVE_PLAYER -> {
                 liveList = liveListFor(card, list)
@@ -3178,6 +3194,7 @@ class AppViewModel internal constructor(
                 playbackQueue = PlaybackQueue(cards, cards.indexOf(card).coerceAtLeast(0), feedKey)
                 playOrigin = card
                 if (opensAtSeriesResume(card)) playSeriesAtResume(card) else play(requestFor(card), live = false)
+                playbackQueue?.let(::loadMoreNearEnd)
             }
         }
     }
@@ -4602,12 +4619,24 @@ class AppViewModel internal constructor(
             return
         }
         when (action) {
-            EndOfPlaybackAction.None -> Unit
+            EndOfPlaybackAction.None -> if (autoplayNext) playNextOfList(s)
             is EndOfPlaybackAction.Episode -> playEpisode(action.index)
             is EndOfPlaybackAction.NextCard -> advanceToNextCard(s, action.card, inShortFeed, action.seasonTransition)
             EndOfPlaybackAction.ShortQueueNext -> stepQueue(+1)
             EndOfPlaybackAction.ShowLastEpisodeToast -> showToast("已经是最后一集")
         }
+    }
+
+    /**
+     * A B 站 or YouTube video, its 分P or 合集 through, goes on to the next of the list it was opened from (#1742), as
+     * on the desktop. Films and dramas do not: the next card of theirs is another title, not more of the same.
+     */
+    private fun playNextOfList(s: PlaySession) {
+        if (s.isLive || (s.source != Mode.BILI && s.source != Mode.YOUTUBE)) return
+        // A video opened from a detail page is not on the list.
+        val queue = playbackQueue?.takeIf { it.current == playOrigin && it.cards.size > 1 } ?: return
+        if (settings.autoNextShuffle) playbackQueue = queue.shuffleNext()
+        stepQueue(+1)
     }
 
     /** Cards in a row [skipUndecodable] left; a swipe or a card played to its end starts it over. */
@@ -4668,7 +4697,7 @@ class AppViewModel internal constructor(
         val q = playbackQueue ?: return
         playOrigin = q.current
         if (q.feedKey != null && q.feedKey == embeddedFeedKey) embeddedIndex[q.feedKey] = q.index
-        playback.prepareSwitch(q.current)
+        if (remote is RemoteState.LongPlayer) playback.prepareSwitchTo(q.current) else playback.prepareSwitch(q.current)
         resolve(request ?: queuedRequestFor(q.current), startAtSec)
         // From the first video on: Douyin's first page can be two videos, and the first swipe ran out of them (#1583).
         loadMoreNearEnd(q)

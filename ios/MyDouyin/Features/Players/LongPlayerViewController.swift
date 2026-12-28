@@ -3,10 +3,35 @@ import AVKit
 import MediaPlayer
 import UIKit
 
+/// The long videos of the list one was opened from, each played once (#1742).
+struct VideoQueue {
+    private let cards: [MediaCard]
+    private var played: Set<MediaCard>
+    private(set) var current: MediaCard
+
+    init(_ list: [MediaCard], playing card: MediaCard) {
+        cards = list.filter { $0.destination == .player(.longPlayer) && !$0.isLive }
+        played = [card]
+        current = card
+    }
+
+    /// The next card of the list, or one of those not played yet at random; nil once there is none.
+    mutating func advance(shuffled: Bool) -> MediaCard? {
+        let next = shuffled
+            ? cards.filter { !played.contains($0) }.randomElement()
+            : cards.firstIndex(of: current).flatMap { cards.indices.contains($0 + 1) ? cards[$0 + 1] : nil }
+        guard let next else { return nil }
+        played.insert(next)
+        current = next
+        return next
+    }
+}
+
 @MainActor
 final class LongPlayerViewController: UIViewController {
 
     private var card: MediaCard
+    var playingCard: MediaCard { card }
     private var episodeIndex: Int
     /// Opened without an episode: the stream waits for the detail's resume episode.
     private let startsAtResume: Bool
@@ -104,6 +129,8 @@ final class LongPlayerViewController: UIViewController {
     private var liveRooms: [MediaCard] = []
     /// The live rooms of the list this one was opened from.
     private let liveList: [MediaCard]
+    /// What plays on after this video, and after its 分P or 合集.
+    private var queue: VideoQueue
     /// How many rooms the layout shows; the free places take a room from 添加直播间.
     private var liveTileCount: Int {
         switch liveLayout {
@@ -387,9 +414,11 @@ final class LongPlayerViewController: UIViewController {
 
     // MARK: - Init
 
-    init(card: MediaCard, episodeIndex: Int?, multiLive: Bool, liveList: [MediaCard] = [], store: AppStore, router: AppRouting, offlineDownload: CoreDownloadItem? = nil, initialTab: Int = 0) {
+    /// `playlist` is the list the card was opened from: the rooms beside a live one, the videos after another (#1742).
+    init(card: MediaCard, episodeIndex: Int?, multiLive: Bool, playlist: [MediaCard] = [], store: AppStore, router: AppRouting, offlineDownload: CoreDownloadItem? = nil, initialTab: Int = 0) {
         self.card = card
-        self.liveList = liveList.filter(\.isLiveRoomOnAir)
+        self.liveList = playlist.filter(\.isLiveRoomOnAir)
+        self.queue = VideoQueue(playlist, playing: card)
         self.portraitCollapseCardId = card.id
         let resolvedEpisode = episodeIndex ?? (card.episode > 0 ? card.episode - 1 : 0)
         self.episodeIndex = max(0, resolvedEpisode)
@@ -4791,7 +4820,7 @@ final class LongPlayerViewController: UIViewController {
         }
     }
 
-    private func playbackEnded() {
+    func playbackEnded() {
         guard !isLiveMode, store.settings.autoplayNext else { return }
         let episodes = currentEpisodes
         if let position = episodes.firstIndex(where: { $0.index == episodeIndex }), episodes.indices.contains(position + 1) {
@@ -4800,6 +4829,11 @@ final class LongPlayerViewController: UIViewController {
             ToastPresenter.show("自动连播：\(next.title)", in: self)
         } else if let next = session?.nextCard {
             switchToCard(next)
+        } else if card.source == .bili || card.source == .youtube, queue.current == card,
+                  let next = queue.advance(shuffled: store.settings.autoNextShuffle) {
+            // As on the desktop, and as Android: a video's 分P or 合集 first, then the list it was opened from (#1742).
+            switchToCard(next)
+            ToastPresenter.show("自动连播：\(next.title)", in: self)
         }
     }
 
@@ -6150,7 +6184,9 @@ final class LongPlayerViewController: UIViewController {
 
     @objc private func didTapRelatedCard(_ sender: UIControl) {
         guard detail.related.indices.contains(sender.tag) else { return }
-        switchToCard(detail.related[sender.tag])
+        let related = detail.related
+        queue = VideoQueue(related, playing: related[sender.tag])
+        switchToCard(related[sender.tag])
     }
 
     /// The season on stage: the one whose series id is the card's, else the one the detail marks.

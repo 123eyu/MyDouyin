@@ -934,6 +934,44 @@ final class LongPlayerControls1304Tests: XCTestCase {
         XCTAssertEqual(store.settings.defaultSpeed, 1)
     }
 
+    /// #1742: at the end of a B 站 or YouTube video the next of its list plays, at 默认播放倍速 (#1735); a film stays.
+    func testTheEndOfAVideoGoesOnToItsList() async throws {
+        let harness = try DouyinHarness()
+        MockURLProtocol.route("/api/v1/play", 200, Data("{}".utf8))
+        func player(_ source: ModeID, at index: Int) -> LongPlayerViewController {
+            let cards = (0..<4).map { harness.repository.card(CoreMediaCard(source: source, id: "v\($0)", title: "v\($0)", aspect: "16:9", durationSec: 60)) }
+            let vc = LongPlayerViewController(card: cards[index], episodeIndex: 0, multiLive: false, playlist: cards, store: harness.store, router: harness.router)
+            vc.loadViewIfNeeded()
+            return vc
+        }
+        for source in [ModeID.bili, .youtube] {
+            let vc = player(source, at: 2)
+            vc.applyPlaybackSpeed(2)
+            vc.playbackEnded()
+            XCTAssertEqual(vc.playingCard.id, "v3")
+            XCTAssertEqual(vc.playbackSpeed, 1)
+            vc.playbackEnded()
+            XCTAssertEqual(vc.playingCard.id, "v3", "the list is through")
+        }
+
+        harness.store.settings.autoNextShuffle = true
+        let shuffled = player(.bili, at: 2)
+        var played = [shuffled.playingCard.id]
+        for _ in 0..<3 {
+            shuffled.playbackEnded()
+            played.append(shuffled.playingCard.id)
+        }
+        XCTAssertEqual(Set(played), ["v0", "v1", "v2", "v3"], "each once, those above the opened one too")
+
+        let film = player(.tvbox, at: 0)
+        film.playbackEnded()
+        XCTAssertEqual(film.playingCard.id, "v0")
+        harness.store.settings.autoplayNext = false
+        let off = player(.bili, at: 0)
+        off.playbackEnded()
+        XCTAssertEqual(off.playingCard.id, "v0")
+    }
+
     private func makePlayer(card: MediaCard, size: CGSize, idiom: UIUserInterfaceIdiom, repository: MediaRepository = MockMediaRepository.shared) -> (LongPlayerViewController, AppStore, UIWindow) {
         let store = AppStore(repository: repository)
         store.attachCore(state: .unavailable, client: nil, repository: nil)

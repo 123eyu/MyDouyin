@@ -1614,6 +1614,7 @@
     "doubleTapLike": false,
     "doubleTapSeek": false,
     "danmakuBehindHeader": true,
+    "autoNextShuffle": true,
     "showAINotice": true,
     "backgroundPlayback": true,
     "incognito": true,

@@ -1461,6 +1461,8 @@ data class TvSettings(
     /** MyTV's tabs leave out 网盘; its drives stay in 片源 (#1152). */
     val hideTvboxDisk: Boolean = false,
     @SerialName("autoNext") val autoplayNext: Boolean = true,
+    /** 随机连播: [autoplayNext] picks the next B 站 or YouTube video of a list at random, not in order (#1742). */
+    val autoNextShuffle: Boolean = false,
     @SerialName("danmaku") val danmakuEnabled: Boolean = true,
     val danmakuDensity: Float = 0.6f,
     @SerialName("danmakuSize") val danmakuFontScale: Float = 1.0f,

@@ -1202,6 +1202,7 @@ struct CoreSettings: Codable, Sendable, Hashable {
     @Lenient var skipAds: Bool = false
     @Lenient var douyinFilter = CoreDouyinFilter()
     @Lenient var autoNext: Bool = true
+    @Lenient var autoNextShuffle: Bool = false
     @Lenient var danmaku: Bool = true
     @Lenient var danmakuDensity: Double = 1
     @Lenient var danmakuSize: Double = 1

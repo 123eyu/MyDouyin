@@ -425,7 +425,14 @@ private fun SettingsMainList(
                 PhoneHairlineDivider()
                 SettingsValueRow(PhoneIcons.EyeOff, SettingsSubpage.INCOGNITO.title, incognitoSourcesSummary(s)) { push(SettingsSubpage.INCOGNITO) }
                 PhoneHairlineDivider()
-                SettingsSwitchRow(PhoneIcons.SkipForward, "自动连播下一集", s.autoplayNext) { on -> set { it.copy(autoplayNext = on) } }
+                SettingsSwitchRow(
+                    PhoneIcons.SkipForward, "自动连播下一集", s.autoplayNext, subtitle = "B 站和 YouTube 接着播列表里的下一个视频",
+                ) { on -> set { it.copy(autoplayNext = on) } }
+                PhoneHairlineDivider()
+                SettingsSwitchRow(
+                    PhoneIcons.Refresh, "随机连播", s.autoNextShuffle, enabled = s.autoplayNext,
+                    subtitle = "B 站和 YouTube 从列表里随机挑下一个，关闭则按顺序",
+                ) { on -> set { it.copy(autoNextShuffle = on) } }
                 PhoneHairlineDivider()
                 SettingsSwitchRow(
                     PhoneIcons.Sliders,

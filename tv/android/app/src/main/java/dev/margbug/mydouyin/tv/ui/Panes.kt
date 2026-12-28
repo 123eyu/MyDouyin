@@ -1293,6 +1293,7 @@ private fun LazyListScope.generalSettingsItems(
                 set { it.copy(defaultMode = nextDefaultMode(it.defaultMode, hidden, vm.modes)) }
             }
             SettingRow("自动连播下一集", onOff(s.autoplayNext)) { set { it.copy(autoplayNext = !it.autoplayNext) } }
+            SettingRow("B 站和 YouTube 连播顺序", if (s.autoNextShuffle) "随机" else "按列表顺序") { set { it.copy(autoNextShuffle = !it.autoNextShuffle) } }
             SettingRow("跳过片头片尾", onOff(s.skipIntroOutro)) { set { it.copy(skipIntroOutro = !it.skipIntroOutro) } }
             BoxWithConstraints(Modifier.fillMaxWidth()) {
                 androidx.compose.foundation.layout.FlowRow(
