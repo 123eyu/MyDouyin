@@ -505,6 +505,10 @@ final class LongPlayerViewController: UIViewController {
         engine.setRate(playbackSpeed)
         engine.onStateChange = { [weak self] state in self?.playbackStateChanged(state) }
         engine.onEnded = { [weak self] in self?.playbackEnded() }
+        engine.onLineSwitch = { [weak self] line in
+            guard let self else { return }
+            ToastPresenter.show("当前线路播放中断，正在切换到「\(line)」", in: self)
+        }
         return engine
     }
 

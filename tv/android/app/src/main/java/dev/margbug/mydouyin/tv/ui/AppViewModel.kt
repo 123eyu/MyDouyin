@@ -1228,6 +1228,8 @@ internal fun liveListFor(card: MediaCard, list: List<MediaCard>): LiveList {
 internal const val MAX_LIVE_AUTO_DOWNGRADES = 4
 internal const val MAX_PREFETCHED = 2
 internal const val MAX_UNDECODABLE_SKIPS = 3
+/** How long a plugin's line has to play before the lines that failed are tried again, as on the desktop (#1752). */
+internal const val LINE_PLAYED_MS = 30_000L
 
 /** Picks the next lower quality tier from a finest-first live quality list, or null at the lowest tier. */
 internal fun nextLowerLiveQuality(qualities: List<QualityOption>): QualityOption? {
@@ -4241,13 +4243,42 @@ class AppViewModel internal constructor(
         return true
     }
 
-    /** Refreshes a TVBox direct URL once after a transient HTTP or container failure (#1127). */
-    internal fun onVodStreamError(error: PlaybackException, positionMs: Long): Boolean {
+    /** The lines of the plugin episode [failedLinesOf] that would not play on past [failedLinesAtMs]. */
+    private val failedLines = HashSet<String>()
+    private var failedLinesOf = ""
+    private var failedLinesAtMs = 0L
+
+    /** The line after the one playing that has not failed here yet, as the desktop's 自动换线路, or null. */
+    private fun nextPluginLine(s: PlaySession, positionMs: Long): QualityOption? {
+        if (!isPluginSource(s.source)) return null
+        val episode = "${s.source.id}|${s.id}|${s.currentEpisodeIndex}"
+        // Played on for a while since: what fails now is something new. A line opens at the whole second before.
+        if (episode != failedLinesOf || abs(positionMs - failedLinesAtMs) > LINE_PLAYED_MS) failedLines.clear()
+        failedLinesOf = episode
+        failedLinesAtMs = positionMs
+        val at = s.qualities.indexOfFirst { it.active }
+        s.qualities.getOrNull(at)?.let { failedLines += it.id }
+        // The plugin may open another line than this one: it has had its turn all the same.
+        return (s.qualities.drop(at + 1) + s.qualities.take(at + 1)).firstOrNull { it.id !in failedLines }?.also { failedLines += it.id }
+    }
+
+    /**
+     * Opens an on-demand title that broke or stands still at [positionMs] again from there: resolved anew, as its
+     * address may be dead though its line is not (#1127, #1752), or with [nextLine] on the plugin's next one.
+     */
+    internal fun onVodStreamError(positionMs: Long, nextLine: Boolean): Boolean {
         val s = playback.session ?: return false
         val r = playback.request ?: return false
-        if (s.source != Mode.TVBOX) return false
+        val line = if (nextLine) nextPluginLine(s, positionMs) ?: return false else null
+        val paused = playback.player?.playWhenReady == false && playback.error == null
+        val resumeSec = (positionMs.coerceAtLeast(0L) / 1000L).toInt()
+        val onOpened = { _: PlaySession -> if (paused) playback.playWhenReady(false) }
+        val request = if (line == null) r else r.copy(quality = line.id)
         playback.prepareSwitch(playOrigin)
-        resolve(r, (positionMs.coerceAtLeast(0L) / 1000L).toInt())
+        // A line asked for by name is the only one tried. Left to choose, the plugin goes through them all.
+        val anyLine = request.copy(routeId = "", quality = "").takeIf { isPluginSource(r.source) && it != request }
+        resolve(request, resumeSec, onOpened = onOpened, onFailed = anyLine?.let { { resolve(it, resumeSec, onOpened = onOpened) } })
+        if (line != null) showToast("当前线路播放中断，正在切换到「${line.label}」")
         return true
     }
 
@@ -4257,6 +4288,8 @@ class AppViewModel internal constructor(
         seekFromEndMs: Long? = null,
         errorPrefix: String = "",
         onOpened: ((PlaySession) -> Unit)? = null,
+        /** Takes over from showing why the core could not resolve [request]. */
+        onFailed: (() -> Unit)? = null,
         beforeOpen: (() -> Unit)? = null,
     ) {
         val c = client ?: return
@@ -4297,10 +4330,11 @@ class AppViewModel internal constructor(
                             if (playback.session == null) intent(UiIntent.ClosePlayer)
                         },
                     ) {
-                        resolve(request, startAtSec, seekFromEndMs, errorPrefix, onOpened, beforeOpen)
+                        resolve(request, startAtSec, seekFromEndMs, errorPrefix, onOpened, onFailed, beforeOpen)
                     }
                     return@launch
                 }
+                if (onFailed != null) return@launch onFailed()
                 showError(e, errorPrefix)
                 playback.failSwitch(detail.message)
                 if (playback.session == null) intent(UiIntent.ClosePlayer)
