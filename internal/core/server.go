@@ -636,6 +636,12 @@ func (c *Core) emotes(r *http.Request) (any, error) {
 
 const searchTimeout = 12 * time.Second
 
+// stagedKey marks a search whose client shows the first sections at once and
+// asks for the others by SearchSection.RestCursor.
+type stagedKey struct{}
+
+func stagedSearch(ctx context.Context) bool { return ctx.Value(stagedKey{}) != nil }
+
 func (c *Core) search(r *http.Request) (any, error) {
 	q := r.URL.Query()
 	text := strings.TrimSpace(q.Get("q"))
@@ -660,6 +666,9 @@ func (c *Core) search(r *http.Request) (any, error) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), searchTimeout)
 	defer cancel()
+	if q.Get("staged") == "1" {
+		ctx = context.WithValue(ctx, stagedKey{}, true)
+	}
 	if singleMode {
 		return map[string]any{"sections": c.searchModeMulti(ctx, targets[0], text, cursor, filter)}, nil
 	}

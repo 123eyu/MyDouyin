@@ -278,12 +278,16 @@ class CoreClient(
 
     // --- search ---
 
-    /** [filter] picks among a single-mode section's [SearchSection.filters]; empty searches unfiltered. */
-    suspend fun search(query: String, mode: Mode?, cursor: String = "", filter: Map<String, String> = emptyMap()): SearchResponse =
+    /**
+     * [filter] picks among a single-mode section's [SearchSection.filters]; empty searches unfiltered. [staged] takes
+     * the first sections as soon as they are there, the others by [SearchSection.restCursor].
+     */
+    suspend fun search(query: String, mode: Mode?, cursor: String = "", filter: Map<String, String> = emptyMap(), staged: Boolean = false): SearchResponse =
         get(
             v1("search").addQueryParameter("q", query)
                 .addQueryParameter("mode", mode?.id ?: "all")
                 .addQueryParameter("cursor", cursor)
+                .apply { if (staged) addQueryParameter("staged", "1") }
                 .apply { encodeFilter(filter).takeIf { it.isNotEmpty() }?.let { addQueryParameter("filter", it) } },
         )
 

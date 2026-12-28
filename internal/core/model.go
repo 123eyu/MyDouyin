@@ -544,7 +544,10 @@ type SearchSection struct {
 	// Verify is an Error's, with ErrorCode need_verify (#1748).
 	Verify *VerifyChallenge `json:"verify,omitempty"`
 	// NextCursor pages a single-mode search; "" when there is no more.
-	NextCursor   string   `json:"nextCursor,omitempty"`
+	NextCursor string `json:"nextCursor,omitempty"`
+	// RestCursor fetches the search's other sections, which a client that asked
+	// with staged=1 gets after these (#1690).
+	RestCursor   string   `json:"restCursor,omitempty"`
 	LocalType3   []string `json:"localType3,omitempty"`
 	SkippedType3 []string `json:"skippedType3,omitempty"`
 	// Filters are what a single-mode search can be narrowed by, as a feed's

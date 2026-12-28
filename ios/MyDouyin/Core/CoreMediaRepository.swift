@@ -975,7 +975,8 @@ final class CoreMediaRepository: AsyncMediaRepository {
                 errorMessage: section.error,
                 errorCode: section.errorCode,
                 verify: section.verify,
-                nextCursor: section.nextCursor
+                nextCursor: section.nextCursor,
+                restCursor: section.restCursor
             )
         }
     }

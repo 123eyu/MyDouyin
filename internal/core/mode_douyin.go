@@ -151,6 +151,7 @@ type dyMode struct {
 	emojiMap       map[string]string
 	emojiFetchedAt time.Time
 
+	searchTurn       sync.Mutex // held by a search's requests after its first
 	usersVerifyUntil atomic.Int64
 	liveVerifyUntil  atomic.Int64
 	nowFunc          func() time.Time
@@ -802,7 +803,10 @@ func prependUniqueCards(head, tail []MediaCard) []MediaCard {
 }
 
 const (
-	dySearchInitialMinVideos = 12
+	// A page has 10 entries: a minimum above that cost every search a second
+	// request before it showed anything (#1690). Lists load on by themselves.
+	dySearchInitialMinVideos = 6
+	dySearchRest             = "search-rest"
 	dySearchAuxTimeout       = 6 * time.Second
 	dySearchAuxCooldown      = 10 * time.Minute
 )
@@ -837,6 +841,13 @@ func (m *dyMode) Search(ctx context.Context, q, cursor string) (SearchSection, e
 
 func (m *dyMode) SearchMulti(ctx context.Context, q, cursor string) ([]SearchSection, error) {
 	if cursor != "" {
+		// A list loads on while the rest of its search is fetched: one after the other, as below.
+		m.searchTurn.Lock()
+		defer m.searchTurn.Unlock()
+		if cursor == dySearchRest {
+			sections, _, _ := m.searchRest(ctx, q)
+			return sections, nil
+		}
 		if strings.HasPrefix(cursor, "search-live:") {
 			vs, next, err := m.pages.page(ctx, "search-live:"+q, cursor, nil)
 			if err != nil {
@@ -875,17 +886,48 @@ func (m *dyMode) SearchMulti(ctx context.Context, q, cursor string) ([]SearchSec
 			Error: failure.Message, ErrorCode: failure.Code,
 		}}, nil
 	}
+	// If SearchGeneral just tripped ErrVerify on this search and fell back to
+	// Search, skip auxiliary endpoints for this search so we don't trigger a
+	// second verification immediately (#575).
 	trippedGeneralVerify := !wasGeneralBlocked && m.generalVerifyBlocked()
+	videos := SearchSection{Source: ModeDouyin, Kind: "video", Label: "视频", Items: videoCards, NextCursor: videoNext}
+	if stagedSearch(ctx) && len(videoCards) > 0 {
+		if !trippedGeneralVerify {
+			videos.RestCursor = dySearchRest
+		}
+		return []SearchSection{videos}, nil
+	}
 
+	var (
+		sections          []SearchSection
+		usersErr, liveErr error
+	)
+	if !trippedGeneralVerify {
+		sections, usersErr, liveErr = m.searchRest(ctx, q)
+	}
+	if videoErr == nil && (len(videoCards) > 0 || len(sections) == 0) {
+		sections = append(sections, videos)
+	}
+	if len(sections) == 0 {
+		for _, err := range []error{videoErr, liveErr, usersErr} {
+			if err != nil {
+				return nil, dyErr(err)
+			}
+		}
+		sections = append(sections, SearchSection{Source: ModeDouyin, Kind: "video", Label: "视频", Items: []MediaCard{}})
+	}
+	return sections, nil
+}
+
+// searchRest is what a search finds besides videos: accounts, then rooms on air.
+func (m *dyMode) searchRest(ctx context.Context, q string) (sections []SearchSection, usersErr, liveErr error) {
 	auxCtx, auxCancel := context.WithTimeout(ctx, dySearchAuxTimeout)
 	defer auxCancel()
 
 	var (
 		userCards   []MediaCard
-		usersErr    error
 		liveCards   []MediaCard
 		liveNext    string
-		liveErr     error
 		seenLiveIDs = map[string]bool{}
 	)
 	appendLive := func(cards []MediaCard) {
@@ -897,12 +939,9 @@ func (m *dyMode) SearchMulti(ctx context.Context, q, cursor string) ([]SearchSec
 		}
 	}
 
-	// If SearchGeneral just tripped ErrVerify on this search and fell back to
-	// Search, skip auxiliary endpoints for this search so we don't trigger a
-	// second verification immediately; also skip SearchLive when signed out on
-	// the real client since SearchLive requires login (#575).
-	skipLiveThisSearch := trippedGeneralVerify || (m.testAPI == nil && !m.signedIn())
-	if !trippedGeneralVerify && !m.auxBlocked(&m.usersVerifyUntil) && auxCtx.Err() == nil {
+	// SearchLive requires a login, which the real client is asked for (#575).
+	skipLiveThisSearch := m.testAPI == nil && !m.signedIn()
+	if !m.auxBlocked(&m.usersVerifyUntil) && auxCtx.Err() == nil {
 		us, err := m.fetchUsers(auxCtx, q)
 		if err != nil {
 			usersErr = err
@@ -939,25 +978,13 @@ func (m *dyMode) SearchMulti(ctx context.Context, q, cursor string) ([]SearchSec
 		}
 	}
 
-	var sections []SearchSection
 	if len(userCards) > 0 {
 		sections = append(sections, SearchSection{Source: ModeDouyin, Kind: "user", Label: "用户", Items: userCards})
 	}
 	if len(liveCards) > 0 {
 		sections = append(sections, SearchSection{Source: ModeDouyin, Kind: "live", Label: "直播", Items: liveCards, NextCursor: liveNext})
 	}
-	if videoErr == nil && (len(videoCards) > 0 || len(sections) == 0) {
-		sections = append(sections, SearchSection{Source: ModeDouyin, Kind: "video", Label: "视频", Items: videoCards, NextCursor: videoNext})
-	}
-	if len(sections) == 0 {
-		for _, err := range []error{videoErr, liveErr, usersErr} {
-			if err != nil {
-				return nil, dyErr(err)
-			}
-		}
-		sections = append(sections, SearchSection{Source: ModeDouyin, Kind: "video", Label: "视频", Items: []MediaCard{}})
-	}
-	return sections, nil
+	return sections, usersErr, liveErr
 }
 
 func (m *dyMode) fetchUsers(ctx context.Context, q string) ([]dy.User, error) {

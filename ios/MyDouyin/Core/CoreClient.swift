@@ -235,8 +235,9 @@ final class CoreClient: Sendable {
     // MARK: - Search
 
     /// `mode` nil searches every mode.
+    /// A new search takes the first sections as soon as they are there, the others by `restCursor` (#1690).
     func search(query: String, mode: ModeID?, cursor: String = "") async throws -> CoreSearchResponse {
-        try await get(["search"], query: ["q": query, "mode": mode?.rawValue ?? "all", "cursor": cursor])
+        try await get(["search"], query: ["q": query, "mode": mode?.rawValue ?? "all", "cursor": cursor, "staged": "1"])
     }
 
     func suggest(query: String, mode: ModeID) async throws -> CoreSuggestResponse {

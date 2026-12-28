@@ -611,6 +611,8 @@ struct SearchSectionData: Hashable, Sendable {
     /// The verification the error asks for, which this device can show itself (#1748).
     var verify: CoreVerifyChallenge?
     var nextCursor: String = ""
+    /// Fetches the search's other sections, which come after these (#1690).
+    var restCursor: String = ""
 }
 
 struct TvboxSourceItem: Hashable, Sendable {

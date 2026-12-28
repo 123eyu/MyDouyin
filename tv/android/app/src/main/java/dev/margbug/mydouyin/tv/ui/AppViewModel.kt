@@ -5850,11 +5850,18 @@ class AppViewModel internal constructor(
         searchJob?.cancel()
         search = search.copy(submission = submission)
         searchJob = viewModelScope.launch {
-            val result = runCatching { c.search(submission.query, submission.mode, filter = submission.filter) }
+            val result = runCatching { c.search(submission.query, submission.mode, filter = submission.filter, staged = true) }
             ensureActive()
             val load = result.fold({ Load.Ready(it) }, { Load.Failed(errorOf(it)) })
             val recent = (listOf(submission.query) + search.suggest.recent).distinct().take(20)
             search = search.copy(submission = submission.copy(load = load), suggest = search.suggest.copy(recent = recent))
+            // The accounts and live rooms go above the videos, which did not wait for them (#1690).
+            val rest = load.valueOrNull?.sections?.firstOrNull { it.restCursor.isNotEmpty() }?.restCursor ?: return@launch
+            val more = runCatching { c.search(submission.query, submission.mode, rest) }.getOrNull()?.sections.orEmpty().filter { it.items.isNotEmpty() }
+            ensureActive()
+            val now = search.submission ?: return@launch
+            val shown = now.load.valueOrNull ?: return@launch
+            search = search.copy(submission = now.copy(load = Load.Ready(shown.copy(sections = more + shown.sections))))
         }
     }
 

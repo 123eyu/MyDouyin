@@ -541,6 +541,7 @@ struct CoreSearchSection: Codable, Sendable, Hashable {
     @Lenient var errorCode: String = ""
     var verify: CoreVerifyChallenge? = nil
     @Lenient var nextCursor: String = ""
+    @Lenient var restCursor: String = ""
     @Lenient var localType3: [String] = []
     @Lenient var skippedType3: [String] = []
 }

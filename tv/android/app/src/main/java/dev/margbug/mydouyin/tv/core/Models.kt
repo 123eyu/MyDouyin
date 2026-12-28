@@ -939,6 +939,8 @@ data class SearchSection(
     val items: List<MediaCard> = emptyList(),
     val error: String = "",
     val nextCursor: String = "",
+    /** Fetches the search's other sections, which come after these to a staged search (#1690). */
+    val restCursor: String = "",
     val errorCode: String = "",
     /** The verification [error] asks for, which this device can show itself (#1748). */
     val verify: VerifyChallenge? = null,
