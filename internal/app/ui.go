@@ -1021,12 +1021,14 @@ func (a *app) view(c *ui.Context) {
 		a.ytLoginDialog(c)
 		a.ytAccountDialog(c)
 		a.ytVerifyDialog(c)
+		a.ytWebLoginViewDialog(c)
 		a.ytDownloadDialogs(c)
 		a.ytSaveDialog(c)
 	}
 	if a.mode == modeLive {
 		a.ytLoginDialog(c)
 		a.ytAccountDialog(c)
+		a.ytWebLoginViewDialog(c)
 	}
 	if a.mode == modeRenren {
 		a.rrLoginDialog(c)

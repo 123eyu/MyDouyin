@@ -219,7 +219,7 @@ func (c *Client) LiveWatch(ctx context.Context, id string) (*WatchSession, error
 	// page is incomplete or still asks for sign-in after its web-cookie retry.
 	// An OK public page needs no additional account request.
 	account := false
-	if (err != nil || playability(wp.player) == "" || wantsSignIn(wp.player)) && c.hasOAuth() {
+	if (err != nil || playability(wp.player) == "" || wantsSignIn(wp.player)) && c.hasOAuth() && !c.cfg.PureWeb {
 		player, authErr := c.accountPlayer(ctx, id, asInt(wp.ytCfg["STS"]))
 		if ctx.Err() != nil {
 			return nil, ctx.Err()

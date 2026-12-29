@@ -1072,8 +1072,12 @@ func (a *app) ytLoadPlayback(yp *ytPlayer, resume time.Duration, rejectedItag in
 								yp.adWait, yp.adWaitFrom = wait, time.Time{}
 							})
 						})
+						mediaHeaders := svc.MediaHeaders()
+						if ws.StreamUA != "" {
+							mediaHeaders = yt.MediaHeadersFor(ws)
+						}
 						opts := media.StreamOptions{
-							Headers:  svc.MediaHeaders(),
+							Headers:  mediaHeaders,
 							Client:   svc.MediaClient(),
 							SABR:     sabrSrc,
 							Loudness: ws.Loudness,
@@ -2590,16 +2594,30 @@ func (a *app) ytQualityItems(c *ui.Context, yp *ytPlayer) {
 	for _, h := range yp.heights {
 		pick(h, yt.QualityLabel(h, 0))
 	}
-	if len(yp.av1Heights) == 0 {
-		return
+	if len(yp.av1Heights) > 0 {
+		ui.Text(c, tl(yt.QualityLabel(yp.av1Heights[0], 0)+" 需要 AV1 硬解："+ytAV1Requirement())).
+			FontSize(11).TextColor(vid.muted).Padding(4, 10, 4, 10)
+		if runtime.GOOS == "windows" {
+			store := choice(c, "安装 AV1 扩展", false)
+			if store.Clicked() {
+				yp.qualityOpen = false
+				_ = openExternalBrowser(av1StoreURL)
+			}
+		}
 	}
-	ui.Text(c, tl(yt.QualityLabel(yp.av1Heights[0], 0)+" 需要 AV1 硬解："+ytAV1Requirement())).
-		FontSize(11).TextColor(vid.muted).Padding(4, 10, 4, 10)
-	if runtime.GOOS == "windows" {
-		store := choice(c, "安装 AV1 扩展", false)
-		if store.Clicked() {
+	// Higher tiers that exist only as VP9 / VP9.2 (WebM / raw VP9) cannot be
+	// bridged to MP4 for AVPlayer; say so and offer the browser for 原画.
+	var fmts []yt.Format
+	if yp.session != nil {
+		fmts = yp.session.Formats
+	}
+	if vp := yt.VP9OnlyLabels(fmts); len(vp) > 0 {
+		ui.Text(c, tl(strings.Join(vp, " / ")+tl("：VP9 编码，原生硬解暂不支持"))).
+			FontSize(11).TextColor(vid.muted).Padding(4, 10, 4, 10)
+		if choice(c, tl("在浏览器打开看原画"), false).Clicked() {
 			yp.qualityOpen = false
-			_ = openExternalBrowser(av1StoreURL)
+			u := "https://www.youtube.com/watch?v=" + yp.video.ID
+			go func() { _ = openExternalBrowser(u) }()
 		}
 	}
 }

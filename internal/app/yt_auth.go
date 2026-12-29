@@ -241,6 +241,45 @@ func (a *app) ytLoginDialog(c *ui.Context) {
 			ui.Text(c, tl("登录后自动同步个性化首页、频道订阅、观看历史、稍后观看与点赞互动")).
 				FontSize(12).TextColor(pal.muted).TextAlign(ui.Center)
 
+			// Pure-web sign-in: browser cookies on WEB, MWEB preroll-free playback.
+			if ui.Button(c.Key("yt-web-login-google"), tl("Google 网页登录（推荐 · 对齐网页版）")).FillWidth().Height(40).Clicked() {
+				a.ytOpenWebAccountLogin()
+			}
+			if ui.Button(c.Key("yt-web-login-toggle-paste"), tl(onOff(y.webPasteOpen, "收起 Cookie 粘贴登录", "粘贴 Cookie 登录"))).FillWidth().Clicked() {
+				y.webPasteOpen = !y.webPasteOpen
+				y.webLoginErr = ""
+			}
+			if y.webPasteOpen {
+				ui.Column(c).FillWidth().Gap(8).Children(func() {
+					ui.Text(c, tl("在浏览器登录 youtube.com 后，复制 Cookie（含 SAPISID）或 Cookie-Editor JSON 粘贴到这里")).
+						FontSize(11.5).LineHeight(1.4).TextColor(pal.muted)
+					focused := c.Focused(y.webPasteBox)
+					ui.Box(c.Key("yt-web-cookie-box")).FillWidth().MinHeight(80).Padding(8, 10).Radius(10).
+						Background(onOff(focused, pal.searchFocus, pal.searchTint)).
+						Border(1, onOff(focused, pal.focusBorder, pal.searchBorder)).Children(func() {
+						ui.TextAreaBase(c.Key("yt-web-cookie-input"), &y.webPasteDraft).Bind(&y.webPasteBox).
+							Grow(1).MinWidth(0).MaxHeight(120).FontSize(12).
+							Placeholder(tl("SAPISID=...; __Secure-3PSID=...")).Label(tl("YouTube Cookie 输入框"))
+					})
+					if y.webLoginErr != "" {
+						ui.Text(c, tl(y.webLoginErr)).FontSize(12).TextColor(youtubeAccent).MaxLines(3)
+					}
+					ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Children(func() {
+						if ui.Button(c.Key("yt-web-cookie-clip"), tl("剪贴板粘贴")).Disabled(y.webLoginBusy).Clicked() {
+							clip := strings.TrimSpace(mygo.Clipboard.ReadText())
+							if clip != "" {
+								y.webPasteDraft, y.webLoginErr = clip, ""
+							}
+						}
+						ui.Box(c).Grow(1)
+						if ui.Button(c.Key("yt-web-cookie-submit"), tl(onOff(y.webLoginBusy, "验证中…", "验证并登录"))).Disabled(y.webLoginBusy).Clicked() {
+							a.submitYTWebCookie(y.webPasteDraft)
+						}
+					})
+				})
+			}
+			ui.Text(c, tl("—— 或使用电视版授权（旧方式） ——")).FontSize(11).TextColor(pal.faint)
+
 			// Primary one-click browser login button (opens pre-filled youtube.com/activate)
 			ready := !y.authLoading && y.authErr == "" && y.authActivateURL != "" &&
 				y.authStatus != yt.DeviceAuthExpired && y.authStatus != yt.DeviceAuthDenied
@@ -506,6 +545,7 @@ func (a *app) ytOpenVerify(yp *ytPlayer) {
 }
 
 func (a *app) ytCloseVerify() {
+	a.ytCloseWebLoginView()
 	if y := a.yt; y != nil && y.verify != nil {
 		y.verify.Destroy()
 		y.verify = nil
