@@ -124,6 +124,7 @@ import dev.margbug.mydouyin.tv.player.TouchPlayerHeader
 import dev.margbug.mydouyin.tv.player.TouchPlayerOrientation
 import dev.margbug.mydouyin.tv.player.TouchPlayerSurface
 import dev.margbug.mydouyin.tv.player.VideoOrientationStore
+import dev.margbug.mydouyin.tv.player.stepsFeed
 import dev.margbug.mydouyin.tv.player.touchDanmakuArea
 import dev.margbug.mydouyin.tv.player.StageTap
 import dev.margbug.mydouyin.tv.player.TouchStageGestures
@@ -740,6 +741,8 @@ private fun ShortFeedContent(vm: AppViewModel, host: ShortFeedHost, slots: Short
                 onSeek = ::seekTo,
                 slides = slides,
                 look = look,
+                // In landscape the sides of the picture set brightness and volume.
+                swipes = if (portrait) Modifier.stepsFeed(slide, host.step) else Modifier,
                 onRailHold = ::railHold,
                 onRailRelease = {
                     holdingBoost = false
@@ -1036,6 +1039,8 @@ private fun ShortBottomChrome(
     slides: PhotoSlides?,
     /** 界面显隐与防烧屏: whether and how strongly the rail, the caption, the pills and the progress show (#1032, #1120). */
     look: OverlayAppearance,
+    /** What a swipe that starts on the pills or the rail does (#1783). */
+    swipes: Modifier,
     /** A hold on the rail, with where it is in the window. */
     onRailHold: (Offset) -> Unit,
     onRailRelease: () -> Unit,
@@ -1086,7 +1091,7 @@ private fun ShortBottomChrome(
                 // A drama's 弹 is in its control bar below.
                 if (!drama) {
                     Row(
-                        Modifier.testTag(SHORT_PILLS_TAG).alpha(controlsOpacity),
+                        swipes.testTag(SHORT_PILLS_TAG).alpha(controlsOpacity),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
@@ -1154,7 +1159,7 @@ private fun ShortBottomChrome(
                 onShare = host.openOptions,
                 onListen = if (slides == null && card != null && card.photoCount == 0 && listenTitleFor(card) != null) vm::startFeedListening else null,
                 // The rail is the side of the picture: a hold on it, on a button or between them, is 2× too (#1070).
-                modifier = Modifier.padding(bottom = 8.dp).testTag(SHORT_RAIL_TAG).alpha(look.railAlpha).holdOverButtons(
+                modifier = swipes.padding(bottom = 8.dp).testTag(SHORT_RAIL_TAG).alpha(look.railAlpha).holdOverButtons(
                     enabled = !session.isLive,
                     onHold = { window ->
                         haptics.performHapticFeedback(HapticFeedbackType.LongPress)

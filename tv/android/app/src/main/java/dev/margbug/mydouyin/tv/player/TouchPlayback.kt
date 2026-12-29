@@ -14,6 +14,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitTouchSlopOrCancellation
+import androidx.compose.foundation.gestures.awaitVerticalTouchSlopOrCancellation
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.gestures.horizontalDrag
@@ -70,6 +71,8 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.input.pointer.AwaitPointerEventScope
+import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.isPrimaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
@@ -899,6 +902,35 @@ internal fun longStageTap(double: Boolean, mode: TapToPause, seekDelta: Int, liv
     else -> StageTap.TOGGLE_CONTROLS
 }
 
+/** Follows a vertical drag from [down], claimed at [first], and steps the feed with it on release. */
+private suspend fun AwaitPointerEventScope.dragToStep(down: PointerInputChange, first: PointerInputChange, slide: ShortSlide?, step: (Int) -> Unit) {
+    var dy = first.position.y - down.position.y
+    slide?.dragTo(dy)
+    val released = drag(first.id) {
+        dy = it.position.y - down.position.y
+        slide?.dragTo(dy)
+        it.consume()
+    }
+    val dir = if (released) swipeStep(dy, 40.dp.toPx()) else null
+    if (slide != null) slide.release(dir, step) else dir?.let(step)
+}
+
+/**
+ * Steps the feed with a vertical swipe that starts on buttons over the picture, which are hit before it (#1783).
+ * Claiming the drag cancels the button's click, as a scrolling list does; a tap stays the button's.
+ */
+@Composable
+internal fun Modifier.stepsFeed(slide: ShortSlide, onStep: (Int) -> Unit): Modifier {
+    val step by rememberUpdatedState(onStep)
+    return pointerInput(slide) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false)
+            val first = awaitVerticalTouchSlopOrCancellation(down.id) { change, _ -> change.consume() } ?: return@awaitEachGesture
+            dragToStep(down, first, slide, step)
+        }
+    }
+}
+
 @Composable
 internal fun TouchStageGestures(
     pb: PlaybackController,
@@ -976,15 +1008,7 @@ internal fun TouchStageGestures(
                     }
                     return@awaitEachGesture
                 }
-                var dy = delta.y
-                slide?.dragTo(dy)
-                val released = drag(first.id) {
-                    dy = it.position.y - down.position.y
-                    slide?.dragTo(dy)
-                    it.consume()
-                }
-                val dir = if (released) swipeStep(dy, 40.dp.toPx()) else null
-                if (slide != null) slide.release(dir, step) else dir?.let(step)
+                dragToStep(down, first, slide, step)
                 return@awaitEachGesture
             }
             val zone = sidewaysZone(down.position.y, size.height.toFloat())
