@@ -602,7 +602,7 @@ internal class ShortMoreActions(
     val captionHidden: Boolean,
     val onCaptionHidden: (Boolean) -> Unit,
     val onDownload: (() -> Unit)?,
-    /** Saves a 抖音 post to the album (#1761). */
+    /** Saves the post to the album (#1761, #1776). */
     val onSave: (() -> Unit)?,
     val onDownloadCover: (() -> Unit)?,
     val onShare: () -> Unit,

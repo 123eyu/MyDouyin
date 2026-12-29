@@ -9,6 +9,7 @@ import android.provider.MediaStore
 import androidx.lifecycle.viewModelScope
 import dev.margbug.mydouyin.tv.core.CoreClient
 import dev.margbug.mydouyin.tv.core.Mode
+import dev.margbug.mydouyin.tv.core.ModeInfo
 import dev.margbug.mydouyin.tv.core.PlaySession
 import dev.margbug.mydouyin.tv.core.SessionPhoto
 import dev.margbug.mydouyin.tv.core.StreamType
@@ -46,6 +47,9 @@ internal fun AppViewModel.downloadCover(url: String) {
         showToast("已保存封面：$location")
     }
 }
+
+/** The button that saves all of a post's pictures. */
+internal fun saveImagesLabel(count: Int): String = if (count > 1) "保存全部 $count 张图片" else "保存图片"
 
 /** What a batch save tells the user: everything, part, or none of [total] pictures landed. */
 internal fun imageSaveSummary(saved: Int, total: Int): Pair<String, ToastLevel> = when {
@@ -161,12 +165,12 @@ private fun saveToAlbum(context: Context, name: String, ext: String, mime: Strin
     return "$folder/$name.$ext"
 }
 
-/** Whether [savePost] takes [session]: a 抖音 video, or a 图文 post. */
-internal fun canSavePost(session: PlaySession): Boolean =
-    session.source == Mode.DOUYIN && !session.isLive && (session.photos.isNotEmpty() || session.streamKind == StreamType.PROGRESSIVE)
+/** Whether [savePost] takes [session]: a 抖音 video or 图文 post, or the video of a plugin of posts, as 小红书 and 推特 are (#1776). */
+internal fun canSavePost(session: PlaySession, info: ModeInfo = ModeInfo(session.source)): Boolean =
+    (session.source == Mode.DOUYIN || info.isSocialLayout || info.isFeedLayout) && !session.isLive && (session.photos.isNotEmpty() || session.streamKind == StreamType.PROGRESSIVE)
 
 /**
- * Saves the 抖音 post playing to the album, without Douyin's watermark (#1761): a video as the MP4 it plays, in the
+ * Saves the post playing to the album, a 抖音 one without its watermark (#1761): a video as the MP4 it plays, in the
  * quality on screen; a 图文 post as its pictures, and beside each 实况 one its clip as an MP4 of the same name. It
  * plays the post anew for that, as [session]'s addresses go once the user swipes on.
  */
