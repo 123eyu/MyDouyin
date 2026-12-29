@@ -1134,6 +1134,7 @@ func (a *app) browserSuspendTabMedia(t *browserTab, backgroundOnly bool) {
 				yp.resume = yp.at()
 			}
 			yp.releasePlayer()
+			yp.chat.stopDanmaku()
 		}
 		if !a.browserOtherTabSharesImg(t.id, y.img) {
 			y.img.clear()

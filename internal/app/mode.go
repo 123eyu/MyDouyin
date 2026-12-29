@@ -585,6 +585,7 @@ func (a *app) ytSuspend() {
 				yp.resume = yp.at()
 			}
 			yp.releasePlayer()
+			yp.chat.stopDanmaku()
 		}
 		a.yt.img.clear()
 	}

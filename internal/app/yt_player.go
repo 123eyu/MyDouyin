@@ -358,6 +358,7 @@ type ytPlayer struct {
 	// Comments & related
 	details     ytDetailLoad
 	comments    *ytCommentFeed
+	chat        liveChatFeed // a broadcast's, in place of comments (yt_live_chat.go)
 	relatedList ui.ListState
 	playlist    yt.Playlist
 	queueList   ui.ListState
@@ -571,6 +572,7 @@ func (a *app) ytStopPlayer() {
 	a.ytCheckpoint()
 	if a.yt != nil && a.yt.player != nil {
 		a.yt.player.releasePlayer()
+		a.yt.player.chat.stopDanmaku()
 		a.yt.player.details.cancel()
 		a.yt.player = nil
 	}
@@ -984,6 +986,7 @@ func (a *app) ytLoadPlayback(yp *ytPlayer, resume time.Duration, rejectedItag in
 			yp.subtitles = ws.Subtitles
 			yp.status = "正在准备原生播放流…"
 			a.ytStartComments(yp)
+			a.ytStartChat(yp)
 			if ws.DetailPending || ws.AccountPending || playlistID != "" {
 				a.ytLoadDetail(yp, ws.DetailPending || playlistID != "", ws.AccountPending)
 			}
@@ -1704,6 +1707,15 @@ func (a *app) ytStage(c *ui.Context, y *ytApp, yp *ytPlayer) {
 			}
 		})
 
+		if yp.isLive() && !yp.paused && !a.dmHidden(modeYouTube) {
+			a.danmakuLayer(c, "yt-live-dm", true, func(w, h float32, late time.Duration, pt dmPointer) ([]dmFlying, time.Duration) {
+				if overBar {
+					pt = dmPointer{}
+				}
+				return a.liveChatFly(&yp.chat, w, h, late, pt)
+			})
+		}
+
 		at := yp.at()
 		dur := yp.duration()
 		a.ytTick(yp, at, dur)
@@ -1931,6 +1943,14 @@ func (a *app) ytControlsBar(c *ui.Context, yp *ytPlayer, at, dur time.Duration, 
 			// own width then, with the least room bars keep between.
 			room := ui.Box(c.Key("yt-bar-room")).Grow(1).Bounds().W
 			yp.extShown = room+onOff(yp.extShown, float32(ytExtWidth), 0) >= ytExtWidth+8
+
+			if yp.isLive() {
+				off := a.dmHidden(modeYouTube)
+				if ytHudPill(c, "yt-dm-btn", "弹", !off).Label(tl(onOff(off, "开启弹幕", "关闭弹幕"))).Clicked() {
+					a.toggleDanmaku(modeYouTube)
+					yp.chat.clearBullets()
+				}
+			}
 
 			// Subtitles button (always shown so AI real-time subtitles are reachable even without CC tracks).
 			subLbl := "字幕"
@@ -2204,6 +2224,9 @@ func (a *app) ytDrawer(c *ui.Context, y *ytApp, yp *ytPlayer, width float32) {
 		if !compact && yp.comments != nil && yp.comments.total != "" {
 			cmLbl = "评论 " + yp.comments.total
 		}
+		if yp.isLive() {
+			cmLbl = "实时聊天"
+		}
 		tabs = append(tabs, tabSpec{ytDrawerTabComments, "cm", cmLbl}, tabSpec{ytDrawerTabRelated, "rel", "相关推荐"})
 		if a.subPanel.sidebar {
 			tabs = append(tabs, tabSpec{subPanelTab, "subs", "字幕"})
@@ -2253,7 +2276,11 @@ func (a *app) ytDrawer(c *ui.Context, y *ytApp, yp *ytPlayer, width float32) {
 		}
 		switch yp.drawerTab {
 		case ytDrawerTabComments:
-			a.ytDrawerComments(c, y, yp)
+			if yp.isLive() {
+				a.ytDrawerChat(c, yp)
+			} else {
+				a.ytDrawerComments(c, y, yp)
+			}
 		case ytDrawerTabChapters:
 			a.ytDrawerChapters(c, yp, width)
 		case subPanelTab:
