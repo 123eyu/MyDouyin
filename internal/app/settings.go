@@ -2292,7 +2292,7 @@ func (a *app) settingsDialog(c *ui.Context) {
 						starBtn.Background(starBg).Border(1, starColor.Alpha(0.42))
 						starBtn.Children(func() {
 							ui.Icon(c, iconGitHub).Size(14, 14).TextColor(pal.strong)
-							ui.Text(c, "Star").FontSize(12.5).FontWeight(600).TextColor(pal.strong).SingleLine()
+							ui.Text(c, "Star").FontSize(12.5).FontWeight(boldWeight(600)).TextColor(pal.strong).SingleLine()
 							ui.Icon(c, iconStar).Size(13, 13).TextColor(starColor)
 						})
 						if starBtn.Clicked() {
