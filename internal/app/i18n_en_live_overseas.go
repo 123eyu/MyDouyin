@@ -27,7 +27,6 @@ func init() {
 	enText["此视频不属于该 YouTube 频道"] = "This video does not belong to the selected YouTube channel"
 	enText["这不是正在直播的 YouTube 视频"] = "This YouTube video is not currently live"
 	enText["重新解析"] = "Retry link"
-	enText["YouTube 播放验证请求失败，请重试或在浏览器中观看"] = "Unable to check YouTube playback. Retry or watch in your browser"
 	enText["账号状态已更新，请重新解析直播链接"] = "Account updated. Retry the stream link"
 	enText["YouTube 要求网页登录验证，请在浏览器中观看"] = "YouTube requires web sign-in verification. Watch in your browser"
 	enText["YouTube 账号已授权，但此直播未通过播放验证，请在浏览器中观看"] = "Your YouTube account is authorized, but this stream did not pass playback verification. Watch in your browser"
