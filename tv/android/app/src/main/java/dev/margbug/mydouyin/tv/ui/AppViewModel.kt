@@ -230,7 +230,7 @@ sealed interface CoreUi {
     data object Ready : CoreUi
     data class Missing(val reason: String) : CoreUi
     data class Failed(val message: String) : CoreUi
-    /** The last start killed the process (#224); [report] is CoreRuntime.previousCrash's. */
+    /** Starting keeps killing the process (#224); [report] is CoreRuntime.crashReport's. */
     data class Crashed(val report: String) : CoreUi
 }
 
@@ -2002,17 +2002,18 @@ class AppViewModel internal constructor(
     init {
         viewModelScope.launch { ApkInstall.events.collect(::onInstallEvent) }
         val app = getApplication<Application>()
-        // Starting again would only crash again: show why, and start on 重试.
-        val dataDir = CoreRuntime.dataDir(app)
-        val device = CoreRuntime.deviceLine(app)
-        val crash = CoreRuntime.previousCrash(dataDir, device, nativeLines = null)
-        if (crash == null) {
+        val phase = CoreRuntime.takeCrash(app)
+        if (phase == null) {
             startCore()
         } else {
-            core = CoreUi.Crashed(crash)
+            // Starting again would likely crash again: show why, and start on 重试 or the next launch.
+            fun report(nativeLines: List<String>?) = CoreUi.Crashed(
+                CoreRuntime.crashReport(CoreRuntime.dataDir(app), phase, CoreRuntime.deviceLine(app), CoreRuntime.lastExit(app), nativeLines),
+            )
+            core = report(nativeLines = null)
             viewModelScope.launch {
                 val native = NativeCrash.readCrashBuffer()
-                if (core is CoreUi.Crashed) CoreRuntime.previousCrash(dataDir, device, native)?.let { core = CoreUi.Crashed(it) }
+                if (core is CoreUi.Crashed) core = report(native)
             }
         }
     }
