@@ -24,7 +24,6 @@ import (
 	"douyin/internal/dy"
 	"douyin/internal/fq"
 	"douyin/internal/hub"
-	livepkg "douyin/internal/live"
 	"douyin/internal/netproxy"
 	"douyin/internal/plugin"
 	"douyin/internal/yt"
@@ -3260,7 +3259,7 @@ func (a *app) settingsModeSection(s *settingsUI, m appMode, isCurrent, collapsib
 				}
 			})
 			if !a.liveAnonymous {
-				s.row("五平台直播状态", a.liveAccountsSummary(), func() {
+				s.row("七平台直播状态", a.liveAccountsSummary(), func() {
 					if ui.Button(c.Key("live-manage-auth"), tl("管理直播登录")).Clicked() {
 						a.settingsOpen = false
 						a.switchMode(modeLive)
@@ -4712,18 +4711,11 @@ func (a *app) xmAccountRow(c *ui.Context, row func(string, string, func())) {
 }
 
 func (a *app) liveAccountsSummary() string {
-	huyaIn := a.ml != nil && a.livePlatformLoggedIn(a.ml, livepkg.PlatformHuya)
-	douyuIn := a.ml != nil && a.livePlatformLoggedIn(a.ml, livepkg.PlatformDouyu)
-	biliIn := a.bili != nil && (a.bili.signedIn || (a.bili.svc != nil && a.bili.svc.LoggedIn()))
-	dyIn, _ := a.douyinAccountState()
-	ytIn := a.yt != nil && a.yt.svc != nil && a.yt.svc.HasSession()
-	n := 0
-	for _, ok := range []bool{huyaIn, douyuIn, biliIn, dyIn, ytIn} {
-		if ok {
-			n++
-		}
+	l := a.ml
+	if l == nil {
+		l = a.browser.sharedML
 	}
-	return fmt.Sprintf("虎牙 / 斗鱼 / B站 / 抖音 / YouTube · 已登录 %d / 5 平台", n)
+	return fmt.Sprintf("虎牙 / 斗鱼 / B站 / 抖音 / YouTube / Twitch / SOOP · 已登录 %d / %d 平台", a.liveLoggedInCount(l), len(liveAccountPlatforms))
 }
 
 // allAccountsRows lists all platform accounts in one place under 频道与账号.

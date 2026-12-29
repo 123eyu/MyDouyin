@@ -671,12 +671,7 @@ func (a *app) browserNewLiveInstance() *liveApp {
 		_ = l.overseasProxy.Set(a.proxyURL)
 		l.overseasClient = shared.overseasClient
 		l.overseasMedia = shared.overseasMedia
-		shared.cookieMu.RLock()
-		l.huyaCookieStr = shared.huyaCookieStr
-		l.douyuCookieStr = shared.douyuCookieStr
-		l.huyaLoggedIn = shared.huyaLoggedIn
-		l.douyuLoggedIn = shared.douyuLoggedIn
-		shared.cookieMu.RUnlock()
+		l.liveCookies = shared.liveCookies
 	}
 	return l
 }

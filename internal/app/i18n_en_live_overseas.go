@@ -61,6 +61,10 @@ func init() {
 	enText["匿名观看中，可搜索主播或粘贴直播间链接添加本地关注"] = "Watching as a guest. Search for a streamer or paste a room link to follow locally."
 	enText["匿名观看时弹幕只读"] = "Chat is read-only in guest mode"
 	enText["匿名观看时无法完成抖音登录或验证"] = "Douyin sign-in and verification are unavailable in guest mode"
-	enText["五平台直播状态"] = "Five-platform live account status"
-	enText["虎牙 / 斗鱼 / B站 / 抖音 / YouTube · 已登录 %d / 5 平台"] = "Huya / Douyu / Bilibili / Douyin / YouTube · %d / 5 signed in"
+	enText["七平台直播状态"] = "Seven-platform live account status"
+	enText["虎牙 / 斗鱼 / B站 / 抖音 / YouTube / Twitch / SOOP · 已登录 %d / %d 平台"] = "Huya / Douyu / Bilibili / Douyin / YouTube / Twitch / SOOP · %d / %d signed in"
+	enText["使用此账号获取直播流，弹幕只读，关注请在本地添加"] = "Streams use this account. Chat is read-only. Add follows locally."
+	enText["Twitch 和 SOOP 请搜索主播或粘贴直播间链接添加本地关注"] = "For Twitch and SOOP, search for a streamer or paste a room link to follow locally."
+	enText["缺少有效的 auth-token"] = "A valid auth-token is required"
+	enText["缺少有效的 AuthTicket"] = "A valid AuthTicket is required"
 }
