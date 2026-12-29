@@ -3204,7 +3204,7 @@ func (a *app) caption(c *ui.Context, p *page, s *slot, stageH, alpha float32, ac
 					a.toggleVideoSheet(s, sheetTabMix)
 				}
 			}
-			if !compact && a.mode == modeDouyin && s.v.Live == nil && s.v.Music.ID != "" {
+			if !compact && a.mode == modeDouyin && s.v.Live == nil && s.v.Music.ID != "" && !a.hideMusic {
 				ui.Box(c).Grow(1)
 				a.musicChip(c, s, &hovered)
 			}
@@ -3619,6 +3619,13 @@ func (a *app) controls(c *ui.Context, s *slot, at time.Duration, w, alpha float3
 					a.extPlayerButton(c, "dy-ext", a.dyHandoff)
 				})
 			})
+			if single && s.v.Music.ID != "" { // always in 更多, which windowButtons draws
+				extra = append(extra, func() {
+					if toggleChip(c.Key("music-tag"), "音乐标签", !a.hideMusic).Clicked() {
+						a.hideMusic = !a.hideMusic
+					}
+				})
+			}
 			if !compact {
 				windowButtons()
 			}

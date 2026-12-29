@@ -167,6 +167,7 @@ type settings struct {
 	BlurKeepLive          bool          `json:"blurKeepLive,omitempty"`          // 直播时不自动暂停 (#1448)
 	BookOverlap           bool          `json:"bookOverlap,omitempty"`           // 听书时允许其他平台同时出声 (#1469)
 	BlurAction            string        `json:"blurAction,omitempty"`            // 切走窗口时: "", "pause" or "pip" (#220)
+	HideMusic             bool          `json:"hideMusic,omitempty"`             // 音乐标签 off (#1804)
 	KeepOverlays          bool          `json:"keepOverlays,omitempty"`          // 沉浸播放 off: Douyin's overlays stay while it plays (#143)
 	RevealOnSwitch        bool          `json:"revealOnSwitch,omitempty"`        // 切换视频时显示文案 in 沉浸播放 (#765)
 	SlideAlways           bool          `json:"slideAlways,omitempty"`           // 系统关闭动画时保留上下滑动 (#1555)
@@ -531,6 +532,7 @@ func (s settings) equal(other settings) bool {
 		s.BookOverlap == other.BookOverlap &&
 		s.BiliRightClick == other.BiliRightClick &&
 		s.BiliRightDouble == other.BiliRightDouble &&
+		s.HideMusic == other.HideMusic &&
 		s.KeepOverlays == other.KeepOverlays &&
 		s.RevealOnSwitch == other.RevealOnSwitch &&
 		s.SlideAlways == other.SlideAlways &&
@@ -1181,6 +1183,7 @@ func (a *app) applySettings(s settings, load bool, file string) {
 		a.blurAction = s.BlurAction
 	}
 	a.biliRight = [2]biliRightAction{parseBiliRightAction(s.BiliRightClick), parseBiliRightAction(s.BiliRightDouble)}
+	a.hideMusic = s.HideMusic
 	a.keepOverlay = s.KeepOverlays
 	a.revealOnSwitch = s.RevealOnSwitch
 	a.slideAlways = s.SlideAlways
@@ -1526,6 +1529,7 @@ func (a *app) current() settings {
 		BookOverlap:           a.bookOverlap,
 		BiliRightClick:        string(a.biliRight[0]),
 		BiliRightDouble:       string(a.biliRight[1]),
+		HideMusic:             a.hideMusic,
 		KeepOverlays:          a.keepOverlay,
 		RevealOnSwitch:        a.revealOnSwitch,
 		SlideAlways:           a.slideAlways,
