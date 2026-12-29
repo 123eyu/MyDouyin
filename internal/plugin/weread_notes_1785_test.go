@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"unicode/utf8"
 )
@@ -20,13 +21,21 @@ func TestWeReadChapterNotes1785(t *testing.T) {
 	at := func(s string) int { return utf8.RuneCountInString(plain[:strings.Index(plain, s)]) }
 	start, end := at("第一段"), at("</p><p>第二段")
 	frags := wxrEpubFrags(plain)
+	var postMu sync.Mutex
 	posts := map[string]map[string]any{}
+	getPost := func(path string) map[string]any {
+		postMu.Lock()
+		defer postMu.Unlock()
+		return posts[path]
+	}
 	inst := compileWeRead(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		reply := func(v any) { json.NewEncoder(w).Encode(v) }
 		if r.Method == http.MethodPost {
 			var body map[string]any
 			json.NewDecoder(r.Body).Decode(&body)
+			postMu.Lock()
 			posts[r.URL.Path] = body
+			postMu.Unlock()
 		}
 		switch r.URL.Path {
 		case "/web/book/chapter/e_0", "/web/book/chapter/e_1", "/web/book/chapter/e_3":
@@ -64,7 +73,7 @@ func TestWeReadChapterNotes1785(t *testing.T) {
 	if err := inst.AddChapterNote(ctx, "b1", "7", 1, ""); err != nil {
 		t.Fatal(err)
 	}
-	mark := posts["/web/book/addBookmark"]
+	mark := getPost("/web/book/addBookmark")
 	text, _ := base64.StdEncoding.DecodeString(mark["markText"].(string))
 	if rng := fmt.Sprintf("%d-%d", start, end); mark["range"] != rng || string(text) != "第一段正文加粗内容。" ||
 		mark["chapterIdx"] != 3.0 || mark["bookVersion"] != 42.0 || mark["type"] != 1.0 {
@@ -73,18 +82,20 @@ func TestWeReadChapterNotes1785(t *testing.T) {
 	if err := inst.AddChapterNote(ctx, "b1", "7", 1, "想法"); err != nil {
 		t.Fatal(err)
 	}
-	if th := posts["/web/review/add"]; th["content"] != "想法" || th["isPrivate"] != 1.0 || th["range"] != mark["range"] {
+	if th := getPost("/web/review/add"); th["content"] != "想法" || th["isPrivate"] != 1.0 || th["range"] != mark["range"] {
 		t.Errorf("thought %v", th)
 	}
 	if err := inst.AddChapterNote(ctx, "b1", "7", 2, ""); err != nil {
 		t.Fatal(err)
 	}
-	if got, want := posts["/web/book/addBookmark"]["range"], fmt.Sprintf("%d-%d", at("第二段"), at("</p><p><img")); got != want {
+	if got, want := getPost("/web/book/addBookmark")["range"], fmt.Sprintf("%d-%d", at("第二段"), at("</p><p><img")); got != want {
 		t.Errorf("after an entity: range %v, want %s", got, want)
 	}
+	postMu.Lock()
 	delete(posts, "/web/book/addBookmark")
-	if err := inst.AddChapterNote(ctx, "b1", "7", 3, ""); err == nil || posts["/web/book/addBookmark"] != nil {
-		t.Errorf("a picture was highlighted: %v, %v", posts["/web/book/addBookmark"], err)
+	postMu.Unlock()
+	if err := inst.AddChapterNote(ctx, "b1", "7", 3, ""); err == nil || getPost("/web/book/addBookmark") != nil {
+		t.Errorf("a picture was highlighted: %v, %v", getPost("/web/book/addBookmark"), err)
 	}
 	if err := inst.RemoveChapterNote(ctx, notes[1]); err != nil {
 		t.Error(err)
