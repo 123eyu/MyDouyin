@@ -1790,6 +1790,33 @@ func (a *app) activateBrowserTab(id uint64) {
 	a.redraw()
 }
 
+// showSession shows the mode of s, and among tabs the one of s's session. A
+// video window outlives its tab's closing or turning to another mode (#1810):
+// the closed tab then opens again, or s itself does.
+func (a *app) showSession(s *browserTab) {
+	if !a.browser.on {
+		if a.mode != s.mode {
+			a.switchMainMode(s.mode)
+		}
+		return
+	}
+	same := func(t *browserTab) bool {
+		return t != nil && t.mode == s.mode && t.ml == s.ml && t.bili == s.bili
+	}
+	if i := slices.IndexFunc(a.browser.tabs, same); i >= 0 {
+		a.activateBrowserTab(a.browser.tabs[i].id)
+		return
+	}
+	if i := slices.IndexFunc(a.browser.closed, same); i >= 0 {
+		s = a.browser.closed[i]
+		a.browser.closed = slices.Delete(a.browser.closed, i, i+1)
+	} else {
+		s.id, s.kind = a.nextBrowserTabID(), browserTabMode
+	}
+	a.insertBrowserTabAfterActive(s)
+	a.activateBrowserTab(s.id)
+}
+
 func (a *app) closeBrowserTab(id uint64) {
 	idx := -1
 	for i, t := range a.browser.tabs {
