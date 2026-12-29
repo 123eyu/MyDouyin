@@ -2562,6 +2562,11 @@ class AppViewModel internal constructor(
         }
     }
 
+    /** OK on a channel of the TV rail or tab row: the one showing already loads again (#1795). */
+    internal fun pressChannel(tab: ChannelTab) {
+        if (page == Page.FEED && channelId == tab.id) refreshCurrentBrowseList() else selectChannel(tab)
+    }
+
     private var companionReturnPage: Page = Page.SETTINGS
 
     internal fun leaveCompanion() {
@@ -2662,6 +2667,10 @@ class AppViewModel internal constructor(
                         mergeBiliHomeRefresh(previous, it)
                     } else {
                         it
+                    }
+                    // The card a remote stood on goes with the old page, and the focus with it (#1795).
+                    if (!touchRouting && remote == RemoteState.BrowseContent && (focusedTarget as? FocusedTarget.Card)?.feedKey == key) {
+                        restoreFocusKey = FOCUS_FIRST
                     }
                     now.ready(key, page)
                 },
