@@ -486,6 +486,7 @@ internal const val PREF_TV_LONG_VIDEO_SCALE = "tvLongVideoScale"
 private const val PREF_PLUGIN_VIDEO_SCALE = "pluginVideoScale."
 internal const val PREF_TV_SHORT_PROGRESS_HIDDEN = "tvShortProgressHidden"
 internal const val PREF_TV_SHORT_CAPTION_HIDDEN = "tvShortCaptionHidden"
+internal const val PREF_TV_SEEK_STEP_SEC = "tvSeekStepSec"
 internal const val PREF_INTERFACE_MODE = "interfaceMode"
 
 /** Which interface shows: the detected one, or the one 设置 › 界面模式 forces (#898). */
@@ -1680,6 +1681,15 @@ class AppViewModel internal constructor(
 
     fun cycleTvUpDownKeyBehavior() = chooseTvUpDownKeyBehavior(TvUpDownKeyBehavior.next(tvUpDownKeyBehavior))
 
+    /** How far one press of ←/→ seeks in the TV players (#736, #1796). */
+    var tvSeekStepSec by mutableIntStateOf(modePreferences.getInt(PREF_TV_SEEK_STEP_SEC, RemoteMachine.SEEK_STEPS_SEC.first()))
+        private set
+
+    fun chooseTvSeekStep(seconds: Int) {
+        tvSeekStepSec = seconds
+        modePreferences.edit().putInt(PREF_TV_SEEK_STEP_SEC, seconds).apply()
+    }
+
     var interfaceMode by mutableStateOf(InterfaceMode.fromId(modePreferences.getString(PREF_INTERFACE_MODE, null)))
         private set
 
@@ -2179,7 +2189,9 @@ class AppViewModel internal constructor(
             return true
         }
         if (remote is RemoteState.LongPlayer || remote is RemoteState.ShortFeed) showPlayerChrome()
-        return apply(RemoteMachine.onKey(remote, input, tvUpDownKeyBehavior))
+        // In the vertical stage 上下键行为 is for a drama's episodes: a feed of videos always steps on ↑/↓.
+        val upDown = if (remote is RemoteState.ShortFeed && (touchRouting || !swipeStepsEpisodes)) TvUpDownKeyBehavior.SWITCH_EPISODE else tvUpDownKeyBehavior
+        return apply(RemoteMachine.onKey(remote, input, upDown, tvSeekStepSec))
     }
 
     /** Back inside a pane with its own depth (disk folders, the pairing pad, the T9 letter picker, single-mode search, 批量删除) steps back there first. */
@@ -5245,11 +5257,9 @@ class AppViewModel internal constructor(
     }
 
     fun openShortDrawer(tab: ShortDrawerTab) {
-        val st = remote as? RemoteState.ShortFeed ?: return
+        if (remote !is RemoteState.ShortFeed) return
         selectShortDrawerTab(tab)
-        if (st.phase == ShortPhase.SIDE_DRAWER) return
-        if (st.phase != ShortPhase.FEED_PLAYING) intent(UiIntent.PickedFromList)
-        onKey(KeyInput(RemoteKey.RIGHT, KeyPhase.UP))
+        intent(UiIntent.OpenSideDrawer)
     }
 
     fun openRelatedWorksDrawer() = openShortDrawer(ShortDrawerTab.RELATED)

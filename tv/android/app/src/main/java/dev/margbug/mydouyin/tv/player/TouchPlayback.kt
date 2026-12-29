@@ -491,11 +491,6 @@ private fun HeaderChip(text: String, onClick: () -> Unit) {
     )
 }
 
-internal const val SHORT_SEEK_STEP_SEC = 10
-
-internal fun shortSeekTarget(positionMs: Long, durationMs: Long, deltaSec: Int): Long =
-    (positionMs + deltaSec * 1000L).coerceIn(0L, durationMs.coerceAtLeast(0L))
-
 internal fun touchSeekPosition(fraction: Float, durationMs: Long): Long =
     (fraction.coerceIn(0f, 1f).toDouble() * durationMs.coerceAtLeast(0)).roundToLong()
 
