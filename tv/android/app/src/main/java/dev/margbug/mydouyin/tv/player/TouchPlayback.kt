@@ -1,7 +1,9 @@
 package dev.margbug.mydouyin.tv.player
 
+import android.content.Context
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
+import android.view.LayoutInflater
 import androidx.activity.compose.LocalActivity
 import androidx.annotation.OptIn
 import androidx.compose.foundation.Canvas
@@ -50,6 +52,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -72,7 +75,6 @@ import androidx.compose.ui.input.pointer.isPrimaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -95,6 +97,7 @@ import androidx.media3.ui.PlayerView
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import dev.margbug.mydouyin.tv.LocalPipController
+import dev.margbug.mydouyin.tv.R
 import dev.margbug.mydouyin.tv.core.Chapter
 import dev.margbug.mydouyin.tv.core.TapToPause
 import dev.margbug.mydouyin.tv.core.VideoScaleMode
@@ -224,26 +227,38 @@ internal fun TouchPlayerSurface(
     scale: VideoScaleMode = VideoScaleMode.FIT_CENTER,
     keepContentOnReset: Boolean = false,
 ) {
-    val targetResizeMode = scale.playerResizeMode()
-    val targetScaling = scale.videoScalingMode()
     val orientation by VideoOrientationStore.remember()
-    AndroidView(
-        factory = { context -> PlayerView(context).apply {
-            useController = false
-            resizeMode = targetResizeMode
-            setShutterBackgroundColor(android.graphics.Color.TRANSPARENT)
-            setKeepContentOnPlayerReset(keepContentOnReset)
-            setEnableComposeSurfaceSyncWorkaround(true)
-        } },
-        modifier = modifier.videoOrientation(orientation),
-        onRelease = { it.player = null },
-        update = { view ->
-            if (view.resizeMode != targetResizeMode) view.resizeMode = targetResizeMode
-            view.setKeepContentOnPlayerReset(keepContentOnReset)
-            if (view.player !== pb.player) view.player = pb.player
-            pb.videoScaling = targetScaling
-        },
-    )
+    val texture = !orientation.isDefault
+    // A TextureView is clipped to the stage, so there the view crops rather than the decoder.
+    val viewCrops = texture && scale == VideoScaleMode.CROP_ZOOM
+    val targetResizeMode = if (viewCrops) AspectRatioFrameLayout.RESIZE_MODE_ZOOM else scale.playerResizeMode()
+    val targetScaling = if (viewCrops) C.VIDEO_SCALING_MODE_SCALE_TO_FIT else scale.videoScalingMode()
+    key(texture) {
+        AndroidView(
+            factory = { context -> touchPlayerView(context, texture).apply {
+                resizeMode = targetResizeMode
+                setKeepContentOnPlayerReset(keepContentOnReset)
+                setEnableComposeSurfaceSyncWorkaround(true)
+            } },
+            modifier = modifier.videoOrientation(orientation),
+            onRelease = { it.player = null },
+            update = { view ->
+                if (view.resizeMode != targetResizeMode) view.resizeMode = targetResizeMode
+                view.setKeepContentOnPlayerReset(keepContentOnReset)
+                if (view.player !== pb.player) view.player = pb.player
+                pb.videoScaling = targetScaling
+            },
+        )
+    }
+}
+
+/** A bare PlayerView, on a TextureView for a picture that is turned or mirrored. */
+@OptIn(UnstableApi::class)
+internal fun touchPlayerView(context: Context, texture: Boolean): PlayerView {
+    val view = if (texture) LayoutInflater.from(context).inflate(R.layout.player_texture_view, null) as PlayerView else PlayerView(context)
+    view.useController = false
+    view.setShutterBackgroundColor(android.graphics.Color.TRANSPARENT)
+    return view
 }
 
 /** What the landscape feed's 竖屏 pill and progress line take at the bottom. */
@@ -353,11 +368,12 @@ internal fun TouchPlayerHeader(
     orientationPref: TouchScreenOrientation = TouchScreenOrientation.AUTO,
     staysLandscape: Boolean = false,
     onFullScreen: (() -> Unit)? = null,
+    /** Whether 方向 is offered: not over pictures or while only the sound plays. */
+    turnsPicture: Boolean = true,
     onPip: (() -> Unit)? = null,
     onBack: () -> Unit,
 ) {
     val activity = LocalActivity.current
-    val context = LocalContext.current
     val config = LocalConfiguration.current
     val multiWindow = LocalInMultiWindow.current
     val orientation by VideoOrientationStore.remember()
@@ -397,7 +413,7 @@ internal fun TouchPlayerHeader(
                 color = Color.White, maxLines = 1, modifier = Modifier.testTag(PLAYER_STATUS_TAG),
             )
         }
-        Box {
+        if (turnsPicture) Box {
             HeaderChip(if (orientation.isDefault) "方向" else "方向 ·") { orientationMenuOpen = true }
             if (orientationMenuOpen) {
                 ScaledPopup(
@@ -410,29 +426,13 @@ internal fun TouchPlayerHeader(
                             .clip(RoundedCornerShape(12.dp)).background(Color(0xF01C1C1E))
                             .verticalScroll(rememberScrollState()).padding(vertical = 4.dp),
                     ) {
-                        VideoRotation.entries.forEach { rotation ->
+                        VideoOrientationChoices { label, selected, pick ->
                             Text(
-                                if (orientation.rotation == rotation) "✓ ${rotation.label}" else rotation.label,
+                                label,
                                 Modifier.fillMaxWidth()
-                                    .clickable(role = Role.Button) {
-                                        VideoOrientationStore.set(context, orientation.copy(rotation = rotation))
-                                        orientationMenuOpen = false
-                                    }
+                                    .clickable(role = Role.Button) { pick(); orientationMenuOpen = false }
                                     .padding(horizontal = 22.dp, vertical = 10.dp),
-                                color = if (orientation.rotation == rotation) accent else Color.White,
-                                maxLines = 1,
-                            )
-                        }
-                        VideoMirror.entries.forEach { mirror ->
-                            Text(
-                                if (orientation.mirror == mirror) "✓ ${mirror.label}" else mirror.label,
-                                Modifier.fillMaxWidth()
-                                    .clickable(role = Role.Button) {
-                                        VideoOrientationStore.set(context, orientation.copy(mirror = mirror))
-                                        orientationMenuOpen = false
-                                    }
-                                    .padding(horizontal = 22.dp, vertical = 10.dp),
-                                color = if (orientation.mirror == mirror) accent else Color.White,
+                                color = if (selected) accent else Color.White,
                                 maxLines = 1,
                             )
                         }

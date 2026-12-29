@@ -38,6 +38,12 @@ struct VideoOrientation: Hashable, Sendable {
 
     var isDefault: Bool { self == .default }
 
+    /// Turned, then mirrored as it shows on screen, as on the desktop.
+    var transform: CGAffineTransform {
+        CGAffineTransform(rotationAngle: rotation.radians)
+            .concatenating(CGAffineTransform(scaleX: mirror.scaleX, y: mirror.scaleY))
+    }
+
     /// Menu title when a non-default orientation is active.
     var menuTitle: String {
         if isDefault { return "画面方向" }

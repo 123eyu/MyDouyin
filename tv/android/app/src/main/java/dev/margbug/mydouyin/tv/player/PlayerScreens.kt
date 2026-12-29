@@ -638,10 +638,7 @@ fun LongPlayerScreen(vm: AppViewModel, state: RemoteState.LongPlayer) {
                 if (audio == null) {
                     val scale = if (state.live) VideoScaleMode.FIT_CENTER else vm.tvLongVideoScale
                     val alignment = if (scale == VideoScaleMode.FIT_TOP) Alignment.TopCenter else Alignment.Center
-                    val orientation by VideoOrientationStore.remember()
-                    val aspect = pb.videoAspect
-                    val orientedAspect = if (orientation.rotation.swapsDimensions) 1f / aspect else aspect
-                    val video = tvVideoSurfaceSize(maxWidth, maxHeight, orientedAspect, scale)
+                    val video = tvVideoSurfaceSize(maxWidth, maxHeight, tvVideoOrientation(pb).shownAspect(pb.videoAspect), scale)
                     PlayerSurface(pb, Modifier.align(alignment).requiredSize(video))
                     // size, not requiredSize: a cropped video's subtitles stay on screen.
                     if (vm.settings.subtitlesEnabled) EmbeddedSubtitleLayer(pb, vm.settings, Modifier.align(alignment).size(video))
@@ -1209,6 +1206,7 @@ internal fun drawerTabs(
     embeddedAudioTracks: List<dev.margbug.mydouyin.tv.core.QualityOption> = emptyList(),
     canBookmark: Boolean = false,
     embeddedSubtitles: Boolean = false,
+    turnsPicture: Boolean = true,
 ) = buildList {
     if (hasBiliCollectionTab(s)) {
         if (drawerEpisodes(s, DrawerTab.EPISODES).episodes.size > 1) add(DrawerTab.EPISODES)
@@ -1223,7 +1221,7 @@ internal fun drawerTabs(
     if (s.audioTracks.size > 1 || embeddedAudioTracks.size > 1) add(DrawerTab.AUDIO_TRACK)
     if (!s.isLive) add(DrawerTab.SPEED)
     if (!touch && !s.isLive && s.source != Mode.XIMALAYA && s.source.id != "radio") add(DrawerTab.SCALE)
-    if (s.source != Mode.XIMALAYA && s.source.id != "radio") add(DrawerTab.ORIENTATION)
+    if (turnsPicture && s.source != Mode.XIMALAYA && s.source.id != "radio") add(DrawerTab.ORIENTATION)
     if (s.subtitles.isNotEmpty() || embeddedSubtitles) add(DrawerTab.SUBTITLES)
     if (s.danmaku.supported) add(DrawerTab.DANMAKU)
     if (s.hasSkip || s.canSetSkip) add(DrawerTab.SKIP)
@@ -1379,7 +1377,7 @@ private fun BottomDrawer(
     val canToggleByUpDown = isTv && !s.isLive && vm.tvUpDownKeyBehavior == TvUpDownKeyBehavior.TOGGLE_CONTROL_BAR
     val effectiveAudioTracks = if (s.audioTracks.size > 1) s.audioTracks else pb.embeddedAudioTracks
     val bookmark = vm.currentPlayerCard()?.takeIf { isTv }
-    val tabs = drawerTabs(s, touch = !isTv, embeddedAudioTracks = pb.embeddedAudioTracks, canBookmark = bookmark != null, embeddedSubtitles = pb.embeddedSubtitles.isNotEmpty())
+    val tabs = drawerTabs(s, touch = !isTv, embeddedAudioTracks = pb.embeddedAudioTracks, canBookmark = bookmark != null, embeddedSubtitles = pb.embeddedSubtitles.isNotEmpty(), turnsPicture = !needsDirectSurface(pb))
     // A station's menu opens on 本地收藏: saving it is most of what the menu is for (#1403).
     val opensOnBookmark = bookmark != null && s.source.id == "radio"
     var tab by rememberSaveable {
@@ -1834,7 +1832,7 @@ private fun TvShortFeed(vm: AppViewModel, state: RemoteState.ShortFeed) {
                     // switches never tear down and recreate SurfaceView (#265), and ActionDock / PlaybackOptionsPanel
                     // always composite above the video with guaranteed width on every TV/projector resolution (#267).
                     val scale = vm.playingVideoScale
-                    val layout = shortStageLayout(maxWidth, maxHeight, pb.videoAspect, scale)
+                    val layout = shortStageLayout(maxWidth, maxHeight, tvVideoOrientation(pb).shownAspect(pb.videoAspect), scale)
                     val relatedCount = vm.relatedWorks?.valueOrNull?.size ?: 0
                     val sleepState = vm.sleepTimer.state
                     val canOpenCreator = canOpenCreatorPage(session, card)
@@ -3090,6 +3088,12 @@ private fun PlaybackOptionsPanel(vm: AppViewModel, s: PlaySession, modifier: Mod
                     focusFirst(s.qualities.isEmpty() && s.audioQualities.isEmpty() && s.isLive && selected),
                     selected = selected,
                 )
+            }
+        }
+        if (s.photos.isEmpty() && !needsDirectSurface(pb)) {
+            Text("画面方向", style = MaterialTheme.typography.titleMedium, color = TvColors.text)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                VideoOrientationChoices { label, selected, pick -> PillButton(label, { pick(); picked() }, selected = selected) }
             }
         }
     }

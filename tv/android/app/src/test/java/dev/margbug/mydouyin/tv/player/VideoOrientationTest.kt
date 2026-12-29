@@ -1,7 +1,5 @@
 package dev.margbug.mydouyin.tv.player
 
-import androidx.compose.ui.unit.DpSize
-import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -30,12 +28,11 @@ class VideoOrientationTest {
     }
 
     @Test
-    fun orientedSizeSwapsOnlyForQuarterTurns() {
-        val box = DpSize(160.dp, 90.dp)
-        assertEquals(box, VideoOrientation().orientedSize(box))
-        assertEquals(DpSize(90.dp, 160.dp), VideoOrientation(VideoRotation.CLOCKWISE_90).orientedSize(box))
-        assertEquals(DpSize(90.dp, 160.dp), VideoOrientation(VideoRotation.COUNTERCLOCKWISE_90).orientedSize(box))
-        assertEquals(box, VideoOrientation(VideoRotation.ROTATE_180).orientedSize(box))
+    fun aQuarterTurnShowsTheOtherShape() {
+        assertEquals(16f / 9f, VideoOrientation().shownAspect(16f / 9f))
+        assertEquals(16f / 9f, VideoOrientation(VideoRotation.ROTATE_180, VideoMirror.VERTICAL).shownAspect(16f / 9f))
+        assertEquals(9f / 16f, VideoOrientation(VideoRotation.CLOCKWISE_90).shownAspect(16f / 9f), 0.0001f)
+        assertEquals(9f / 16f, VideoOrientation(VideoRotation.COUNTERCLOCKWISE_90).shownAspect(16f / 9f), 0.0001f)
     }
 
     @Test

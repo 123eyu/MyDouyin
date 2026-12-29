@@ -41,11 +41,20 @@ internal fun tvVideoSurfaceSize(width: Dp, height: Dp, aspect: Float, mode: Vide
 
 @Composable
 fun PlayerSurface(pb: PlaybackController, modifier: Modifier = Modifier) {
-    val mstar = remember { legacyMstar }
-    // Legacy Amlogic needs the direct video surface for Hongguo HEVC only (#734).
-    val texture = shouldUseTextureViewForTv() && !mstar && !pb.session.needsLegacyHevcWorkaround
-    val orientation by VideoOrientationStore.remember()
+    val orientation = tvVideoOrientation(pb)
+    val texture = (shouldUseTextureViewForTv() || !orientation.isDefault) && !needsDirectSurface(pb)
     key(texture) { VideoOutput(pb, modifier.videoOrientation(orientation), texture) }
+}
+
+/** Legacy MStar needs the direct video surface for every video, legacy Amlogic for Hongguo HEVC only (#734). */
+@Composable
+internal fun needsDirectSurface(pb: PlaybackController): Boolean = remember { legacyMstar } || pb.session.needsLegacyHevcWorkaround
+
+/** How a TV shows the picture: 画面方向, but upright where the video needs the direct surface, which can't turn. */
+@Composable
+internal fun tvVideoOrientation(pb: PlaybackController): VideoOrientation {
+    val chosen by VideoOrientationStore.remember()
+    return if (needsDirectSurface(pb)) VideoOrientation() else chosen
 }
 
 @Composable

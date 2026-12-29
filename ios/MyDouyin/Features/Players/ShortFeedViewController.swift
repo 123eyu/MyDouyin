@@ -1668,7 +1668,7 @@ final class ShortFeedViewController: UIViewController {
         let height = view.bounds.height
         // The keyboard may push the sheet further up; the video stays where the open sheet left it.
         let covered = min(max(0, height - stage.convert(shown.bounds, from: shown).minY), height * 0.7)
-        let picture = pool.activeEngine?.videoView.playerLayer.videoRect.height ?? 0
+        let picture = pool.activeEngine?.videoView.videoRect.height ?? 0
         stageLift = showsVideoAboveComments ? Self.stageLift(
             covered: covered, stageHeight: height,
             pictureHeight: picture > 0 && activeCell?.showsPhotos != true ? min(picture, height) : height,

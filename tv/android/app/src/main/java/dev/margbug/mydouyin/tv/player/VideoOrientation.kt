@@ -3,12 +3,13 @@ package dev.margbug.mydouyin.tv.player
 import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.Constraints
 
 /** Picture orientation for a player surface, independent of the screen's orientation lock. */
 enum class VideoRotation(val degrees: Float, val label: String) {
@@ -34,9 +35,8 @@ data class VideoOrientation(
     val isDefault: Boolean
         get() = rotation == VideoRotation.NORMAL && mirror == VideoMirror.NONE
 
-    /** The box a rotated surface needs when its parent sizes it explicitly (TV long video). */
-    fun orientedSize(size: DpSize): DpSize =
-        if (rotation.swapsDimensions) DpSize(size.height, size.width) else size
+    /** The aspect the picture shows with. */
+    fun shownAspect(aspect: Float): Float = if (rotation.swapsDimensions) 1f / aspect else aspect
 }
 
 /**
@@ -77,27 +77,34 @@ object VideoOrientationStore {
     }
 }
 
-/** Rotate and mirror a player surface, swapping measured width/height for 90° turns. */
-fun Modifier.videoOrientation(orientation: VideoOrientation): Modifier = this.then(
-    Modifier
-        .layout { measurable, constraints ->
-            val swap = orientation.rotation.swapsDimensions
-            val childConstraints = if (swap) constraints.copy(
-                minWidth = constraints.minHeight,
-                maxWidth = constraints.maxHeight,
-                minHeight = constraints.minWidth,
-                maxHeight = constraints.maxWidth,
-            ) else constraints
-            val placeable = measurable.measure(childConstraints)
-            val w = if (swap) placeable.height else placeable.width
-            val h = if (swap) placeable.width else placeable.height
-            layout(w, h) {
-                placeable.place((w - placeable.width) / 2, (h - placeable.height) / 2)
-            }
-        }
-        .graphicsLayer(
-            rotationZ = orientation.rotation.degrees,
-            scaleX = orientation.mirror.scaleX,
-            scaleY = orientation.mirror.scaleY,
+/**
+ * Turns and mirrors a player's picture, measuring it with width and height swapped for a quarter turn. Only a
+ * TextureView shows it: a SurfaceView's picture is a layer of its own, which moves and scales but never turns.
+ */
+internal fun Modifier.videoOrientation(orientation: VideoOrientation): Modifier {
+    if (orientation.isDefault) return this
+    val swap = orientation.rotation.swapsDimensions
+    val mirror = orientation.mirror
+    return layout { measurable, constraints ->
+        val placeable = measurable.measure(
+            if (swap) Constraints(constraints.minHeight, constraints.maxHeight, constraints.minWidth, constraints.maxWidth) else constraints,
         )
-)
+        val w = if (swap) placeable.height else placeable.width
+        val h = if (swap) placeable.width else placeable.height
+        layout(w, h) { placeable.place((w - placeable.width) / 2, (h - placeable.height) / 2) }
+    }.graphicsLayer(
+        rotationZ = orientation.rotation.degrees,
+        // A layer scales before it turns, and mirroring follows the screen, as on the desktop.
+        scaleX = if (swap) mirror.scaleY else mirror.scaleX,
+        scaleY = if (swap) mirror.scaleX else mirror.scaleY,
+    )
+}
+
+/** 画面方向's choices, each drawn by [chip]. */
+@Composable
+internal fun VideoOrientationChoices(chip: @Composable (label: String, selected: Boolean, pick: () -> Unit) -> Unit) {
+    val context = LocalContext.current
+    val now by VideoOrientationStore.remember()
+    VideoRotation.entries.forEach { chip(it.label, now.rotation == it) { VideoOrientationStore.set(context, now.copy(rotation = it)) } }
+    VideoMirror.entries.forEach { chip(it.label, now.mirror == it) { VideoOrientationStore.set(context, now.copy(mirror = it)) } }
+}
