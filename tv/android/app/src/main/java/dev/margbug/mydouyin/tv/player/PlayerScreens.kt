@@ -516,13 +516,18 @@ private fun TvPlayerClockBadge(visible: Boolean, modifier: Modifier = Modifier) 
     }
 }
 
-/** Chrome is shown on key or pointer input and hides 4 s later while playing. */
+/**
+ * Chrome is shown on key or pointer input, on a new video's first frame and while paused, and hides 4 s later.
+ * Waiting for data is not a pause: on a slow TV every stall brought it back over the picture (#1797).
+ */
 @Composable
 private fun rememberChromeVisible(vm: AppViewModel, pinned: Boolean): Boolean {
+    val pb = vm.playback
+    val held = pinned || !pb.isPlaying && !pb.buffering
     var visible by remember { mutableStateOf(true) }
-    LaunchedEffect(vm.playerInputTick, vm.playback.session?.sessionId, pinned, vm.playback.isPlaying) {
+    LaunchedEffect(vm.playerInputTick, pb.session?.sessionId, pb.renderedFirstFrame, held) {
         visible = true
-        if (!pinned && vm.playback.isPlaying) {
+        if (!held) {
             delay(4_000)
             visible = false
         }
@@ -626,7 +631,7 @@ fun LongPlayerScreen(vm: AppViewModel, state: RemoteState.LongPlayer) {
             .playerWheel(vm) { pointerSeekMs != null },
     ) {
         val sidebarWidth = tvLiveSidebarWidth(maxWidth)
-        val chrome = rememberChromeVisible(vm, pinned = phase != LongPhase.Playing || !pb.isPlaying || pointerSeekMs != null)
+        val chrome = rememberChromeVisible(vm, pinned = phase != LongPhase.Playing || pointerSeekMs != null)
         val panelOpen = phase == LongPhase.ChannelList || phase == LongPhase.BottomDrawer
         val showClock = shouldShowTvPlayerClock(vm.tvPlayerClockMode, chromeVisible = chrome || panelOpen)
         Row(Modifier.fillMaxSize()) {
