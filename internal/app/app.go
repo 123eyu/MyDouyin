@@ -7285,6 +7285,9 @@ func (a *app) shutdown(source string) {
 	a.ytWeb.destroy()
 	a.destroyGuestLiveSigner()
 	cctvH5E.close()
+	cctvYSP.close()
+	cctvGDTv.close()
+	plugin.SetCCTVLiveBridgeHandler(nil)
 	log.Print("douyin: exit webviews-destroyed")
 	if a.hostApp().overseas.bridge != nil {
 		a.hostApp().overseas.bridge.close()
@@ -7512,6 +7515,9 @@ func Run() error {
 		// Install the CCTV H5E decryptor; its hidden WebView is created on
 		// the first encrypted CCTV segment, never unless one is played.
 		a.installCCTVH5E()
+		// Extended TV live sources (央视频 / 卫视 / 荔枝网广东台) also create
+		// their hidden WebViews lazily on first use.
+		a.installCCTVLiveSources()
 		// loadSettings ran before the window, when applyThemeSource could not
 		// reach the native parts: without this, Windows' caption buttons are
 		// drawn for the system's appearance, black on a dark page (#57, #59).

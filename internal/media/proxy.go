@@ -153,6 +153,7 @@ type proxyRoute struct {
 	client         *http.Client // fetches source upstream
 	filterAds      bool
 	h5e            bool // CCTV H5E-encrypted live video (see h5e_live.go)
+	cmg            bool // 央视频 CMG-encrypted live video (see h5e_live.go)
 	sessionID      string
 	live           bool
 	liveDelay      time.Duration
@@ -2078,6 +2079,7 @@ func (p *streamProxy) registerAt(ctx context.Context, host, source string, opts 
 		client:            client,
 		filterAds:         opts.FilterAds && vod,
 		h5e:               cctvH5ESource(source),
+		cmg:               yspCMGSource(source),
 		sessionID:         hex.EncodeToString(signKey[:]),
 		live:              !vod,
 		passthrough:       opts.passthrough,
@@ -2948,6 +2950,10 @@ func (p *streamProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	if route.h5e && leaf == "seg.ts" && r.Method == http.MethodGet {
 		route.serveH5ESegment(reqCtx, w, r, target)
+		return
+	}
+	if route.cmg && leaf == "seg.ts" && r.Method == http.MethodGet {
+		route.serveCMGSegment(reqCtx, w, r, target)
 		return
 	}
 

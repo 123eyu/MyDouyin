@@ -1100,6 +1100,9 @@ func (h *pluginNetHost) safeDialContext(ctx context.Context, network, addr strin
 }
 
 func (h *pluginNetHost) allowRequest(req *http.Request) error {
+	if isCCTVLiveBridgeRequest(h.manifest, req) {
+		return nil
+	}
 	if !h.manifest.Network.AllowConfiguredOrigins {
 		h.mu.RLock()
 		fn := h.allowFn
@@ -1198,6 +1201,9 @@ type pluginRoundTripper struct {
 }
 
 func (rt *pluginRoundTripper) RoundTrip(req *http.Request) (*http.Response, error) {
+	if isCCTVLiveBridgeRequest(rt.host.manifest, req) {
+		return serveCCTVLiveBridge(req)
+	}
 	if rt.host.manifest.Network.AllowConfiguredOrigins {
 		if err := rt.host.allowRequest(req); err != nil {
 			if req != nil && req.Body != nil {

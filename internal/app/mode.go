@@ -1053,6 +1053,8 @@ func (a *app) releaseIdleWebViews() {
 	}
 	a.destroyGuestLiveSignerIfIdle()
 	cctvH5E.destroyIfIdle()
+	cctvYSP.destroyIfIdle()
+	cctvGDTv.destroyIfIdle()
 }
 
 // scheduleHeapTrim coalesces an asynchronous FreeOSMemory pass after dropping
