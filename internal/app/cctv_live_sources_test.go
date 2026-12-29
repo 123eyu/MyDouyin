@@ -11,6 +11,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"douyin/internal/plugin"
 )
 
 func TestYSPLiveStateDecryptResolveAndIdleRecreate(t *testing.T) {
@@ -256,4 +258,64 @@ func TestHandleCCTVLiveBridgeEndpoints(t *testing.T) {
 
 func pluginBridgeURL(path string) string {
 	return "https://cctv-live-bridge.invalid" + path
+}
+
+func TestTVLiveManifestAspectAndHomeHead(t *testing.T) {
+	t.Parallel()
+	b, ok := plugin.BuiltinBundle("cctv")
+	if !ok {
+		t.Fatal("BuiltinBundle(cctv) missing")
+	}
+	tmpReg, err := plugin.NewRegistry(plugin.RegistryOptions{PluginsDir: t.TempDir(), ProfileDir: t.TempDir()})
+	if err != nil {
+		t.Fatalf("NewRegistry: %v", err)
+	}
+	defer tmpReg.Close()
+	m, err := tmpReg.Install(b)
+	if err != nil {
+		t.Fatalf("Install(cctv): %v", err)
+	}
+	if m.CardAspect != "16:9" {
+		t.Fatalf("cctv CardAspect = %q, want 16:9", m.CardAspect)
+	}
+	if m.Name != "MyTVLive" || m.Label != "电视直播" {
+		t.Fatalf("cctv identity = (%q, %q), want (MyTVLive, 电视直播)", m.Name, m.Label)
+	}
+
+	env := newPluginTestEnv(t)
+	reg := env.a.ensurePluginRegistry()
+	reg.RegisterCustom(m, func(man plugin.Manifest, _ plugin.RuntimeConfig, hist *plugin.HistoryStore) (plugin.Instance, error) {
+		return &tvLiveStubInst{BaseInstance: plugin.BaseInstance{M: man, Hist: hist}}, nil
+	})
+	internPluginManifest(m)
+	env.tt.SetSize(1280, 600)
+	env.a.switchMode(pluginMode("cctv"))
+	env.wait(t, "tvlive home", func() bool { return env.tt.HasText("天津卫视") })
+	if env.tt.HasText("热播影视精选与你的续看片单") {
+		t.Fatal("MyTVLive home still shows VOD subtitle")
+	}
+	if !env.tt.HasText("央视、全国卫视、地方台与广播直播") {
+		t.Fatalf("MyTVLive home missing live TV subtitle; texts=%q", env.tt.Texts())
+	}
+}
+
+type tvLiveStubInst struct {
+	plugin.BaseInstance
+}
+
+func (f *tvLiveStubInst) HomeFeed(context.Context, string) (plugin.HomeFeed, error) {
+	return plugin.HomeFeed{
+		Sections: []plugin.FeedSection{{
+			ID:    "hot",
+			Title: "全国卫视",
+			Cards: []plugin.CatalogCard{{
+				ID:          "ysp-600152137",
+				Title:       "天津卫视",
+				ContentKind: "tv_live",
+				Genres:      []string{"全国卫视"},
+				Remarks:     "正在播出：测试节目",
+				Playable:    true,
+			}},
+		}},
+	}, nil
 }

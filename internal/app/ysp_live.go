@@ -28,7 +28,8 @@ const yspLivePageURL = "https://www.yangshipin.cn/tv/home?pid=600001859"
 var yspLivePageRules = sync.OnceValues(func() (*mygo.ContentRules, error) {
 	return mygo.CompileContentRules("mydouyin-ysp-live", `[
 		{"trigger":{"url-filter":".*","resource-type":["media"]},"action":{"type":"block"}},
-		{"trigger":{"url-filter":"\\.ts([?#]|$)"},"action":{"type":"block"}}
+		{"trigger":{"url-filter":"\\.ts$"},"action":{"type":"block"}},
+		{"trigger":{"url-filter":"\\.ts[?#]"},"action":{"type":"block"}}
 	]`)
 })
 

@@ -1,8 +1,9 @@
 {
   "id": "cctv",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "name": "MyTVLive",
   "label": "电视直播",
+  "cardAspect": "16:9",
   "aliases": [
     "cctv",
     "tvlive",
@@ -36,6 +37,8 @@
       "*.wscdns.com",
       "*.volcfcdn.com",
       "*.bdydns.com",
+      "*.myhwcdn.cn",
+      "vdn.live.cntv.cn",
       "capi.yangshipin.cn",
       "csapi.yangshipin.cn",
       "*.yangshipin.cn",

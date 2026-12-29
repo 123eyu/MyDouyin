@@ -26,7 +26,8 @@ const gdtvLiveHomeURL = "https://www.gdtv.cn/tvChannelDetail/43"
 var gdtvLivePageRules = sync.OnceValues(func() (*mygo.ContentRules, error) {
 	return mygo.CompileContentRules("mydouyin-gdtv-live", `[
 		{"trigger":{"url-filter":".*","resource-type":["media"]},"action":{"type":"block"}},
-		{"trigger":{"url-filter":"\\.ts([?#]|$)"},"action":{"type":"block"}}
+		{"trigger":{"url-filter":"\\.ts$"},"action":{"type":"block"}},
+		{"trigger":{"url-filter":"\\.ts[?#]"},"action":{"type":"block"}}
 	]`)
 })
 
@@ -159,8 +160,15 @@ func (s *gdtvLiveState) bindApp(a *app) {
 }
 
 func openGDTvLiveView(a *app) (cctvH5EView, error) {
+	return openGDTvLiveViewAt(a, gdtvLiveHomeURL)
+}
+
+func openGDTvLiveViewAt(a *app, initialURL string) (cctvH5EView, error) {
 	if a == nil || a.win == nil {
 		return nil, errors.New("gdtv live: window not ready")
+	}
+	if initialURL == "" {
+		initialURL = gdtvLiveHomeURL
 	}
 	opts := mygo.PageOptions{
 		Untrusted: true,
@@ -170,7 +178,7 @@ func openGDTvLiveView(a *app) (cctvH5EView, error) {
 		opts.ContentRules = []*mygo.ContentRules{rules}
 	}
 	v, err := newWebView(a.win, mygo.WebViewOptions{
-		URL:  gdtvLiveHomeURL,
+		URL:  initialURL,
 		Page: opts,
 	})
 	if err != nil {
@@ -431,6 +439,48 @@ func (s *gdtvLiveState) resolveRadio(ctx context.Context, pk int) (string, error
 	return payload.URL, nil
 }
 
+type gdtvURLLoader interface {
+	LoadURL(string) error
+}
+
+func (s *gdtvLiveState) ensureView(initialURL string) (v cctvH5EView, createdNow bool, err error) {
+	s.initMu.Lock()
+	defer s.initMu.Unlock()
+
+	s.mu.Lock()
+	if s.closed {
+		s.mu.Unlock()
+		return nil, false, errors.New("gdtv live: closed")
+	}
+	v = s.v
+	a := s.a
+	openFn := s.openView
+	s.mu.Unlock()
+
+	if v != nil {
+		return v, false, nil
+	}
+	var created cctvH5EView
+	if openFn != nil {
+		created, err = openFn(a)
+	} else {
+		created, err = openGDTvLiveViewAt(a, initialURL)
+	}
+	if err != nil {
+		return nil, false, err
+	}
+	s.mu.Lock()
+	if s.closed {
+		s.mu.Unlock()
+		created.Destroy()
+		return nil, false, errors.New("gdtv live: closed")
+	}
+	s.v = created
+	s.ready = false
+	s.mu.Unlock()
+	return created, openFn == nil, nil
+}
+
 func (s *gdtvLiveState) resolveStream(ctx context.Context, pk int) (string, error) {
 	if err := s.beginCall(); err != nil {
 		return "", err
@@ -439,7 +489,8 @@ func (s *gdtvLiveState) resolveStream(ctx context.Context, pk int) (string, erro
 	s.opMu.Lock()
 	defer s.opMu.Unlock()
 
-	v, err := s.ensurePage(ctx)
+	target := fmt.Sprintf("https://www.gdtv.cn/tvChannelDetail/%d", pk)
+	v, openedDirectly, err := s.ensureView(target)
 	if err != nil {
 		return "", err
 	}
@@ -449,8 +500,14 @@ func (s *gdtvLiveState) resolveStream(ctx context.Context, pk int) (string, erro
 	s.ready = false // navigation replaces the page's JS world and installed API
 	s.mu.Unlock()
 
-	target := fmt.Sprintf("https://www.gdtv.cn/tvChannelDetail/%d", pk)
-	_, _ = p.EvalContext(ctx, fmt.Sprintf("window.__gdtvPrevDoc = true; performance.clearResourceTimings(); location.href = %q; 'nav'", target))
+	if !openedDirectly {
+		_, _ = p.EvalContext(ctx, "window.__gdtvPrevDoc = true; performance.clearResourceTimings(); 'ok'")
+		if loader, ok := v.(gdtvURLLoader); ok {
+			_ = loader.LoadURL(target)
+		} else {
+			_, _ = p.EvalContext(ctx, fmt.Sprintf("location.href = %q; 'nav'", target))
+		}
+	}
 
 	peekExpr := gdtvPeekStreamExpr(pk)
 	deadline := time.Now().Add(25 * time.Second)
