@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.res.Configuration
 import android.os.Build
 import android.os.SystemClock
+import android.text.format.DateUtils
 import android.widget.Toast
 import androidx.annotation.OptIn
 import androidx.annotation.RequiresApi
@@ -207,11 +208,13 @@ import dev.margbug.mydouyin.tv.ui.phone.PhoneLongPlayerScreen
 import dev.margbug.mydouyin.tv.ui.phone.PhoneShortFeedScreen
 import dev.margbug.mydouyin.tv.ui.phone.ShortStageSlots
 import dev.margbug.mydouyin.tv.ui.phone.hasSkip
+import dev.margbug.mydouyin.tv.ui.phone.shortPostedText
 import dev.margbug.mydouyin.tv.ui.phone.skipSummary
 import dev.margbug.mydouyin.tv.ui.phone.stepsEpisodes
 import dev.margbug.mydouyin.tv.ui.theme.LocalAccent
 import dev.margbug.mydouyin.tv.ui.theme.TvColors
 import dev.margbug.mydouyin.tv.ui.theme.TvDims
+import java.text.ParsePosition
 import java.text.SimpleDateFormat
 import java.time.Instant
 import java.time.ZoneId
@@ -2181,6 +2184,18 @@ private fun authorAvatarForPlayer(vm: AppViewModel, session: PlaySession?, card:
     return vm.client?.imageUrl(raw, src) ?: raw
 }
 
+/** [shortPostedText] with how long ago that was for the last month, "3天前 · 2026-12-20 · 广东" (#1792). */
+internal fun tvPostedText(session: PlaySession, nowMs: Long = System.currentTimeMillis()): String {
+    val day = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).parse(session.pubTime, ParsePosition(0))
+    val ago = when (val days = day?.let { (nowMs - it.time).floorDiv(DateUtils.DAY_IN_MILLIS) }) {
+        0L -> "今天"
+        1L -> "昨天"
+        in 2L..30L -> "${days}天前"
+        else -> ""
+    }
+    return listOf(ago, shortPostedText(session)).filter { it.isNotEmpty() }.joinToString(" · ")
+}
+
 /** Who posted what plays and what it says, along the bottom of the TV feed (#736). */
 @Composable
 private fun ShortInfo(vm: AppViewModel, s: PlaySession?) {
@@ -2205,6 +2220,8 @@ private fun ShortInfo(vm: AppViewModel, s: PlaySession?) {
             if (s != null && s.episodes.size > 1) {
                 Text("第 ${s.currentEpisodeIndex + 1} / ${s.episodes.size} 集", style = MaterialTheme.typography.titleSmall, color = LocalAccent.current, maxLines = 1)
             }
+            val posted = s?.let(::tvPostedText).orEmpty()
+            if (posted.isNotEmpty()) Text(posted, style = MaterialTheme.typography.bodySmall, color = TvColors.text, maxLines = 1)
             if (s != null && (s.actions.likeCount > 0 || s.actions.commentCount > 0)) {
                 Text("赞 ${s.actions.likeCount}   评论 ${s.actions.commentCount}", style = MaterialTheme.typography.bodySmall, color = TvColors.textDim, maxLines = 1)
             }
