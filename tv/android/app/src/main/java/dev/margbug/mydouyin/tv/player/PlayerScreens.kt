@@ -2607,7 +2607,7 @@ private fun CommentsListContent(
 /** Fetched replies replace the inline previews once a page is in; previews stay up while it loads or fails. */
 private fun shownReplies(comment: Comment, thread: ReplyThread?): List<CommentReply> =
     thread?.page?.items?.takeIf { it.isNotEmpty() }?.map {
-        CommentReply(it.author, it.text, it.images, it.id, it.avatar, it.replyTo, it.timeText)
+        CommentReply(it.author, it.text, it.images, it.id, it.avatar, it.replyTo, timeText = it.timeText)
     } ?: comment.replies
 
 private fun formatLoadedComments(items: List<Comment>, threads: Map<String, ReplyThread>) = buildString {

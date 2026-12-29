@@ -116,7 +116,7 @@ internal fun orderReplyRows(replies: List<CommentReply>): List<OrderedReply> {
     if (replies.isEmpty()) return emptyList()
     val index = HashMap<String, Int>(replies.size)
     for ((i, r) in replies.withIndex()) {
-        if (r.id.isNotEmpty()) index.putIfAbsent(r.id, i)
+        if (r.id.isNotEmpty() && r.id !in index) index[r.id] = i
     }
     val children = Array(replies.size) { mutableListOf<Int>() }
     val roots = mutableListOf<Int>()
@@ -561,7 +561,6 @@ internal class CommentsController(
                                 id = r.id.ifEmpty { "$parentId-mine-${c.replies.size}" },
                                 timeText = r.timeText.ifEmpty { "刚刚" },
                                 replyTo = r.replyTo.ifEmpty { if (reply.replyToReplyId != null) reply.recipient else "" },
-                                replyToReplyId = r.replyToReplyId.ifEmpty { reply?.replyToReplyId.orEmpty() },
                             )
                         }
                         c.copy(replies = c.replies + asReply, replyCount = c.replyCount + 1)

@@ -1570,6 +1570,9 @@ func (m *dyMode) PostComment(_ context.Context, req CommentPostRequest) (Comment
 		}
 		return Comment{}, dyErr(err)
 	}
+	if c.ReplyToReplyID == "" {
+		c.ReplyToReplyID = req.ReplyToReplyID
+	}
 	cm := shortComment(m.e, ModeDouyin, c)
 	_, emojiMap := m.loadEmojis()
 	cm.Segments = parseDouyinEmojiSegments(m.e, ModeDouyin, cm.Text, emojiMap)

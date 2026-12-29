@@ -405,7 +405,7 @@ final class CommentRowView: UIView, UIGestureRecognizerDelegate {
     )
 
     /// Extra leading inset for a nested reply, in points.
-    var indent: CGFloat = 0
+    private let indent: CGFloat
 
     init(content: CommentContent, accent: UIColor, accentInk: UIColor, avatarSize: CGFloat = 36, canReply: Bool, compact: Bool = false, textScale: CGFloat = 1, indent: CGFloat = 0) {
         self.indent = indent

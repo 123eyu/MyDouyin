@@ -262,10 +262,10 @@ type CommentTranslation struct {
 }
 
 type CommentReply struct {
-	ID        string           `json:"id,omitempty"`
-	Author    string           `json:"author"`
-	Avatar    string           `json:"avatar,omitempty"`
-	ReplyTo   string           `json:"replyTo,omitempty"`
+	ID      string `json:"id,omitempty"`
+	Author  string `json:"author"`
+	Avatar  string `json:"avatar,omitempty"`
+	ReplyTo string `json:"replyTo,omitempty"`
 	// ReplyToReplyID names the reply this reply answers, when known.
 	ReplyToReplyID string `json:"replyToReplyId,omitempty"`
 

@@ -1919,7 +1919,7 @@ final class LongPlayerViewController: UIViewController {
                             avatarURL: posted.avatarURL,
                             avatarMood: posted.avatarMood,
                             replyTo: posted.replyTo,
-                            replyToReplyId: target?.replyTo?.id ?? posted.replyToReplyId,
+                            replyToReplyId: posted.replyToReplyId,
                             location: posted.location,
                             likeCount: posted.likeCount,
                             liked: posted.liked,

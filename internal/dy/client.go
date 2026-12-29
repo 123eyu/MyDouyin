@@ -2986,6 +2986,9 @@ type comment struct {
 }
 
 func (x comment) comment() Comment {
+	if x.ReplyToReplyID == "0" { // a reply to the thread's own comment
+		x.ReplyToReplyID = ""
+	}
 	cm := Comment{ID: string(x.CID), Author: x.User.Nickname, AuthorID: x.User.SecUID, Avatar: x.User.Avatar.first(), Text: x.Text, Place: x.Place,
 		ReplyTo: x.ReplyTo, ReplyToID: x.ReplyToSecUID, ReplyToReplyID: string(x.ReplyToReplyID),
 		Likes: x.Likes, Replies: x.Replies, Time: time.Unix(x.Time, 0), Liked: x.Digged != 0, Links: x.links()}

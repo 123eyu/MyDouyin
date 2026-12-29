@@ -552,9 +552,11 @@ func TestCommentReplyToReplyID(t *testing.T) {
 	if cm := x.comment(); cm.ReplyToReplyID != "7724574034092278587" || cm.ReplyTo != "乙" {
 		t.Fatalf("comment: %+v", cm)
 	}
-	var plain comment
-	if err := json.Unmarshal([]byte(`{"cid":"4","text":"顶层"}`), &plain); err != nil || plain.comment().ReplyToReplyID != "" {
-		t.Fatalf("plain: %v %+v", err, plain.comment())
+	for _, raw := range []string{`{"cid":"4","text":"顶层"}`, `{"cid":"5","reply_id":"1","reply_to_reply_id":"0"}`} {
+		var root comment
+		if err := json.Unmarshal([]byte(raw), &root); err != nil || root.comment().ReplyToReplyID != "" {
+			t.Fatalf("%s: %v %+v", raw, err, root.comment())
+		}
 	}
 }
 

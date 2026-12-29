@@ -747,7 +747,7 @@ final class CommentsSheetController: UIViewController {
                 avatarURL: posted.avatarURL,
                 avatarMood: posted.avatarMood,
                 replyTo: replyToName,
-                replyToReplyId: target?.replyToReplyId ?? posted.replyToReplyId,
+                replyToReplyId: posted.replyToReplyId,
                 location: posted.location,
                 likeCount: posted.likeCount
             )
