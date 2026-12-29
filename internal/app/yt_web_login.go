@@ -11,7 +11,6 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 
-	livepkg "douyin/internal/live"
 	"douyin/internal/yt"
 )
 
@@ -91,7 +90,7 @@ func (a *app) ytOpenWebAccountLogin() {
 			if !open {
 				return
 			}
-			if !strings.HasPrefix(at, "https://www.youtube.com/") || strings.HasPrefix(at, "https://www.youtube.com/activate") {
+			if !strings.HasPrefix(at, "https://www.youtube.com/") {
 				continue
 			}
 			var (
@@ -199,7 +198,6 @@ func (a *app) finishYTWebLogin(y *ytApp, acc yt.Account) {
 		y.signedIn = true
 		y.account = acc
 	}
-	a.liveReloadPlatformCells(livepkg.PlatformYouTube)
 	if y.root == ytRootSubs {
 		a.ytLoadSubs(true)
 	} else if y.root == ytRootMine {
@@ -228,7 +226,7 @@ func (a *app) ytWebLoginViewDialog(c *ui.Context) {
 			Background(pal.popover).Border(1, pal.popoverBd).
 			Shadow(0, 10, 30, -6, pal.cardShadow).Label(tl("Google 网页登录"))
 		ui.Row(c).Height(52).PaddingX(18).Gap(12).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, tl("登录 YouTube 网页版账号（与浏览器一致，不用 TV）")).FontSize(14).FontWeight(boldWeight(600)).TextColor(pal.strong).Grow(1)
+			ui.Text(c, tl("登录 YouTube 网页版账号")).FontSize(14).FontWeight(boldWeight(600)).TextColor(pal.strong).Grow(1)
 			if ui.Button(c.Key("yt-web-login-close"), tl("取消")).Clicked() {
 				open = false
 			}

@@ -653,7 +653,7 @@ func (a *app) ytExploreView(c *ui.Context, y *ytApp) {
 
 func (a *app) ytSubsView(c *ui.Context, y *ytApp) {
 	if !y.signedIn {
-		a.ytNeedLoginCard(c, y, "登录查看订阅更新", "一键授权或扫码登录 YouTube，即可同步你订阅的全部频道动态")
+		a.ytNeedLoginCard(c, y, "登录查看订阅更新", "登录 YouTube，即可同步你订阅的全部频道动态")
 		return
 	}
 	winW, _ := a.roomSize(c)

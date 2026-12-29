@@ -802,6 +802,7 @@ func (a *app) liveDetachCellSurfaces() {
 func (a *app) liveSuspend() {
 	if a.yt != nil {
 		a.ytCloseLogin()
+		a.ytCloseWebLoginView()
 		a.yt.accountOpen = false
 	}
 	if a.ml != nil {
@@ -895,7 +896,7 @@ func (a *app) liveClose() {
 }
 
 func (a *app) liveModalOpen() bool {
-	return a.mode == modeLive && (a.ml != nil && a.ml.auth.open || a.yt != nil && (a.yt.loginOpen || a.yt.accountOpen))
+	return a.mode == modeLive && (a.ml != nil && a.ml.auth.open || a.yt != nil && (a.yt.loginOpen || a.yt.accountOpen || a.yt.webLoginView != nil))
 }
 
 func (l *liveApp) inputFocused(c *ui.Context) bool {

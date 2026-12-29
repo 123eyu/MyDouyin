@@ -221,46 +221,31 @@ func TestMyLiveYouTubeSessionExpired(t *testing.T) {
 
 func TestMyLiveYouTubeLoginStaysInLiveMode(t *testing.T) {
 	t.Parallel()
-	svc := &stubYTService{}
-	allow := make(chan struct{})
-	svc.pollLoginFn = func(context.Context, string) (yt.DeviceAuthPollResult, error) {
-		select {
-		case <-allow:
-			acc := yt.Account{Name: "New Shared YouTube", Handle: "@newshared"}
-			svc.mu.Lock()
-			svc.hasSession, svc.account = true, acc
-			svc.mu.Unlock()
-			return yt.DeviceAuthPollResult{Status: yt.DeviceAuthSuccess, Account: acc}, nil
-		default:
-			return yt.DeviceAuthPollResult{Status: yt.DeviceAuthWaiting}, nil
-		}
-	}
-	env := newLiveAccountEnv(t, svc)
+	env := newLiveAccountEnv(t, &stubYTService{})
 	a := env.a
-	a.yt.authPollInterval = 10 * time.Millisecond
 	a.liveOpenAuthDialog(livepkg.PlatformYouTube)
 	env.settle()
 	if err := env.tt.Click(tl("登录 YouTube")); err != nil {
 		t.Fatal(err)
 	}
-	waitYTPost(t, a, env.tt, func() bool { return a.yt.loginOpen && a.yt.authUserCode != "" })
-	if a.mode != modeLive || a.ml.auth.open || !env.tt.HasText(tl("一键前往浏览器登录")) {
-		t.Fatal("YouTube device login modal is not visible over MyLive or parent modal remained open")
+	env.settle()
+	if a.mode != modeLive || a.ml.auth.open || !a.yt.loginOpen || !env.tt.HasText(tl("Google 网页登录")) {
+		t.Fatal("YouTube login modal is not visible over MyLive or parent modal remained open")
 	}
 	if !a.liveModalOpen() {
-		t.Fatal("YouTube device login did not block MyLive shortcuts as a modal")
+		t.Fatal("YouTube login did not block MyLive shortcuts as a modal")
 	}
-	close(allow)
+	a.submitYTWebCookie("SAPISID=abc")
 	waitYTPost(t, a, env.tt, func() bool { return !a.yt.loginOpen && a.livePlatformLoggedIn(a.ml, livepkg.PlatformYouTube) })
 	if a.liveModalOpen() {
-		t.Fatal("completed YouTube device login retained a MyLive modal")
+		t.Fatal("completed YouTube login retained a MyLive modal")
 	}
 	if a.mode != modeLive || a.liveLoggedInCount(a.ml) != 1 {
 		t.Fatal("YouTube login success left MyLive or did not update its shared account")
 	}
 	a.liveOpenAuthDialog(livepkg.PlatformYouTube)
 	env.settle()
-	if !env.tt.HasText("New Shared YouTube") {
+	if !env.tt.HasText("YouTube Tester") {
 		t.Fatal("MyLive did not display the newly authorized YouTube identity")
 	}
 }

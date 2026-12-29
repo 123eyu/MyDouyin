@@ -4615,15 +4615,18 @@ func (a *app) biliAccountRow(c *ui.Context, row func(string, string, func())) {
 func (a *app) ytAccountRow(c *ui.Context, row func(string, string, func())) {
 	ytWho := "没登录"
 	ytSignedIn := false
-	if a.yt != nil && a.yt.signedIn {
+	if a.yt != nil && a.yt.svc.HasSession() {
 		ytSignedIn = true
-		ytWho = ytFirstNonEmpty(a.yt.account.Name, a.yt.account.Handle, "已登录")
+		acc := a.yt.svc.CurrentAccount()
+		ytWho = ytFirstNonEmpty(acc.Name, acc.Handle, "已登录")
 	}
 	row("YouTube 账号", ytWho, func() {
 		if !ytSignedIn {
 			if ui.Button(c.Key("yt-settings-login"), tl("登录 YouTube")).Clicked() {
 				a.settingsOpen = false
-				a.ensureYT()
+				if a.mode != modeLive { // the sign-in shows in these two modes alone
+					a.switchMode(modeYouTube)
+				}
 				a.ytOpenLogin()
 			}
 		} else if ui.Button(c.Key("yt-settings-logout"), tl("退出登录")).Clicked() {

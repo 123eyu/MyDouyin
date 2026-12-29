@@ -165,32 +165,20 @@ type ytApp struct {
 	downloadOptions     *ytDownloadOptions
 	downloadOptionsOpen bool
 
-	authChecked       bool
-	accountGen        int
-	signedIn          bool
-	account           yt.Account
-	loginOpen         bool
-	accountOpen       bool
-	authLoading       bool
-	authDeviceCode    string
-	authUserCode      string
-	authActivateURL   string
-	authQRBmp         *ui.Bitmap
-	authStatus        yt.DeviceAuthStatus
-	authMsg           string
-	authErr           string
-	authGen           int
-	authCancel        context.CancelFunc
-	verify            *mygo.WebView // Google's sign-in, while YouTube wants one (ytOpenVerify)
-	webLoginView      *mygo.WebView // Google web sign-in for PureWeb cookie login
-	webLoginBusy      bool
-	webPasteOpen      bool
-	webPasteDraft     string
-	webPasteBox       ui.Handle
-	webLoginErr       string
-	authPollInterval  time.Duration
-	authBrowserOpened bool
-	logoutBusy        bool
+	authChecked   bool
+	accountGen    int
+	signedIn      bool
+	account       yt.Account
+	loginOpen     bool
+	accountOpen   bool
+	verify        *mygo.WebView // Google's sign-in, while YouTube wants one (ytOpenVerify)
+	webLoginView  *mygo.WebView // Google web sign-in for PureWeb cookie login
+	webLoginBusy  bool
+	webPasteOpen  bool
+	webPasteDraft string
+	webPasteBox   ui.Handle
+	webLoginErr   string
+	logoutBusy    bool
 
 	refreshBack    []ytRefreshSnapshot
 	refreshForward []ytRefreshSnapshot
@@ -425,7 +413,7 @@ func (a *app) ytModalOpen() bool {
 	if a.mode != modeYouTube || a.yt == nil {
 		return false
 	}
-	return a.yt.loginOpen || a.yt.accountOpen || a.yt.verify != nil
+	return a.yt.loginOpen || a.yt.accountOpen || a.yt.verify != nil || a.yt.webLoginView != nil
 }
 
 func (a *app) ytSelectRoot(root ytRootKind) {
