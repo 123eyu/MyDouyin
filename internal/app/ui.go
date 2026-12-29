@@ -2681,8 +2681,12 @@ func (a *app) stage(c *ui.Context, p *page) {
 			case f.done:
 				text = "没有结果"
 			}
-			picture.Center().Children(func() {
+			// Over the picture, not in it: picture takes every press on it.
+			ui.Column(c.Key("stage-note")).Absolute().Top(0).Left(0).Right(0).Bottom(0).Center().Gap(12).PassThrough().Children(func() {
 				ui.Text(c, tl(text)).FontSize(13).TextColor(vid.muted)
+				if f.needsLogin() && ui.Button(c.Key("feed-login"), tl("登录抖音")).Clicked() {
+					a.openLogin()
+				}
 			})
 			return
 		}
