@@ -337,6 +337,9 @@ type biliPlayer struct {
 	dragging    bool
 	dragAt      float32
 
+	endStallAt    time.Duration
+	endStallSince time.Time
+
 	hud            hgStageHUD
 	immTopAt       time.Time
 	qualityOpen    bool
@@ -636,6 +639,10 @@ func (bp *biliPlayer) duration() time.Duration {
 }
 
 func (bp *biliPlayer) ended(at, dur time.Duration) bool {
+	return bp.endedAt(at, dur, time.Now())
+}
+
+func (bp *biliPlayer) endedAt(at, dur time.Duration, now time.Time) bool {
 	if bp == nil || bp.pl.vp == nil || bp.paused || bp.finished {
 		return false
 	}
@@ -648,16 +655,26 @@ func (bp *biliPlayer) ended(at, dur time.Duration) bool {
 	if p, ok := bp.pl.vp.(hgEndReporter); ok && p.Ended() {
 		return true
 	}
-	if sp, ok := bp.pl.vp.(*streamPlayer); ok && sp.engine != nil && sp.engine.Ended() {
-		return true
-	}
-	if dur > 2*time.Second && at >= dur-300*time.Millisecond {
+	if p, ok := any(bp.pl.live).(hgEndReporter); ok && bp.pl.live != nil { // waits for the split sound's tail (#398)
+		if p.Ended() {
+			return true
+		}
+	} else if sp, ok := bp.pl.vp.(*streamPlayer); ok && sp.engine != nil && sp.engine.Ended() {
 		return true
 	}
 	if dur > 5*time.Second && at+time.Second < bp.lastAt && bp.lastAt > dur-5*time.Second {
 		return true
 	}
-	return false
+	// Only a picture standing still near the end counts as over: one still
+	// moving has its last frames to show (#1763).
+	if dur <= 2*time.Second || at < dur-hgEndStallWindow {
+		return false
+	}
+	if bp.endStallSince.IsZero() || at != bp.endStallAt {
+		bp.endStallAt, bp.endStallSince = at, now
+		return false
+	}
+	return now.Sub(bp.endStallSince) >= hgEndStallTimeout
 }
 
 func (bp *biliPlayer) applyVolume(gain float64, muted bool) {
@@ -692,6 +709,7 @@ func (bp *biliPlayer) playMedia(gain float64, muted bool) {
 	if bp == nil || bp.pl.vp == nil {
 		return
 	}
+	bp.endStallSince = time.Time{}
 	bp.pl.vp.Play()
 	bp.applyVolume(gain, muted)
 	if bp.pl.live != nil {
