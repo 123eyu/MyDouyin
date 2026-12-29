@@ -599,6 +599,7 @@ func (a *app) browserNewHGInstance() *hgApp {
 		h.svc = shared.svc
 		h.hist = shared.hist
 		h.res = shared.res
+		h.producers = shared.producers
 		h.img = shared.img
 		h.err = shared.err
 		h.shareChats = shared.shareChats

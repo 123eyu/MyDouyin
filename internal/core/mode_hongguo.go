@@ -93,9 +93,9 @@ type hongguoMode struct {
 	cloudFavs     map[string]hg.Series
 	updates       map[string]hgUpdate // by series, for those followed (#1578)
 
-	producers       []hgFollowedProducer  // newest first
-	producerOf      map[string]hgProducer // by series, those opened
-	producerAvatars map[string]string     // by id, those opened
+	producers       *hg.ProducerStore
+	producerOf      map[string]hg.Producer // by series, those opened
+	producerAvatars map[string]string      // by id, those opened
 }
 
 func newHongguoMode(e *env) (adapter, error) {
@@ -123,8 +123,8 @@ func newHongguoMode(e *env) (adapter, error) {
 		cloudFavs:     map[string]hg.Series{},
 		updates:       loadHGUpdates(e.profileDir),
 
-		producers:       loadHGProducers(e.profileDir),
-		producerOf:      map[string]hgProducer{},
+		producers:       hg.NewProducerStore(e.profileDir),
+		producerOf:      map[string]hg.Producer{},
 		producerAvatars: map[string]string{},
 	}
 	h.takeSyncedHistory() // what the desktop synced before 红果 opened
@@ -1574,7 +1574,7 @@ func (h *hongguoMode) Detail(ctx context.Context, q DetailQuery) (Detail, error)
 	var (
 		related  []MediaCard
 		seasons  []hg.Season
-		producer hgProducer
+		producer hg.Producer
 	)
 	if err == nil && !q.EpisodesOnly {
 		related, seasons, producer = h.relatedWorks(ctx, s, q.Refresh)
@@ -1614,8 +1614,8 @@ func (h *hongguoMode) Detail(ctx context.Context, q DetailQuery) (Detail, error)
 	}
 	d.Related = related
 	if producer.Name != "" {
-		d.Card.Extra["producer"] = map[string]any{"id": producer.id(), "name": producer.Name}
-		d.CanFollow, d.Followed = true, h.followsProducer(producer)
+		d.Card.Extra["producer"] = map[string]any{"id": hgProducerID(producer), "name": producer.Name}
+		d.CanFollow, d.Followed = true, h.producers.Follows(producer)
 	}
 	if len(seasons) >= 2 {
 		items := make([]map[string]any, 0, len(seasons))
@@ -1707,7 +1707,7 @@ func (h *hongguoMode) cacheSeasons(id string, seasons []hg.Season) {
 	}
 }
 
-func (h *hongguoMode) relatedWorks(ctx context.Context, s hg.Series, refresh ...bool) (related []MediaCard, seasons []hg.Season, producer hgProducer) {
+func (h *hongguoMode) relatedWorks(ctx context.Context, s hg.Series, refresh ...bool) (related []MediaCard, seasons []hg.Season, producer hg.Producer) {
 	var preloaded []hg.Season
 	if len(refresh) == 0 || !refresh[0] {
 		preloaded, _ = h.seasons.get(s.ID)
@@ -1718,7 +1718,7 @@ func (h *hongguoMode) relatedWorks(ctx context.Context, s hg.Series, refresh ...
 		Timeout:          hg.DefaultRelatedTimeout,
 	})
 	h.cacheSeasons(s.ID, rel.Seasons)
-	producer = hgProducer{UserID: rel.ProducerID, Name: rel.Producer}
+	producer = hg.Producer{UserID: rel.ProducerID, Name: rel.Producer}
 	if producer.Name != "" {
 		h.noteProducer(s.ID, producer)
 	}
@@ -2455,7 +2455,7 @@ func (h *hongguoMode) Interact(ctx context.Context, in Interaction) (PlayActions
 	_ = h.hist.SetUnfollowed(s.ID, !in.On)
 	return PlayActions{
 		CanCollect: true, Collected: h.isFavorited(s.ID), FavoriteCount: s.FollowCount,
-		Followed: h.followsProducer(h.knownProducer(s.ID)),
+		Followed: h.producers.Follows(h.knownProducer(s.ID)),
 	}, nil
 }
 
