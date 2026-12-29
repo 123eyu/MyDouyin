@@ -2299,7 +2299,7 @@ func (a *app) browserTabPlaying(t *browserTab) bool {
 			return false
 		}
 		s := p.list[p.idx]
-		return s != nil && (s.vp != nil || s.live != nil || s.ap != nil || s.music != nil)
+		return s != nil && (s.opened() || s.live != nil || s.ap != nil || s.music != nil)
 	case modeBili:
 		b := t.bili
 		if active && a.bili != nil {
@@ -2819,9 +2819,9 @@ func (a *app) moveBrowserTab(fromIdx, toIdx int) {
 // --- Non-Disruptive Background Execution ---
 
 // postTab posts fn, a player's callback, with its session s (a *ytApp or
-// another mode's) in place though another tab of the mode shows by then: a
-// video still loading as its tab goes to the background plays there (#1572).
-// Of a tab closed or asleep, the callback finds its session gone.
+// another mode's; a short video's *slot or its *page) in place though another
+// tab of the mode shows by then: a video still loading as its tab goes to the
+// background plays there (#1572). Of a tab closed or asleep, the callback finds its session gone.
 func (a *app) postTab(s any, fn func()) {
 	a.post(func() {
 		t := a.browserBackgroundTabOf(s)
@@ -2829,9 +2829,8 @@ func (a *app) postTab(s any, fn func()) {
 			fn()
 			return
 		}
-		played := a.browserTabPlaying(t)
 		a.browserWithTab(t, fn)
-		if !played && a.browserTabPlaying(t) {
+		if a.browserTabPlaying(t) {
 			a.browserApplyTabVolume(t) // silent while in the tray (trayHushed)
 			a.browserFollowBackground()
 		}
@@ -2850,8 +2849,24 @@ func (a *app) browserBackgroundTabOf(s any) *browserTab {
 		case t.bili, t.yt, t.hg, t.fq, t.rr, t.tv, t.xm, t.plugin:
 			return t
 		}
+		if t.short.plays(s) {
+			return t
+		}
 	}
 	return nil
+}
+
+// plays reports whether v is the *slot s plays or loads, or the *page it is of.
+func (s *shortTabSession) plays(v any) bool {
+	if s == nil || len(s.pages) == 0 {
+		return false
+	}
+	p := s.pages[len(s.pages)-1]
+	if !p.plays() || p.idx >= len(p.list) {
+		return false
+	}
+	sl := p.list[p.idx]
+	return (sl.loading || sl.opened()) && (v == any(sl) || v == any(p) || v == any(p.from))
 }
 
 // browserWithTab runs fn, which moves background tab t's video on, with t's
@@ -2865,6 +2880,15 @@ func (a *app) browserWithTab(t *browserTab, fn func()) {
 		defer swapIn(&a.muted, t.muted)()
 	}
 	switch t.mode {
+	case modeDouyin, modeTikTok:
+		defer swapIn(&a.barMoreOpen, false)()
+		defer swapIn(&a.chaptersOpen, false)()
+		defer swapIn(&a.scaleOpen, false)()
+		defer swapIn(&a.stageHUD, a.stageHUD)()
+		defer swapIn(&a.clip, nil)()
+		defer a.closeClip()
+		a.browserSwapTab(t, fn, func() {})
+		return
 	case modeBili:
 		defer swapIn(&a.bili, t.bili)()
 	case modeYouTube:
@@ -2924,7 +2948,13 @@ func (a *app) browserRunInTab(t *browserTab, fn func()) {
 	}
 
 	a.browserEnsureTabSession(t)
+	defer a.redraw()
+	a.browserSwapTab(t, fn, func() { a.browserSuspendTabMedia(t, true) })
+}
 
+// browserSwapTab runs fn with background tab t's whole session in place of
+// the shown one's, then after once t holds what fn left.
+func (a *app) browserSwapTab(t *browserTab, fn, after func()) {
 	// Shallow snapshot of foreground pointers without suspending foreground playback.
 	savedMode := a.mode
 	savedPluginID := a.activePluginID
@@ -3089,7 +3119,7 @@ func (a *app) browserRunInTab(t *browserTab, fn func()) {
 			a.preload.close()
 			a.clipPreload.close()
 		}
-		a.browserSuspendTabMedia(t, true)
+		after()
 
 		a.mode = savedMode
 		a.activePluginID = savedPluginID
@@ -3158,7 +3188,6 @@ func (a *app) browserRunInTab(t *browserTab, fn func()) {
 			a.fetchLiveRoom = savedFetchLive
 			a.sendDanmaku = savedSendDanmaku
 		}
-		a.redraw()
 	}()
 
 	fn()

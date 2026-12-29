@@ -4654,7 +4654,7 @@ func (a *app) more(p *page) {
 	next, gen := p.next, p.gen
 	go func() {
 		vs, err := next()
-		a.post(func() {
+		a.postTab(p, func() {
 			if gen != p.gen {
 				return
 			}
@@ -5495,7 +5495,7 @@ func (a *app) prepare(s *slot) {
 				pl, err = a.build(ctx, v, vod, quality, resume, from, nil)
 			}
 		}
-		a.post(func() {
+		a.postTab(s, func() {
 			if gen != s.loadGen || s.gone {
 				pl.close()
 				cancel()
@@ -6534,25 +6534,35 @@ func (a *app) followVideo() {
 	case a.mode == modeXimalaya && a.xmPlaying():
 		a.xmTick()
 	case a.isShortVideo() && !a.paused && len(a.pages) > 0:
-		p := a.cur()
-		if !p.plays() || p.idx >= len(p.list) {
-			return
+		a.followShort()
+	}
+}
+
+// followShort is followVideo for the short video playing, also of a tab
+// behind the one shown (#1773).
+func (a *app) followShort() {
+	p := a.cur()
+	if !p.plays() || p.idx >= len(p.list) {
+		return
+	}
+	s := p.list[p.idx]
+	switch {
+	case s.albumOpen():
+		a.tickAlbum(s, a.clockNow())
+	case s.vp == nil:
+	case s.v.Live != nil:
+		if sp, ok := s.vp.(*streamPlayer); ok {
+			sp.update()
 		}
-		s := p.list[p.idx]
-		if s.vp == nil || s.albumOpen() {
-			return
-		}
-		if s.v.Live != nil {
-			a.tickLiveSkip(p, s, a.clockNow())
-		} else if a.watch(s, s.at()) {
-			a.advanceAfterFrame(p, s)
-		}
+		a.tickLiveSkip(p, s, a.clockNow())
+	case a.watch(s, s.at()):
+		a.advanceAfterFrame(p, s)
 	}
 }
 
 // advanceAfterFrame lets a manual selection made after this frame take precedence.
 func (a *app) advanceAfterFrame(p *page, s *slot) {
-	a.post(func() {
+	a.postTab(s, func() {
 		if !a.autoNext || a.paused || !a.isShortVideo() || a.cur() != p || !p.plays() || p.idx >= len(p.list) || p.list[p.idx] != s {
 			return
 		}
