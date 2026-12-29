@@ -53,6 +53,9 @@ const (
 	// (readChapter/saveChapterProgress hooks) surfaced through the mode's
 	// chapter endpoints.
 	CapReader = "reader"
+	// CapChapterNotes declares the plugin keeps the account's highlights and
+	// thoughts on a chapter's paragraphs (ChapterNoter).
+	CapChapterNotes = "chapter_notes"
 	// CapAudio declares the plugin's works are listened to (radio, podcasts,
 	// music): the desktop shows its library and history as audio.
 	CapAudio = "audio"
@@ -1189,6 +1192,25 @@ type ChapterProgress struct {
 type ChapterReader interface {
 	ReadChapter(ctx context.Context, bookID, itemID string) (ChapterContent, error)
 	SaveChapterProgress(ctx context.Context, p ChapterProgress) error
+}
+
+// ChapterNote is a highlight the account made in a chapter or, Thought, what
+// it wrote on one: Text is the passage, Note the thought.
+type ChapterNote struct {
+	ID        string `json:"id"`
+	Thought   bool   `json:"thought,omitempty"`
+	Paragraph int    `json:"paragraph"`
+	Text      string `json:"text"`
+	Note      string `json:"note,omitempty"`
+	CreatedAt int64  `json:"created_at,omitempty"` // Unix seconds
+}
+
+// ChapterNoter is implemented by reader plugins that declare CapChapterNotes.
+// AddChapterNote highlights a whole paragraph or, with a note, writes it there.
+type ChapterNoter interface {
+	ChapterNotes(ctx context.Context, bookID, itemID string) ([]ChapterNote, error)
+	AddChapterNote(ctx context.Context, bookID, itemID string, paragraph int, note string) error
+	RemoveChapterNote(ctx context.Context, n ChapterNote) error
 }
 
 // ComicPage is one image page in a comic chapter (manifest capability "comic").
