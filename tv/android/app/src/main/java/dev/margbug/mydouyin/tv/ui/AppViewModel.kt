@@ -1718,6 +1718,7 @@ class AppViewModel internal constructor(
     /** The mode's tabs as the core lists them. */
     private var coreChannels by mutableStateOf<Load<List<ChannelTab>>>(Load.Loading)
     internal val tabLayouts = TabLayouts(modePreferences)
+    internal val modeOrder = ModeOrder(modePreferences)
 
     /** The top bar's tabs, arranged as the user left them (#1494). */
     val channels: Load<List<ChannelTab>>
@@ -2443,7 +2444,12 @@ class AppViewModel internal constructor(
 
     private suspend fun loadModes() {
         val c = client ?: return
-        runCatching { c.modes() }.onSuccess { list -> if (list.isNotEmpty()) modes = list }
+        runCatching { c.modes() }.onSuccess { list ->
+            if (list.isNotEmpty()) {
+                modes = list
+                modeOrder.add(list)
+            }
+        }
     }
 
     /**
