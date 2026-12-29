@@ -999,6 +999,7 @@ type app struct {
 	hg                    *hgApp
 	bili                  *biliApp
 	biliCDN               biliCDNSettings
+	biliQuality           int // 默认画质 (#1769): the qn each video starts at, at most; 0 for 自动
 	biliAudioQuality      string
 	pgcQuery              bili.PGCIndexQuery
 	pgcFilterOpen         bool

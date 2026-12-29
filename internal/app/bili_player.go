@@ -69,6 +69,25 @@ func setBiliPreferredQN(b *biliApp, qn int) {
 	biliPreferredQNMu.Unlock()
 }
 
+// biliQualityTiers are 默认画质's choices (#1769); 0 is 自动, the highest SDR
+// tier up to 4K.
+var biliQualityTiers = []int{0, 127, 126, 125, 120, 116, 112, 80, 64, 32, 16}
+
+// biliStartQN is the qn a video starts at: the one picked in the player since
+// the app started, or else 默认画质.
+func (a *app) biliStartQN(b *biliApp) int {
+	return cmp.Or(biliPreferredQN(b), a.biliQuality)
+}
+
+// setBiliQuality takes qn as 默认画质, over what was picked in the player.
+func (a *app) setBiliQuality(qn int) {
+	a.biliQuality = qn
+	setBiliPreferredQN(a.bili, 0)
+	for _, t := range a.browser.tabs {
+		setBiliPreferredQN(t.bili, 0)
+	}
+}
+
 // biliNextLowerQN returns the highest accessible quality strictly below
 // belowQN advertised in accept, or 0 if none is available (#408).
 func biliNextLowerQN(accept []bili.QualityOption, belowQN int) int {
@@ -828,7 +847,7 @@ func (a *app) biliNewVideoPlayer(b *biliApp, owner *biliWindow, v bili.Video, re
 		video:        v,
 		detail:       bili.VideoDetail{Video: v},
 		playlist:     pl,
-		wantQN:       biliPreferredQN(b),
+		wantQN:       a.biliStartQN(b),
 		drawerTab:    biliDrawerTabComments,
 		autoTab:      keepDrawerFrom == nil,
 		activeSubIdx: -1,
@@ -1197,7 +1216,7 @@ func (a *app) biliLoadStreamMode(bp *biliPlayer, cid int64, resume time.Duration
 	fastRates := bp.fastRates
 	bvid := bp.video.BVID
 	if bp.wantQN == 0 {
-		bp.wantQN = biliPreferredQN(b)
+		bp.wantQN = a.biliStartQN(b)
 	}
 	qn := bp.wantQN
 	wantAudioQN, audioTier := bp.wantAudioQN, a.biliAudioQuality
@@ -2171,7 +2190,7 @@ func (a *app) biliPlayerView(c *ui.Context, b *biliApp, p *biliPage) {
 		bp = &biliPlayer{
 			video:        p.video,
 			detail:       bili.VideoDetail{Video: p.video},
-			wantQN:       biliPreferredQN(b),
+			wantQN:       a.biliStartQN(b),
 			drawerTab:    biliDrawerTabComments,
 			activeSubIdx: -1,
 			comments:     newBiliCommentFeed(p.video.AID),

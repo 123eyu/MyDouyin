@@ -86,6 +86,7 @@ type settings struct {
 	DouyinDoubleClick     dyDoubleClick `json:"douyinDoubleClick,omitempty"`
 	DoubleSpaceLike       *bool         `json:"doubleSpaceLike,omitempty"`    // nil or true keeps double-tapping Space as like (#1179)
 	DouyinDefaultSpeed    float64       `json:"douyinDefaultSpeed,omitempty"` // 抖音全局默认倍速 (#576); 0 = 记住上次
+	BiliQuality           int           `json:"biliQuality,omitempty"` // B 站默认画质 (#1769), a qn; 0 = 自动
 	BiliAudioQuality      string        `json:"biliAudioQuality,omitempty"`
 	BiliDefaultSpeed      float64       `json:"biliDefaultSpeed,omitempty"` // B 站全局默认倍速 (#576); 0 = 记住上次
 	VolumeStepPercent     int           `json:"volumeStepPercent,omitempty"`
@@ -445,6 +446,7 @@ func (s settings) equal(other settings) bool {
 		eqBoolPtr(s.DoubleSpaceLike, other.DoubleSpaceLike, true) &&
 		s.DouyinDefaultSpeed == other.DouyinDefaultSpeed &&
 		s.BiliDefaultSpeed == other.BiliDefaultSpeed &&
+		s.BiliQuality == other.BiliQuality &&
 		s.BiliAudioQuality == other.BiliAudioQuality &&
 		maps.Equal(s.ModeSpeeds, other.ModeSpeeds) &&
 		slices.Equal(s.PluginMarketURLs, other.PluginMarketURLs) &&
@@ -1132,6 +1134,7 @@ func (a *app) applySettings(s settings, load bool, file string) {
 			a.speeds[modeDouyin] = a.defaultSpeeds[modeDouyin]
 		}
 	}
+	a.biliQuality = onOff(slices.Contains(biliQualityTiers, s.BiliQuality), s.BiliQuality, 0)
 	a.biliAudioQuality = bili.NormalizeAudioTier(s.BiliAudioQuality)
 	if s.BiliDefaultSpeed > 0 && !math.IsNaN(s.BiliDefaultSpeed) && !math.IsInf(s.BiliDefaultSpeed, 0) {
 		a.defaultSpeeds[modeBili] = clampSpeed(s.BiliDefaultSpeed)
@@ -1434,6 +1437,7 @@ func (a *app) current() settings {
 		DoubleSpaceLike:       onOff(a.doubleSpaceLikeEnabled(), (*bool)(nil), new(false)),
 		DouyinDefaultSpeed:    a.defaultSpeedOf(modeDouyin),
 		BiliDefaultSpeed:      a.defaultSpeedOf(modeBili),
+		BiliQuality:           a.biliQuality,
 		BiliAudioQuality:      bili.NormalizeAudioTier(a.biliAudioQuality),
 		ModeSpeeds:            a.modeSpeeds(),
 		VolumeStepPercent:     a.volumeStep(),
@@ -3077,6 +3081,16 @@ func (a *app) settingsModeSection(s *settingsUI, m appMode, isCurrent, collapsib
 				})
 			}
 			a.defaultSpeedRow(s, modeBili, "biliDefaultSpeed", "B 站全局倍速选择", "每条视频、分 P 与剧集起播时的默认倍速，临时调速仅对当前视频生效，直播保持原速")
+			s.row("默认画质", "起播时不高于所选画质，视频没有这一档或账号无权限时用最接近的较低档；播放中切换的画质用到退出应用", func() {
+				labels := make([]string, len(biliQualityTiers))
+				for i, qn := range biliQualityTiers {
+					labels[i] = bili.QualityLabel(qn)
+				}
+				cur := bili.QualityLabel(a.biliQuality)
+				if trSelect(c.Key("biliQuality"), &cur, labels).Width(108).Label(tl("B 站默认画质选择")).Changed() {
+					a.setBiliQuality(biliQualityTiers[slices.Index(labels, cur)])
+				}
+			})
 			s.row("默认最高音质", "不支持杜比解码的设备可选「无损」或「192K」，也可在每个视频播放栏单独切换音质", func() {
 				labels := []string{"最高（含杜比）", "无损", "192K", "132K", "64K"}
 				tiers := []string{bili.AudioTierHighest, bili.AudioTierFLAC, bili.AudioTier192K, bili.AudioTier132K, bili.AudioTier64K}
