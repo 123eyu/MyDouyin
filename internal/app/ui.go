@@ -868,14 +868,14 @@ func (a *app) view(c *ui.Context) {
 			a.dock(c, h)
 			// sh, not a.sheet, goes under the video: the rail laid out
 			// before it may close a.sheet this frame (#299).
-			if sh := a.sheet; sh != nil && a.commentsBelow {
+			if sh := a.mainSheet(); sh != nil && a.commentsBelow {
 				w, _ := a.roomSize(c)
 				a.theaterBelow(c, "theater-comments", func() { a.stage(c, p) }, func() { a.commentPanel(c, sh, w-32) })
 				return
 			}
 			ui.Row(c.Key("theater-row")).Fill().AlignItems(ui.Stretch).Children(func() {
 				a.stage(c, p)
-				if a.sheet != nil {
+				if a.mainSheet() != nil {
 					w, _ := a.roomSize(c)
 					side, resizing := a.commentsSideW(w, w-16), false
 					panel := a.theaterSide(c, "theater-comments", side, func() { resizing = a.commentPanel(c, a.sheet, side) })
@@ -1223,7 +1223,7 @@ func (a *app) pageBody(c *ui.Context, p *page, beside bool) {
 	ui.Row(c).Grow(1).Padding(0, 16, 16, 0).Gap(16).AlignItems(ui.Stretch).Children(func() {
 		if p.plays() && a.commentsBelow && a.notes == nil && a.dms == nil {
 			stage := func() { a.stage(c, p) }
-			if sh := a.sheet; sh != nil {
+			if sh := a.mainSheet(); sh != nil {
 				w, _ := a.roomSize(c)
 				a.belowSplit(c, "comments-below", 240, stage, func() { a.commentPanel(c, sh, w-a.pageLeft()-16) })
 				return
@@ -1256,7 +1256,7 @@ func (a *app) pageBody(c *ui.Context, p *page, beside bool) {
 			a.notePanel(c, a.notes)
 		case a.dms != nil:
 			a.dmPanel(c, a.dms)
-		case a.sheet != nil && p.plays():
+		case a.mainSheet() != nil && p.plays():
 			a.commentPanel(c, a.sheet, rightW)
 		case a.liveChat != nil && !a.liveChat.hidden && !a.clear:
 			a.liveMessagePanel(c, a.liveChat)
@@ -3656,7 +3656,7 @@ func (a *app) barMore(c *ui.Context, extra []func()) {
 
 // commentsPanel is the comments theaterSide shows beside a short video.
 func (a *app) commentsPanel(c *ui.Context) theaterPanel {
-	if a.sheet == nil {
+	if a.mainSheet() == nil {
 		return theaterPanel{}
 	}
 	if a.commentsBelow { // under the video, not beside it: 去黑边 plans for the video alone
@@ -3724,7 +3724,8 @@ func (a *app) pipIndicator() *indicator {
 // them. Under the pointer the progress, the previous and next video or
 // episode, a play button, 回到主窗口 and a close one, which pauses as it
 // leaves the main window minimized (#177), as a browser's
-// picture-in-picture does (#178). Escape is 回到主窗口.
+// picture-in-picture does (#178). Escape is 回到主窗口. 抖音's comments show
+// beside the video once asked for (#1813).
 func (a *app) pipView(c *ui.Context) {
 	if a.fqReaderPip() {
 		c.OnWindowShortcut(0, ui.KeyEscape, a.leavePip)
@@ -3773,23 +3774,33 @@ func (a *app) pipView(c *ui.Context) {
 		toggle = func() { a.liveToggleCellPlay(ls) }
 	}
 	c.OnShortcut(0, ui.KeyEscape, func() {
-		if !a.pipMenus.dismiss() {
+		switch sh := a.sheet; {
+		case a.pipMenus.dismiss():
+		case a.pipComments.on && sh != nil && (sh.draft.emojiOpen || sh.draft.mention.open):
+			sh.draft.emojiOpen = false
+			sh.draft.dismissMention()
+		case a.pipComments.on && sh != nil && sh.findBar != nil:
+			sh.findBar = nil
+		default:
 			a.leavePip()
 		}
 		a.redraw()
 	})
-	for _, k := range a.bound(actPlayPause).combos {
-		c.OnShortcut(k.mods, k.key, func() { toggle(); a.redraw() })
-	}
-	var nav func(d int) // 上一个 and 下一个's step, which the wheel and their keys take too (#371)
-	a.stepKeys(c, func(d int) {
-		if nav != nil {
-			a.pipStep(nav, d)
+	var nav func(d int)          // 上一个 and 下一个's step, which the wheel and their keys take too (#371)
+	typing := c.FocusTakesText() // a comment
+	if !typing {
+		for _, k := range a.bound(actPlayPause).combos {
+			c.OnShortcut(k.mods, k.key, func() { toggle(); a.redraw() })
 		}
-	})
-	a.playerKeys(c, false, true)
-	a.appMuteKeys(c)
-	a.tabMuteKeys(c)
+		a.stepKeys(c, func(d int) {
+			if nav != nil {
+				a.pipStep(nav, d)
+			}
+		})
+		a.appMuteKeys(c)
+		a.tabMuteKeys(c)
+	}
+	a.playerKeys(c, typing, true)
 	if lcell != nil {
 		a.volumeKeys(c, false, func(d float64) { a.liveNudgeCellVolume(ls, d) })
 	}
@@ -3804,7 +3815,8 @@ func (a *app) pipView(c *ui.Context) {
 	a.pipVideo.begin(a.pip)
 	a.pipVideo.rotation = nil
 	defer a.pipVideo.end()
-	box := ui.Box(c).Fill().Font(t.Font).HandleInput(func(ev ui.InputEvent) bool {
+	commentsW := a.syncPipComments(s)
+	box := ui.Box(c.Key("pip-video")).Absolute().Top(0).Left(0).Right(commentsW).Bottom(0).Font(t.Font).HandleInput(func(ev ui.InputEvent) bool {
 		delta, ok := a.wheelVolume(ev)
 		if !ok {
 			return false
@@ -4090,6 +4102,12 @@ func (a *app) pipView(c *ui.Context) {
 					if pin.Clicked() {
 						a.togglePipAlwaysOnTop()
 					}
+					if a.mode == modeDouyin && s != nil && pipCommentsFor(s) {
+						label := onOff(a.pipComments.on, "隐藏评论", "显示评论")
+						if iconButton(c.Key("pip-comments-toggle"), iconComment, 16, onOff(a.pipComments.on, vid.accent, white), label).Tooltip(tl(label)).Clicked() {
+							a.setPipComments(!a.pipComments.on)
+						}
+					}
 					through := a.pipThroughLabel()
 					if iconButton(c.Key("pip-through"), iconMouseThrough, 16, white, through).Tooltip(tl(through)).Clicked() {
 						a.togglePipThrough()
@@ -4114,6 +4132,9 @@ func (a *app) pipView(c *ui.Context) {
 			})
 		})
 	})
+	if commentsW > 0 && a.pipOn {
+		a.pipCommentsPanel(c, commentsW)
+	}
 }
 
 type pipPress struct {
@@ -5968,35 +5989,7 @@ func (a *app) commentPanel(c *ui.Context, sh *sheet, panelW float32) (resizing b
 	}
 	panel := a.panelWidth(ui.Column(c.Key("comments")).Radius(12).Clip().Background(pal.raised), panelW)
 	panel.Children(func() {
-		a.sheetTabsRow(c, sh, panelW)
-		dissolve := ui.Animation{Duration: 150 * time.Millisecond, Ease: smoothstep, NonMotion: true}
-		body := ui.Column(c.Key("sheet-body")).Grow(1).MinHeight(0)
-		vis := body.AnimateTo("vis", onOff[float32](sh.fading, 0, 1), dissolve)
-		if sh.fading && vis <= 0.02 { // faded out: the tab asked for fades in
-			sh.fading = false
-			vis = body.AnimateTo("vis", 1, dissolve)
-		}
-		if vis < 1 {
-			body.Opacity(vis)
-		}
-		body.Children(func() {
-			switch t := sh.shown(); t {
-			case sheetTabComments:
-				a.commentList(c, sh)
-			case sheetTabAuthor:
-				a.worksTab(c, sh, panelW)
-			case sheetTabSubtitles:
-				a.subtitlePanel(c, "dy-subs")
-			default:
-				if t == sheetTabMix {
-					a.mixHead(c, sh)
-				}
-				ui.Column(c).Grow(1).MinHeight(0).Children(func() {
-					listFoot(c)
-					a.sheetVideoList(c, sh, t, panelW)
-				})
-			}
-		})
+		a.sheetContent(c, sh, panelW)
 		if !a.commentsBelow {
 			resizing = a.commentsResizer(c, panelW)
 		}
@@ -6005,6 +5998,40 @@ func (a *app) commentPanel(c *ui.Context, sh *sheet, panelW float32) (resizing b
 		panel.Transition(onOff(a.commentsBelow, commentsBelowMotion, videoSheetMotion))
 	}
 	return resizing
+}
+
+// sheetContent is commentPanel's tabs and the one on screen, which 小窗
+// shows too (#1813).
+func (a *app) sheetContent(c *ui.Context, sh *sheet, panelW float32) {
+	a.sheetTabsRow(c, sh, panelW)
+	dissolve := ui.Animation{Duration: 150 * time.Millisecond, Ease: smoothstep, NonMotion: true}
+	body := ui.Column(c.Key("sheet-body")).Grow(1).MinHeight(0)
+	vis := body.AnimateTo("vis", onOff[float32](sh.fading, 0, 1), dissolve)
+	if sh.fading && vis <= 0.02 { // faded out: the tab asked for fades in
+		sh.fading = false
+		vis = body.AnimateTo("vis", 1, dissolve)
+	}
+	if vis < 1 {
+		body.Opacity(vis)
+	}
+	body.Children(func() {
+		switch t := sh.shown(); t {
+		case sheetTabComments:
+			a.commentList(c, sh)
+		case sheetTabAuthor:
+			a.worksTab(c, sh, panelW)
+		case sheetTabSubtitles:
+			a.subtitlePanel(c, "dy-subs")
+		default:
+			if t == sheetTabMix {
+				a.mixHead(c, sh)
+			}
+			ui.Column(c).Grow(1).MinHeight(0).Children(func() {
+				listFoot(c)
+				a.sheetVideoList(c, sh, t, panelW)
+			})
+		}
+	})
 }
 
 // smoothstep eases a motion in and out.

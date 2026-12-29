@@ -702,6 +702,7 @@ type app struct {
 	pipWins        []pipWindow      // every 小窗 window opened that has not reported closed (#977)
 	newPip         func() pipWindow // a test's 小窗 window; nil opens a real one
 	pipPress       pipPress
+	pipComments    pipComments
 	pipUnpinned    bool       // false keeps 小窗 pinned over other windows by default (#531)
 	pipRatio       float64    // the width/height 小窗 was last shaped to (fitPip), 0 for none yet
 	pipShape       string     // 小窗方向, a pipShapes value: "" follows the picture (#371)
@@ -2641,6 +2642,7 @@ func (a *app) setPip(on bool) {
 	w.OnClosed(func() {
 		a.pipWins = slices.DeleteFunc(a.pipWins, func(x pipWindow) bool { return x == w })
 		if a.pipOn && gen == a.pipGen { // closed from its own window
+			a.setPipComments(false)
 			a.pipGen++
 			a.pipVideo.hide()
 			a.pip, a.pipOn = nil, false
@@ -2656,6 +2658,12 @@ func (a *app) setPip(on bool) {
 	}
 	if mw, ok := w.(*mygo.Window); ok {
 		a.pip = mw
+		// Before its size is kept for the next one (StateKey).
+		mw.OnClose(func(*mygo.CloseEvent) {
+			if a.pip == mw {
+				a.setPipComments(false)
+			}
+		})
 		mw.SetAlwaysOnTop(!a.pipUnpinned)
 		mw.SetOpacity(1 - a.pipSeeThrough)
 	}
@@ -2665,6 +2673,7 @@ func (a *app) setPip(on bool) {
 }
 
 func (a *app) dismissPip() {
+	a.setPipComments(false)
 	a.pipOn = false
 	a.pipGen++
 	a.pipPress = pipPress{}
@@ -2731,6 +2740,12 @@ func (a *app) fitPip(w, h int) {
 		return
 	}
 	cw, ch := a.pip.ContentSize()
+	if a.pipComments.wide {
+		b := a.pip.ContentBounds()
+		b.Width, b.Height = pipWithComments(pipFit(cw-pipCommentsW, ch, w, h))
+		a.pip.SetContentBounds(insideWork(b, mygo.Screen.DisplayMatching(b).WorkArea))
+		return
+	}
 	nw, nh := pipFit(cw, ch, w, h)
 	a.pip.SetMinimumSize(onOff(w >= h, pipMinSide*16/9, pipMinSide), onOff(w >= h, pipMinSide, pipMinSide*16/9))
 	a.pip.SetAspectRatio(r)
@@ -3382,6 +3397,10 @@ func (a *app) toggleVideoSheet(s *slot, tab sheetTab) {
 		return
 	}
 	a.threeColOpened = false // the user's now (#1039)
+	if a.pipComments.on { // back from 小窗 to the main window
+		a.setPipComments(false)
+		a.sheet = nil
+	}
 	switch {
 	case a.sheet == nil:
 		a.notes, a.dms = nil, nil
