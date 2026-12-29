@@ -111,6 +111,7 @@ func (c *Core) routes() http.Handler {
 	h("DELETE /api/v1/downloads/{jobId}", c.deleteDownload)
 	h("GET /api/v1/downloads/{jobId}/danmaku", c.downloadDanmaku)
 	mux.HandleFunc("GET /api/v1/downloads/{jobId}/file", c.downloadFile)
+	mux.HandleFunc("GET /api/v1/downloads/{jobId}/export", c.exportDownload)
 	mux.HandleFunc("GET /api/v1/downloads/{jobId}/hls/{path...}", c.downloadHLS)
 	mode("GET /api/v1/hub/bookmarks", c.bookmarks)
 	mode("PUT /api/v1/hub/bookmarks", c.bookmarks)
