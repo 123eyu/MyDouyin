@@ -99,8 +99,7 @@ func (l *liveApp) accountChannels() []livepkg.Channel {
 
 // accountNotes are the lines the sidebar shows about accounts whose
 // followed rooms are missing from the list: a failed request, so it does
-// not pass for an account following nobody, or a platform whose follow
-// list cannot be read.
+// not pass for an account following nobody.
 func (l *liveApp) accountNotes() []liveAccountNote {
 	var notes []liveAccountNote
 	for _, f := range l.account.results {
@@ -112,9 +111,6 @@ func (l *liveApp) accountNotes() []liveAccountNote {
 		case livepkg.FollowFailed:
 			notes = append(notes, liveAccountNote{f.Platform, true,
 				fmt.Sprintf("%s关注读取失败：%s", livePlatformLabel(f.Platform), liveFollowErrText(f.Err))})
-		case livepkg.FollowUnsupported:
-			notes = append(notes, liveAccountNote{f.Platform, false,
-				fmt.Sprintf("%s账号的关注暂不能自动读取，请搜索主播或粘贴直播间链接添加订阅", livePlatformLabel(f.Platform))})
 		}
 	}
 	return notes

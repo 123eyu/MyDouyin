@@ -563,7 +563,7 @@ func (m *liveMode) feedFollowed(ctx context.Context, tab, group string) (FeedPag
 		}
 		filtered = append(filtered, ch)
 	}
-	wantAccountFollows := m.hub != nil && tab != liveChHuya
+	wantAccountFollows := m.hub != nil
 	if len(filtered) == 0 && !wantAccountFollows {
 		return FeedPage{Items: []MediaCard{}}, nil
 	}

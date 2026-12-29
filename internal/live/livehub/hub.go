@@ -63,7 +63,6 @@ type Hub struct {
 	httpClient   *http.Client
 	follows      *live.FollowStore
 	huya         *huya.Provider
-	huyaCookies  func() string
 	douyu        *douyu.Client
 	twitch       *twitch.Client
 	kick         *kick.Client
@@ -109,7 +108,6 @@ func New(cfg Config) (*Hub, error) {
 		httpClient:   hc,
 		follows:      follows,
 		huya:         hyProv,
-		huyaCookies:  cfg.HuyaCookies,
 		douyu:        dyuCli,
 		twitch:       twitch.NewClient(overseas),
 		kick:         kick.NewClient(overseas),
