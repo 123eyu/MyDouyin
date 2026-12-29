@@ -2,10 +2,14 @@ package app
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
+	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/egoist/mygo/ui"
 
 	"douyin/internal/media"
 	"douyin/internal/plugin"
@@ -134,6 +138,10 @@ func TestPodcastTranscriptPageLayoutAndTabs(t *testing.T) {
 	if !tt.HasText("这位听众的评论内容") {
 		t.Fatalf("default comments tab did not show comments: %q", tt.Texts())
 	}
+	if !tt.HasText("*文稿由小宇宙自动生成") {
+		t.Fatal("the transcript's source is not named")
+	}
+	shot(t, tt, "podcast-wide.png")
 	if tt.HasText("下期推荐单集甲") {
 		t.Fatal("recommendation cards leaked into the comments tab")
 	}
@@ -194,6 +202,7 @@ func TestPodcastTranscriptPageLayoutAndTabs(t *testing.T) {
 	for range 3 {
 		tt.Frame()
 	}
+	shot(t, tt, "podcast-narrow.png")
 	r, ok := tt.Find("推荐")
 	if !ok || r.X < 0 || r.X+r.W > 880 {
 		t.Fatalf("narrow floating rail tab out of bounds: %+v ok=%v", r, ok)
@@ -216,4 +225,60 @@ func TestPodcastTranscriptPageLayoutAndTabs(t *testing.T) {
 	if !pl.drawerOpen {
 		t.Fatal("dock drawer chip did not reopen the rail")
 	}
+}
+
+// A failed transcript stays failed until 重试: it is not asked for again on
+// every frame. The next episode opens on its transcript though the one before
+// had none and fell back to 简介.
+func TestPodcastTranscriptFailureAndFallback(t *testing.T) {
+	inst := &failingTranscriptPlugin{err: errors.New("Error: 请先登录小宇宙")}
+	m := plugin.Manifest{ID: "podcast-fail", Capabilities: []string{plugin.CapAudio, plugin.CapTranscript}}
+	inst.BaseInstance = plugin.BaseInstance{M: m}
+	a := withRoots(&app{pages: []*page{stub("推荐", 1)}, posted: make(chan func(), 128)})
+	pl := &pluginPlayer{card: plugin.CatalogCard{ID: "ep:1", ContentKind: "podcast"}, stream: plugin.ResolvedStream{URLKind: "audio"}}
+	p := &pluginApp{id: m.ID, manifest: m, inst: inst, player: pl}
+	a.plugins = map[string]*pluginApp{m.ID: p}
+	tt := ui.NewTester(func(c *ui.Context) {
+		if !a.pluginPodcastPlayerView(c, p, pl, 1200) {
+			t.Error("not shown as a podcast")
+		}
+	}, 1200, 800)
+
+	waitPluginCond(t, a, tt, "transcript error", func() bool { return tt.HasText("请先登录小宇宙") })
+	for range 10 {
+		for len(a.posted) > 0 {
+			(<-a.posted)()
+		}
+		tt.Frame()
+		time.Sleep(5 * time.Millisecond)
+	}
+	if n := inst.calls.Load(); n != 1 || !tt.HasText("请先登录小宇宙") {
+		t.Fatalf("asked %d times, texts %q", n, tt.Texts())
+	}
+
+	inst.err = nil
+	click(t, tt, "重试")
+	waitPluginCond(t, a, tt, "empty transcript", func() bool { return pl.transcript.loaded })
+	if pl.audioMainTab != 1 {
+		t.Fatal("an episode without a transcript should fall back to 简介")
+	}
+	inst.segments = []plugin.TranscriptSegment{{Text: "下一集的逐字稿"}}
+	pl.card.ID = "ep:2"
+	waitPluginCond(t, a, tt, "next episode's transcript", func() bool { return pl.transcript.loaded && pl.transcript.key == "ep:2" })
+	tt.Frame()
+	if !tt.HasText("下一集的逐字稿") {
+		t.Fatalf("next episode stayed on 简介: %q", tt.Texts())
+	}
+}
+
+type failingTranscriptPlugin struct {
+	fakeRadioPluginInstance
+	err      error
+	segments []plugin.TranscriptSegment
+	calls    atomic.Int32
+}
+
+func (f *failingTranscriptPlugin) Transcript(context.Context, string) (plugin.Transcript, error) {
+	f.calls.Add(1)
+	return plugin.Transcript{Segments: f.segments}, f.err
 }

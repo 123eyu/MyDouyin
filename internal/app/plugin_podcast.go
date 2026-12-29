@@ -80,10 +80,9 @@ func (a *app) pluginLoadTranscript(p *pluginApp, pl *pluginPlayer, target string
 	ts.err = ""
 	ts.gen++
 	gen := ts.gen
-	inst := tr
 	go func() {
 		defer cancel()
-		out, err := inst.Transcript(ctx, target)
+		out, err := tr.Transcript(ctx, target)
 		cues := make([]subCue, 0, len(out.Segments))
 		if err == nil {
 			for _, seg := range out.Segments {
@@ -106,10 +105,6 @@ func (a *app) pluginLoadTranscript(p *pluginApp, pl *pluginPlayer, target string
 			ts.cancel = nil
 			ts.loading = false
 			if err != nil {
-				if ctx.Err() != nil {
-					ts.err = ""
-					return
-				}
 				ts.err = strings.TrimPrefix(err.Error(), "Error: ")
 				return
 			}
@@ -186,6 +181,9 @@ func (a *app) pluginPodcastPlayerView(c *ui.Context, p *pluginApp, pl *pluginPla
 	target := podcastTranscriptTarget(pl)
 	if ts.key != target {
 		ts.reset(target)
+		if !pl.audioMainTouched { // the episode before had no transcript
+			pl.audioMainTab = 0
+		}
 	}
 	if !ts.loaded && !ts.loading && ts.err == "" {
 		a.pluginLoadTranscript(p, pl, target)
@@ -223,6 +221,10 @@ func (a *app) pluginPodcastPlayerView(c *ui.Context, p *pluginApp, pl *pluginPla
 						if podcastTabPill(c, prefix+"-main-tab-notes", tl("简介"), "", pl.audioMainTab == 1) {
 							pl.audioMainTab = 1
 							pl.audioMainTouched = true
+						}
+						if ts.vendor != "" && pl.audioMainTab == 0 {
+							ui.Spacer(c)
+							rawText(c, ts.vendor).FontSize(11.5).TextColor(pal.faint).SingleLine().Shrink(1).MinWidth(0)
 						}
 					})
 					ui.Box(c).Height(1).Background(pal.hairline)
@@ -517,7 +519,7 @@ func (a *app) pluginTranscriptReader(c *ui.Context, p *pluginApp, pl *pluginPlay
 		ui.Text(c, tl("自动跟随")).FontSize(12).TextColor(pal.muted).SingleLine()
 		follow := !ts.unfollow
 		if ui.Switch(c.Key(key+"-follow"), &follow).Label(tl("自动跟随")).Changed() {
-			ts.unfollow = !follow
+			ts.unfollow, ts.shown = !follow, -1 // back to the passage playing at once
 		}
 		copyBtn := ui.ButtonBase(c.Key(key + "-copy")).Height(26).PaddingX(8).Radius(6).FocusRing(false).
 			Label(tl("复制全文"))
