@@ -316,6 +316,8 @@ var enTextDouyin = map[string]string{
 	"正在批量下载「%s」：已加入 %d 个，跳过 %d 个已下载的": "Downloading all of %s: %d queued, %d already downloaded skipped",
 	"等待中":    "Waiting",
 	"全部取消":   "Cancel all",
+	"全部重试":   "Retry all",
+	"重新下载所有失败和已中断的任务": "Download every failed or interrupted task again",
 	"批量下载中…": "Downloading all…",
 	"下载全部":   "Download all",
 	// dy_local.go
