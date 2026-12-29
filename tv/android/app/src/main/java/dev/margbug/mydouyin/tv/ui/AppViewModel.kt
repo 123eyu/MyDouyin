@@ -2270,6 +2270,8 @@ class AppViewModel internal constructor(
                         refreshHistory()
                     }
                 }
+                // A room watched, or tried, may have gone off the air since the list was read (#1774).
+                if (mode == Mode.DOUYIN && channelId == "follow_live") refreshFeed(mode, "follow_live")
                 playbackQueue = null
                 liveList = null
                 livePreferredQualityBySource.clear()
