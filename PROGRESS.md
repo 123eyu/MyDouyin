@@ -1,5 +1,15 @@
 # PROGRESS
 
+## 插件正文支持 Markdown（#1786，2026-12-29，桌面）
+
+- **契约**：`ChapterContent` 加可选的 `format: "markdown"` 和 `markdown`。不填时照旧显示 `paragraphs`。
+- **入口**：`layout: "feed"` 的插件点开一篇，右侧正文走 `pluginMarkdown`（`internal/app/plugin_markdown.go`）。
+- **支持**：标题、粗斜体、删除线、行内代码、围栏代码块、有序、无序和任务列表、引用和 GitHub 提示块、表格、分隔线、图片、链接（含引用式和裸网址）。README 里常见的 HTML 标题、链接、图片会转换，其他标签去掉，`<script>`、`<style>` 连内容一起去掉。链接和图片只认 `http`、`https`。
+- **已知局限**：
+  - 手机、电视和整页阅读器仍显示 `paragraphs`，插件两个都要填。
+  - 相对地址要插件自己补全，否则链接只剩文字、图片只剩说明文字。
+  - 带链接的图片点击是看大图，不打开链接。代码没有高亮和复制按钮，可以选中复制。不支持缩进式代码块和脚注。
+
 ## 手机连不上自建 Jellyfin / Emby（#1772，2026-12-29，安卓为主，iOS、Linux 部分受益）
 
 - **差异**：Windows 和 macOS 用系统校验证书。服务器漏发中间证书时系统会自己补全，用户装的 CA 也算数。手机内核用 Go 自带的校验和内置根证书，两样都没有，报 `x509: certificate signed by unknown authority`，界面上只剩 `fetch failed`。

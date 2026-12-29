@@ -1153,6 +1153,10 @@ type ChapterContent struct {
 	// Images are the chapter's pictures, each standing in an empty paragraph
 	// or, Inline, at a U+FFFC in a paragraph's text.
 	Images []ChapterImage `json:"images,omitempty"`
+	// Format "markdown" has the desktop's feed pane show Markdown in place of
+	// Paragraphs, which every other reader still shows: fill in both.
+	Format   string `json:"format,omitempty"`
+	Markdown string `json:"markdown,omitempty"`
 }
 
 // ChapterImage is a picture in a chapter: Paragraphs[Index] is the empty
