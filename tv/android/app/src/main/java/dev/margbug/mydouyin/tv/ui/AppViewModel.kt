@@ -1994,6 +1994,7 @@ class AppViewModel internal constructor(
     private var lastHongguoCloudSyncMs: Long = Long.MIN_VALUE
     private var hongguoCloudSyncJob: Job? = null
     private var hongguoUpdatePlayJob: Job? = null
+    private var hongguoUpdateCheckJob: Job? = null
     private var lastHongguoUpdateCheckMs = Long.MIN_VALUE
     private var forceHongguoAutoplay = false
 
@@ -2638,15 +2639,17 @@ class AppViewModel internal constructor(
         if (st?.load is Load.Ready) refreshFeed(mode, ch) else loadFeed(mode, ch, st?.filter ?: initialFilter(mode, ch))
     }
 
-    private suspend fun feedPage(c: CoreClient, m: Mode, channel: String, filter: Map<String, String>): Result<FeedPage> {
-        if (m == Mode.HONGGUO && channel == "track" && filter["track"] != "reservations") {
-            val now = SystemClock.elapsedRealtime()
-            if (lastHongguoUpdateCheckMs == Long.MIN_VALUE || now - lastHongguoUpdateCheckMs >= HONGGUO_UPDATE_CHECK_DEBOUNCE_MS) {
-                lastHongguoUpdateCheckMs = now
-                runCatching { c.checkHongguoUpdates() }
-            }
+    /** Once 追剧 is on screen, looks for what is new of the dramas followed and reads the list again for the badges (#1790). */
+    private fun checkHongguoUpdates(c: CoreClient, key: String, filter: Map<String, String>) {
+        if (key != feedKey(Mode.HONGGUO, "track") || filter["track"] == "reservations") return
+        if (hongguoUpdateCheckJob?.isActive == true) return
+        val last = lastHongguoUpdateCheckMs
+        if (last != Long.MIN_VALUE && SystemClock.elapsedRealtime() - last < HONGGUO_UPDATE_CHECK_DEBOUNCE_MS) return
+        hongguoUpdateCheckJob = viewModelScope.launch {
+            val checked = runCatching { c.checkHongguoUpdates() }.isSuccess
+            lastHongguoUpdateCheckMs = SystemClock.elapsedRealtime()
+            if (checked && feeds[key]?.load is Load.Ready) refreshFeed(Mode.HONGGUO, "track")
         }
-        return runCatching { c.feed(m, channel, "", filter) }
     }
 
     /** Re-fetches the first page while the current one stays up, so a refresh never blanks the list. */
@@ -2659,7 +2662,7 @@ class AppViewModel internal constructor(
         // Dropping loadingMore makes an append still in flight stand down instead of landing on the new page.
         feeds[key] = st.copy(refreshing = true, loadingMore = false)
         viewModelScope.launch {
-            val r = feedPage(c, m, channel, st.filter)
+            val r = runCatching { c.feed(m, channel, "", st.filter) }
             val now = feeds[key]?.takeIf { it.refreshing } ?: return@launch
             feeds[key] = r.fold(
                 {
@@ -2682,6 +2685,7 @@ class AppViewModel internal constructor(
             r.getOrNull()?.let {
                 filteredRun.remove(key)
                 fetchPastFilteredPage(key, it.items)
+                checkHongguoUpdates(c, key, st.filter)
             }
         }
     }
@@ -2773,12 +2777,13 @@ class AppViewModel internal constructor(
         if (feeds[key] == pending) return
         feeds[key] = pending
         viewModelScope.launch {
-            val r = feedPage(c, m, channel, filter)
+            val r = runCatching { c.feed(m, channel, "", filter) }
             if (feeds[key] === pending) {
                 feeds[key] = r.fold({ pending.ready(key, it) }, { pending.copy(load = Load.Failed(errorOf(it))) })
                 r.getOrNull()?.let {
                     filteredRun.remove(key)
                     fetchPastFilteredPage(key, it.items)
+                    checkHongguoUpdates(c, key, filter)
                 }
             }
         }
