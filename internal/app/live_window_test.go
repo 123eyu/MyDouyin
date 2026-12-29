@@ -389,6 +389,16 @@ func TestLiveWindowDocksIntoItsOwnTab(t *testing.T) {
 		env.a.switchMode(modeHongguo)
 		check(t, env, l, lw, cell)
 	})
+	t.Run("each mode with its own tabs", func(t *testing.T) { // #1731
+		env, liveTab, hg, lw := open(t)
+		env.a.browser.byMode = true
+		l, cell := liveTab.ml, lw.cell
+		env.a.closeBrowserTab(liveTab.id)
+		check(t, env, l, lw, cell)
+		if shown := env.a.browserShownTabs(); len(shown) != 1 || shown[0].ml != l || env.a.browserTabByID(hg.id) == nil {
+			t.Fatalf("the bar shows %d tabs", len(shown))
+		}
+	})
 	t.Run("tabs turned off", func(t *testing.T) {
 		env, _, _, lw := open(t)
 		a, cell := env.a, lw.cell

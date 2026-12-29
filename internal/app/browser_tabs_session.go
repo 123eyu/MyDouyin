@@ -1650,10 +1650,14 @@ func (a *app) openNewBrowserTab() *browserTab {
 	if !a.browser.on {
 		a.setBrowserMode(true)
 	}
+	mode := a.mode
+	if a.browserActiveIsNewTab() { // which may be of another mode than the last shown
+		mode = a.browserActiveTab().mode
+	}
 	tab := &browserTab{
 		id:        a.nextBrowserTabID(),
 		kind:      browserTabNew,
-		mode:      a.mode,
+		mode:      mode,
 		focusOmni: true,
 	}
 	a.insertBrowserTabAfterActive(tab)
@@ -1705,6 +1709,9 @@ func (a *app) openModeBrowserTab(m appMode, background bool) *browserTab {
 	if !background {
 		a.activateBrowserTab(tab.id)
 	} else {
+		if !slices.Contains(a.browserShownTabs(), tab) {
+			a.toast = "已在后台打开，切到" + a.modeAboutOf(m).short + "可以看到"
+		}
 		a.redraw()
 	}
 	return tab
@@ -1847,6 +1854,7 @@ func (a *app) closeBrowserTab(id uint64) {
 	} else if closing.kind == browserTabMode {
 		a.browserSuspendTabMedia(closing, true)
 	}
+	next := a.browserTabAfter(closing)
 	closingGroupID := closing.groupID
 	if closing.kind == browserTabMode {
 		closing.sleeping = false
@@ -1888,9 +1896,8 @@ func (a *app) closeBrowserTab(id uint64) {
 		return
 	}
 	if wasActive {
-		nextIdx := min(idx, len(a.browser.tabs)-1)
 		a.browser.activeID = 0
-		a.activateBrowserTab(a.browser.tabs[nextIdx].id)
+		a.activateBrowserTab(next.id)
 	} else {
 		if !a.browserHasModeTabs() {
 			a.sheet = nil
@@ -1926,29 +1933,28 @@ func (a *app) reopenClosedBrowserTab() *browserTab {
 }
 
 func (a *app) cycleBrowserTab(delta int) {
-	n := len(a.browser.tabs)
+	tabs := a.browserShownTabs()
+	n := len(tabs)
 	if n <= 1 {
 		return
 	}
-	idx := a.browserActiveIndex()
-	if idx < 0 {
-		idx = 0
-	}
+	idx := max(slices.Index(tabs, a.browserActiveTab()), 0)
 	next := ((idx+delta)%n + n) % n
-	a.activateBrowserTab(a.browser.tabs[next].id)
+	a.activateBrowserTab(tabs[next].id)
 }
 
 func (a *app) jumpBrowserTabIndex(i int) {
-	n := len(a.browser.tabs)
+	tabs := a.browserShownTabs()
+	n := len(tabs)
 	if n == 0 || i < 0 {
 		return
 	}
 	if i == 8 { // ⌘9 / Ctrl+9 selects the rightmost tab, matching browsers
-		a.activateBrowserTab(a.browser.tabs[n-1].id)
+		a.activateBrowserTab(tabs[n-1].id)
 		return
 	}
 	if i < n {
-		a.activateBrowserTab(a.browser.tabs[i].id)
+		a.activateBrowserTab(tabs[i].id)
 	}
 }
 
@@ -2791,7 +2797,7 @@ func (a *app) toggleMuteBrowserTab(id uint64) {
 
 func (a *app) closeOtherBrowserTabs(keepID uint64) {
 	var ids []uint64
-	for _, t := range a.browser.tabs {
+	for _, t := range a.browserTabsBeside(a.browserTabByID(keepID)) {
 		if t != nil && t.id != keepID && !t.pinned {
 			ids = append(ids, t.id)
 		}
@@ -2804,7 +2810,7 @@ func (a *app) closeOtherBrowserTabs(keepID uint64) {
 func (a *app) closeBrowserTabsToRight(id uint64) {
 	seen := false
 	var ids []uint64
-	for _, t := range a.browser.tabs {
+	for _, t := range a.browserTabsBeside(a.browserTabByID(id)) {
 		if t == nil {
 			continue
 		}
@@ -3242,6 +3248,10 @@ func (a *app) browserHandleModeSwitch(next appMode, returning bool) bool {
 		return true
 	}
 	if next == modeTikTok && a.tt == nil && a.ensureTikTokClient() == nil {
+		return true
+	}
+	if a.browser.byMode && cur.kind == browserTabMode && cur.mode != next {
+		a.browserShowMode(next)
 		return true
 	}
 	if a.bookOverlap && (cur.mode == modeXimalaya || cur.mode == modeFanqie) && a.browserTabPlaying(cur) {

@@ -2229,7 +2229,11 @@ func (a *app) card(c *ui.Context, p *page, i int, s *slot, viewport ui.Element) 
 		a.hoverPick(c, p, i)
 	}
 	if b.Clicked() && !a.browserHandleCardClick(b, openInTab) {
-		a.play(p, i)
+		if a.browserVideoTabs() {
+			a.browserOpenShortListTab(p.title, p.list, i)
+		} else {
+			a.play(p, i)
+		}
 	}
 	return b
 }
@@ -2279,7 +2283,11 @@ func (a *app) bigCard(c *ui.Context, p *page, s *slot, width, height float32, vi
 		a.hoverPick(c, p, 0)
 	}
 	if b.Clicked() && !a.browserHandleCardClick(b, openInTab) {
-		a.play(p, 0)
+		if a.browserVideoTabs() {
+			a.browserOpenShortListTab(p.title, p.list, 0)
+		} else {
+			a.play(p, 0)
+		}
 	}
 }
 

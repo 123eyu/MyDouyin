@@ -620,7 +620,7 @@ func (a *app) ytShelfCard(c *ui.Context, y *ytApp, v yt.Video, w float32, portra
 		if mainBtn.Hovered() {
 			a.ytNoteCardHover(c, v)
 		}
-		if mainBtn.Clicked() && !a.browserHandleCardClick(mainBtn, openInTab) {
+		if mainBtn.Clicked() && !a.browserHandleVideoClick(mainBtn, openInTab) {
 			a.ytOpenVideo(v)
 		}
 	})
@@ -1130,7 +1130,7 @@ func (a *app) ytVideoCard(c *ui.Context, y *ytApp, v yt.Video) ui.Element {
 		if mainBtn.Hovered() {
 			a.ytNoteCardHover(c, v)
 		}
-		if mainBtn.Clicked() && !a.browserHandleCardClick(mainBtn, openInTab) {
+		if mainBtn.Clicked() && !a.browserHandleVideoClick(mainBtn, openInTab) {
 			a.ytOpenVideo(v)
 		}
 
