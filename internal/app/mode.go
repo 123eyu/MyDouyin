@@ -1637,6 +1637,9 @@ func (a *app) suspendMode(m appMode) {
 		a.xmSuspend()
 	default:
 		if m.isPlugin() {
+			if m == a.mode { // as 红果's
+				a.setPip(false)
+			}
 			a.pluginSuspend(a.resolvePluginID(m))
 		}
 	}

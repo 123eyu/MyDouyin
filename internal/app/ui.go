@@ -3706,7 +3706,7 @@ func (a *app) pipIndicator() *indicator {
 }
 
 // pipView is 小窗: the current video alone, 红果's episode (#150) or B 站's
-// video, 番剧 or live room (#297), which
+// video, 番剧 or live room (#297) or a plugin's video (#1768), which
 // drags the window, with its bullet comments as the main window would show
 // them. Under the pointer the progress, the previous and next video or
 // episode, a play button, 回到主窗口 and a close one, which pauses as it
@@ -3738,6 +3738,12 @@ func (a *app) pipView(c *ui.Context) {
 	case a.biliLivePlaying() && a.bili.live != nil:
 		lp = a.bili.live
 	}
+	// A plugin's video (#1768), which plays on under a page opened over it.
+	var pl *pluginPlayer
+	pp := a.activePlugin()
+	if pp != nil {
+		pl = pp.player
+	}
 	// MyLive's cell, the wheel and ↑/↓ going through the cells playing.
 	ls, lcell := a.livePipCell()
 	toggle := a.toggle
@@ -3748,6 +3754,8 @@ func (a *app) pipView(c *ui.Context) {
 		toggle = a.biliTogglePlay
 	case lp != nil:
 		toggle = a.biliToggleLivePlay
+	case pl != nil:
+		toggle = a.pluginTogglePlay
 	case lcell != nil:
 		toggle = func() { a.liveToggleCellPlay(ls) }
 	}
@@ -3794,7 +3802,7 @@ func (a *app) pipView(c *ui.Context) {
 				a.liveNudgeCellVolume(ls, delta)
 			case bp != nil && bp.owner != nil:
 				bp.owner.nudgeVolume(delta)
-			case s != nil || hp != nil || bp != nil || lp != nil:
+			case s != nil || hp != nil || bp != nil || lp != nil || pl != nil:
 				a.nudgeVolume(delta)
 			default:
 				return false
@@ -3902,6 +3910,36 @@ func (a *app) pipView(c *ui.Context) {
 			fly = func(w, h float32, late time.Duration) ([]dmFlying, time.Duration) {
 				return a.biliLiveFly(lp, w, h, late, dmPointer{})
 			}
+		case pl != nil:
+			paused, title = pl.paused, pluginPipTitle(pl)
+			if pl.pl.vp != nil {
+				a.pipVideo.video(c, pl.pl.vp, false, ui.Element{}, 0).Fill().Fit(ui.Contain)
+				a.fitPip(pl.pl.vp.Size())
+			}
+			if !videoPictureReady(pl.pl.vp) {
+				if bmp := pluginStagePosterBitmap(pp, pl, pluginFirstNonEmpty(pl.detail.Card.PosterURL, pl.card.PosterURL)); bmp != nil {
+					ui.Image(c, bmp).Absolute().Top(0).Left(0).Right(0).Bottom(0).Fit(ui.Contain).Opacity(0.45).PassThrough()
+				}
+				waiting = onOff(pl.errMsg == "", "正在加载…", "视频暂时无法播放")
+			}
+			at, dur := pl.at(), pl.duration()
+			if !pl.isLive() {
+				progress = func() { a.pluginProgress(c, pp, pl, pl.currentPos(), dur) }
+			}
+			if canPrev, canNext = pl.canPrev(), pl.canNext(); canPrev || canNext {
+				step = func(d int) { a.pluginStepEpisodeFor(pp, d) }
+				prevLabel, nextLabel = "上一集", "下一集"
+			}
+			if pluginHasDanmaku(pp, pl) {
+				a.pluginFeedCommentDanmaku(pp, pl, dur)
+				fly = func(w, h float32, late time.Duration) ([]dmFlying, time.Duration) {
+					return a.pluginFly(pp, pl, w, h, late, dmPointer{})
+				}
+			}
+			a.pluginSubtitleOverlay(c, pp, pl, at, onOff(box.Hovered() || paused, float32(64), 12), box.Bounds(), box.Hovered() || paused)
+			if pl.pl.vp != nil && !paused { // the captions and the progress
+				c.After(250 * time.Millisecond)
+			}
 		case lcell != nil:
 			a.liveTick(nil) // as the stage does, which the minimized window builds none of
 			paused, title = lcell.paused, fmt.Sprintf("#%d %s", ls+1, lcell.displayTitle())
@@ -3979,6 +4017,8 @@ func (a *app) pipView(c *ui.Context) {
 			dmShown = !a.dmHidden(modeHongguo)
 		case bp != nil:
 			dmShown = !a.dmHidden(modeBili) && !a.clear
+		case pl != nil:
+			dmShown = !a.dmHidden(pp.mode())
 		case lcell == nil:
 			dmShown = a.dmShows(a.shortMode())
 		}
@@ -3987,7 +4027,7 @@ func (a *app) pipView(c *ui.Context) {
 				return fly(w, h, late)
 			})
 		}
-		canSpeed := hp != nil || bp != nil || shortVOD
+		canSpeed := hp != nil || bp != nil || shortVOD || pl != nil && !pl.isLive()
 		speedOpen := ui.Local(box, "pip-speed-open", func() bool { return false })
 		if canSpeed {
 			a.boostBadge(c)
