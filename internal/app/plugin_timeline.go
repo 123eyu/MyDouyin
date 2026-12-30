@@ -1293,11 +1293,12 @@ func (a *app) pluginTimelinePane(
 				return
 			}
 			ui.Row(c).Justify(ui.Center).Children(func() {
+				raised := pal.raised // by the time it is drawn pal may be another window's
 				ui.Column(c.Key(key+"-sheet")).Width(barW).Radius(18).
 					Shadow(0, 8, 28, -10, ui.RGBA(15, 23, 42, onOff(pal.dark, float32(0), 0.14))).
 					Draw(func(pt *ui.Painter, r ui.Rect) {
 						pt.Clip(r, 18, func() {
-							a.mainVideo.fillAround(pt, r, func() { pt.Fill(r, pal.raised, 0) })
+							a.mainVideo.fillAround(pt, r, func() { pt.Fill(r, raised, 0) })
 						})
 					}).
 					Children(func() { body(barW) })
