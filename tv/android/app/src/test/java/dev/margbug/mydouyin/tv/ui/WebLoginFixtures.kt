@@ -3,6 +3,7 @@ package dev.margbug.mydouyin.tv.ui
 import androidx.compose.runtime.MutableState
 import dev.margbug.mydouyin.tv.core.Mode
 import dev.margbug.mydouyin.tv.core.ModeInfo
+import dev.margbug.mydouyin.tv.core.QrLogin
 import dev.margbug.mydouyin.tv.core.WebLogin
 
 internal val douyinWebLogin = WebLogin(
@@ -38,7 +39,10 @@ internal fun AppViewModel.listWebLogins(
         Mode.RENREN to listOf(renrenWebLogin),
     ),
 ) {
-    val listed = modes.map { it.copy(webLogins = logins[it.id].orEmpty()) }
+    val listed = modes.map {
+        val qr = if (it.id == Mode.LIVE) listOf(QrLogin("huya", "虎牙扫码登录"), QrLogin("douyu", "斗鱼扫码登录")) else emptyList()
+        it.copy(webLogins = logins[it.id].orEmpty(), qrLogins = qr)
+    }
     val state = AppViewModel::class.java.getDeclaredField("modes\$delegate").apply { isAccessible = true }.get(this) as MutableState<List<ModeInfo>>
     state.value = listed + (logins.keys - listed.map { it.id }.toSet()).map { ModeInfo(it, isPlugin = true, webLogins = logins.getValue(it)) }
 }

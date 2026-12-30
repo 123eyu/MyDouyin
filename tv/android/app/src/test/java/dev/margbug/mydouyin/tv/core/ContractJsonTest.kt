@@ -76,11 +76,12 @@ class ContractJsonTest {
                     title = "网页登录", hint = "点右上角的「登录」", url = "https://notes.example/login",
                     domains = listOf("notes.example", "notes.test"), popupHosts = listOf("qq.com"),
                     sessionCookies = listOf("session"), requiredCookies = listOf("session", "csrf"), visitorSession = true,
-                    settleSec = 3, tokenJs = "localStorage.token", userAgent = "Notes/1.0", nativeUserAgent = true,
+                    settleSec = 3, tokenJs = "localStorage.token", userAgent = "Notes/1.0", nativeUserAgent = true, proxied = true,
                 ),
             ),
             fixture("pluginModeInfo", ModeInfo.serializer()).webLogins,
         )
+        assertEquals(listOf(QrLogin("main", "主站扫码登录")), fixture("pluginModeInfo", ModeInfo.serializer()).qrLogins)
         val modes = fixture("modesResponse", ModesResponse.serializer()).modes
         assertEquals(listOf(Mode.TVBOX, Mode.LIVE), modes.map { it.id })
 

@@ -106,6 +106,7 @@ import dev.margbug.mydouyin.tv.core.VerifyChallenge
 import dev.margbug.mydouyin.tv.core.WATCH_LATER_FOLDER
 import dev.margbug.mydouyin.tv.core.WebDavPatch
 import dev.margbug.mydouyin.tv.core.WebDavView
+import dev.margbug.mydouyin.tv.core.QrLogin
 import dev.margbug.mydouyin.tv.core.WebLogin
 import dev.margbug.mydouyin.tv.core.WebLoginSite
 import dev.margbug.mydouyin.tv.core.WebSession
@@ -1099,7 +1100,14 @@ internal fun SearchResponse.mergeSectionPage(sectionKey: String, next: SearchSec
 
 internal fun searchQueueFeedKey(query: String, sectionKey: String): String = "search:$sectionKey|$query"
 
-data class LoginUi(val mode: Mode, val start: Load<QrStart> = Load.Loading, val message: String = "", val retry: Boolean = false)
+data class LoginUi(
+    val mode: Mode,
+    val start: Load<QrStart> = Load.Loading,
+    val message: String = "",
+    val retry: Boolean = false,
+    /** Which of [ModeInfo.qrLogins] it is, null for a mode with a single one. */
+    val site: QrLogin? = null,
+)
 
 internal data class AiSearchUi(val mode: Mode, val prompt: String, val load: Load<AISearchResponse> = Load.Loading)
 
@@ -6840,19 +6848,19 @@ class AppViewModel internal constructor(
     fun accountName(m: Mode = mode): String = auth.modes[m.id]?.account.orEmpty()
 
     /**
-     * Signs in to [m]: on [page] when the user picked one, on its web login if [preferWeb] and it has just one, else by
+     * Signs in to [m]: on [page] or by [qr] when the user picked one, on its web login if [preferWeb] and it has just one, else by
      * QR code. A mode without one shows its ways to sign in, several web logins among them.
      */
-    internal fun startLogin(m: Mode = mode, preferWeb: Boolean = false, searchQuery: String? = null, page: WebLogin? = null) {
+    internal fun startLogin(m: Mode = mode, preferWeb: Boolean = false, searchQuery: String? = null, page: WebLogin? = null, qr: QrLogin? = null) {
         val c = client ?: return
         if (webLogin?.importing == true) return
-        val web = page ?: modeInfo(m).webLogins.singleOrNull()?.takeIf { preferWeb }
+        val web = page ?: modeInfo(m).webLogins.singleOrNull()?.takeIf { preferWeb && qr == null }
         if (web != null) {
             closeLogin()
             webLogin = WebLoginUi(m, web, searchQuery = searchQuery)
             return
         }
-        if (!modeSupportsQrLogin(m, modeInfo(m))) {
+        if (qr == null && !modeSupportsQrLogin(m, modeInfo(m))) {
             closeWebLogin()
             closeLogin()
             openPhoneRemote(m)
@@ -6863,10 +6871,10 @@ class AppViewModel internal constructor(
         closeWebLogin()
         closeLogin()
         addingAccount = adding
-        login = LoginUi(m)
+        login = LoginUi(m, site = qr)
         intent(UiIntent.OpenModal(ModalKind.LOGIN))
         loginJob = viewModelScope.launch {
-            val start = runCatching { c.qrStart(m) }.getOrElse {
+            val start = runCatching { c.qrStart(m, qr?.id) }.getOrElse {
                 if (it is CancellationException) throw it
                 login = login?.copy(start = Load.Failed(errorOf(it)))
                 return@launch

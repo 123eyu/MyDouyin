@@ -31,6 +31,8 @@ data class WebLogin(
      * native one is the worse of the two. 𝕏 signs in with the desktop one, and Reddit is shown the same.
      */
     val nativeUserAgent: Boolean = false,
+    /** Nothing to do here: the overseas proxy is set on every WebView of the app at once. */
+    val proxied: Boolean = false,
 ) {
     /** Whether the page tells by itself that the user has signed in. */
     val detectsLogin: Boolean get() = sessionCookies.isNotEmpty() || tokenJs.isNotEmpty()
@@ -78,6 +80,10 @@ data class WebLogin(
     private fun signedIn(jar: Map<String, WebAuthCookie>): Boolean =
         jar.isNotEmpty() && (sessionCookies.isEmpty() || sessionCookies.any { it in jar }) && requiredCookies.all { it in jar }
 }
+
+/** One of a mode's QR logins, for a mode with one per site: [id] is the site to start it with. */
+@Serializable
+data class QrLogin(val id: String = "", val title: String = "")
 
 /**
  * A login read from a [WebLogin] page. [key] is only what makes it that login, since the page rotates its other

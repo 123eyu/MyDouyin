@@ -299,15 +299,15 @@ private fun LoginMethodsContent(vm: AppViewModel, mode: Mode, close: (then: () -
             }
             PhoneText(if (signedIn) "重新登录" else "选择登录方式", style = PhoneTypography.label, color = tokens.textSecondary)
             PhoneSectionGroup {
-                // MyLive has a web login per platform, each a row of its own.
-                val rows = loginMethodsFor(mode, info, status).flatMap { method ->
-                    if (method == LoginMethod.WEB) info.webLogins.map { method to it } else listOf(method to null)
+                // MyLive has a QR and a web login per platform, each a row of its own.
+                val rows = info.qrLogins.map { Triple(LoginMethod.QR, null, it) } + loginMethodsFor(mode, info, status).flatMap { method ->
+                    if (method == LoginMethod.WEB) info.webLogins.map { Triple(method, it, null) } else listOf(Triple(method, null, null))
                 }
-                rows.forEachIndexed { i, (method, page) ->
+                rows.forEachIndexed { i, (method, page, qr) ->
                     Row(
                         Modifier.fillMaxWidth().clickable(role = Role.Button) {
                             when (method) {
-                                LoginMethod.QR -> close { vm.startLogin(mode) }
+                                LoginMethod.QR -> close { vm.startLogin(mode, qr = qr) }
                                 LoginMethod.WEB -> close { vm.startLogin(mode, page = page) }
                                 LoginMethod.COOKIE -> pasting = true
                                 LoginMethod.COMPANION -> close { vm.showPage(Page.COMPANION) }
@@ -326,7 +326,7 @@ private fun LoginMethodsContent(vm: AppViewModel, mode: Mode, close: (then: () -
                             null, Modifier.size(18.dp), tint = accent,
                         )
                         Column(Modifier.weight(1f)) {
-                            PhoneText(page?.title.orEmpty().ifEmpty { method.label }, style = PhoneTypography.label, maxLines = 1)
+                            PhoneText(qr?.title ?: page?.title.orEmpty().ifEmpty { method.label }, style = PhoneTypography.label, maxLines = 1)
                             PhoneText(method.hint, style = PhoneTypography.meta, color = tokens.textTertiary, maxLines = 1)
                         }
                         PhoneIcon(PhoneIcons.ChevronRight, null, Modifier.size(14.dp), tint = tokens.textTertiary)
@@ -414,7 +414,7 @@ internal fun PhoneLoginSheet(vm: AppViewModel) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            PhoneText("登录 ${info.label}", style = PhoneTypography.sheetTitle)
+            PhoneText(login.site?.title ?: "登录 ${info.label}", style = PhoneTypography.sheetTitle)
             if (pasting) {
                 CookieImportContent(vm, login.mode, accent, onBack = { pasting = false }, onDone = { sheet.dismiss(vm::closeLogin) })
                 return@Column
@@ -470,7 +470,7 @@ internal fun PhoneLoginSheet(vm: AppViewModel) {
                 color = if (login.retry) tokens.danger else tokens.textSecondary,
             )
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (login.retry || login.start is Load.Failed) PhonePrimaryButton("刷新二维码", { vm.startLogin(login.mode) }, accent = accent, height = 36.dp)
+                if (login.retry || login.start is Load.Failed) PhonePrimaryButton("刷新二维码", { vm.startLogin(login.mode, qr = login.site) }, accent = accent, height = 36.dp)
                 info.webLogins.forEach { page -> PhoneSecondaryButton(page.title.ifEmpty { "网页登录" }, { vm.startLogin(login.mode, page = page) }) }
                 if (LoginMethod.COOKIE in loginMethodsFor(login.mode, info, vm.auth.modes[login.mode.id])) PhoneSecondaryButton("粘贴 Cookie", { pasting = true })
                 PhoneSecondaryButton("桌面伴侣同步", { sheet.dismiss { vm.closeLogin(); vm.showPage(Page.COMPANION) } })

@@ -210,7 +210,9 @@ class CoreClient(
     suspend fun updateDownload(): TvDownload = get(v1("update", "download"))
     suspend fun cancelUpdateDownload(): TvDownload = send("DELETE", v1("update", "download"))
 
+    /** YouTube signs in by device code only here: Google lets no one sign in inside an Android WebView. */
     suspend fun modes(): List<ModeInfo> = get<ModesResponse>(v1("modes")).modes
+        .map { if (it.id == Mode.YOUTUBE) it.copy(webLogins = emptyList()) else it }
     suspend fun channels(mode: Mode): List<ChannelTab> = get<ChannelsResponse>(v1("modes", mode.id, "channels")).channels
 
     /** Every tab [mode] has, ones hidden in the core's settings too (#753). */
@@ -604,7 +606,9 @@ class CoreClient(
     // --- accounts ---
 
     suspend fun authStatus(): AuthStatus = get(v1("auth", "status"))
-    suspend fun qrStart(mode: Mode): QrStart = post(v1("auth", mode.id, "qr", "start"), emptyMap<String, String>())
+    /** [site] is one of the mode's [ModeInfo.qrLogins], null for a mode with a single QR login. */
+    suspend fun qrStart(mode: Mode, site: String? = null): QrStart =
+        post(v1("auth", mode.id, "qr", "start"), if (site == null) emptyMap() else mapOf("site" to site))
     suspend fun qrPoll(mode: Mode, sessionId: String): QrPoll =
         get(v1("auth", mode.id, "qr", "poll").addQueryParameter("sessionId", sessionId))
 

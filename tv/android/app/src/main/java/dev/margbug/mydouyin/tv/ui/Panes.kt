@@ -1628,6 +1628,7 @@ private fun LazyListScope.platformAccountSettingsItems(
                     if (st?.multiAccount == true) "切换 / 添加账号" else "管理",
                 ).joinToString(" · ")
                 !isTv && info.webLogins.size == 1 -> "未登录 · 网页登录"
+                info.qrLogins.isNotEmpty() -> "未登录 · 扫码 / 网页登录"
                 !modeSupportsQrLogin(m, info) && info.webLogins.isNotEmpty() -> "未登录 · 网页登录 / 手机导入"
                 !modeSupportsQrLogin(m, info) -> "未登录 · 手机导入 / 桌面伴侣"
                 isTv -> "未登录 · OK 扫码"

@@ -68,6 +68,7 @@ class WebLoginSheetTest {
         core.route = { req, body ->
             when (req.requestUrl!!.encodedPath) {
                 "/api/v1/modes/bili/channels" -> PhoneTestCore.json("""{"channels":[{"id":"home","title":"推荐","kind":"grid"}]}""")
+                "/api/v1/auth/live/qr/start" -> PhoneTestCore.json("""{"sessionId":"huya-1","qrUrl":"https://huya.example/1","expiresInSec":180}""")
                 "/api/v1/auth/xhs/import" ->
                     if ("visitor" in body) PhoneTestCore.json("""{"error":{"code":"bad_request","message":"是访客"}}""", 400)
                     else PhoneTestCore.json("""{"signedIn":true}""")
@@ -104,12 +105,24 @@ class WebLoginSheetTest {
         val vm = open()
         core.setState(vm, "auth", AuthStatus(mapOf("live" to AuthModeStatus(canImport = true))))
         compose.runMain { vm.startLogin(Mode.LIVE, preferWeb = true) }
-        val rows = listOf("虎牙网页登录", "斗鱼网页登录", LoginMethod.COOKIE.label, LoginMethod.COMPANION.label)
+        val rows = listOf("虎牙扫码登录", "斗鱼扫码登录", "虎牙网页登录", "斗鱼网页登录", LoginMethod.COOKIE.label, LoginMethod.COMPANION.label)
         val tops = rows.map { compose.onNodeWithText(it).getUnclippedBoundsInRoot().top }
         assertEquals(tops.sorted(), tops)
         compose.onNodeWithText("斗鱼网页登录").performClick()
         core.await { vm.webLogin != null }
         assertEquals(douyuWebLogin, vm.webLogin?.page)
+    }
+
+    @Test @Config(qualifiers = "w960dp-h540dp-land-xhdpi")
+    fun aTvSignsInToHuyaByItsOwnQrCode() {
+        val vm = open(isTv = true)
+        compose.runMain { vm.startLogin(Mode.LIVE) }
+        core.await { vm.phoneRemoteLoginMode == Mode.LIVE }
+        compose.onNodeWithText("虎牙扫码登录").performClick()
+        core.await { vm.login?.start is Load.Ready }
+        val starts = core.requests.filter { it.first.requestUrl!!.encodedPath == "/api/v1/auth/live/qr/start" }.map { it.second }
+        assertEquals(listOf("""{"site":"huya"}"""), starts)
+        assertNull(vm.phoneRemoteLoginMode)
     }
 
     @Test @Config(qualifiers = "w960dp-h540dp-land-xhdpi")
