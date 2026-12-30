@@ -13,7 +13,7 @@ import (
 	"douyin/internal/plugin"
 )
 
-// marketSources are Plugin Market indexes merged over the official one and
+// marketSources are Plugin Market indexes merged after the official one and
 // the settings' PluginMarketURLs. Tests point it at a local index.
 var marketSources []string
 
@@ -39,6 +39,7 @@ type MarketPlugin struct {
 	Capabilities     []string `json:"capabilities"`
 	Tags             []string `json:"tags"`
 	Official         bool     `json:"official,omitempty"`
+	SourceURL        string   `json:"sourceUrl,omitempty"` // the subscription it came from, none for the official market
 	IconURL          string   `json:"iconUrl,omitempty"`
 }
 
@@ -128,6 +129,7 @@ func toMarketPlugin(it plugin.MarketItem, inst plugin.Manifest, installed bool) 
 		Capabilities: append([]string{}, it.Capabilities...),
 		Tags:         append([]string{}, it.Tags...),
 		Official:     it.Official,
+		SourceURL:    it.SourceURL,
 		IconURL:      it.IconURL,
 	}
 	if !installed {
