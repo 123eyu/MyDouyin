@@ -1236,8 +1236,11 @@ func (a *app) hgTrackSeasonSubRow(c *ui.Context, h *hgApp, tab int, m hgSeasonMe
 			})
 			hgTag(c, seasonBadge, onOff(m.IsPrimary, pal.accent, pal.muted))
 			ui.Column(c).Gap(3).Grow(1).Shrink(1).MinWidth(0).Children(func() {
-				ui.Text(c, tl(hgFirstNonEmpty(s.Title, seasonBadge))).FontSize(13).FontWeight(boldWeight(600)).
-					TextColor(onOff(openBtn.Hovered(), pal.strong, pal.text)).SingleLine()
+				ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+					ui.Text(c, tl(hgFirstNonEmpty(s.Title, seasonBadge))).FontSize(13).FontWeight(boldWeight(600)).
+						TextColor(onOff(openBtn.Hovered(), pal.strong, pal.text)).SingleLine().Shrink(1).MinWidth(0)
+					h.producerLabel(c, e.SeriesID, 11.5)
+				})
 				ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
 					if tab == 0 {
 						if badge, tone := hgFavSourceBadge(e, showSource); badge != "" {
@@ -1666,6 +1669,7 @@ func (a *app) hgTrackWaterfallSeasonItem(c *ui.Context, h *hgApp, tab int, m hgS
 			if onlyHere {
 				ui.Text(c, tl("仅本机")).FontSize(10.5).TextColor(pal.faint).SingleLine()
 			}
+			h.producerLabel(c, e.SeriesID, 10.5)
 			a.hgOnlineLabel(c, h, e.SeriesID, 10.5)
 		})
 		ui.Row(c).FillWidth().Wrap().Gap(6).AlignItems(ui.Center).Children(func() {
