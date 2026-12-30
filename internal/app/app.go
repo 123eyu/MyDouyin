@@ -262,6 +262,8 @@ type page struct {
 	covered      coveredPage  // and its layout then (cover)
 	authorID     string       // an author's works, where is_top is meaningful
 	replays      bool         // this creator's 直播回放 grid
+	worksFind    string       // what is typed in an author's page's own search field
+	worksQuery   string       // the search of this author's works the page lists, "" for all of them (#1834)
 	dramas       *dyDramaList // creator or saved 短剧 poster list (#1236)
 	dramaMeta    *dy.Drama    // header metadata for a 短剧 episode list (#1236)
 	worksFeed    *sheetFeed   // TA的作品 or 合集 feed backing this page, for paging upward too (#567, #1821)
