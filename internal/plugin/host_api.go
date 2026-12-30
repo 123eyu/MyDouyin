@@ -72,13 +72,14 @@ type hostFeature struct {
 }
 
 var (
+	nativeClientPlatforms      = []string{PlatformDesktop, PlatformAndroid, PlatformAndroidTV, PlatformIOS}
 	desktopAndAndroidPlatforms = []string{PlatformDesktop, PlatformAndroid, PlatformAndroidTV}
 	desktopPlatforms           = []string{PlatformDesktop}
 )
 
 var hostFeatures = []hostFeature{
-	{name: FeaturePlayer, since: "0.3.40", platforms: desktopAndAndroidPlatforms, fallback: "iOS 和网页版按普通方式播放"},
-	{name: FeatureRelated, since: "0.3.40", platforms: desktopAndAndroidPlatforms, fallback: "iOS 和网页版不显示相关推荐"},
+	{name: FeaturePlayer, since: "0.3.40", platforms: nativeClientPlatforms, fallback: "网页版按普通方式播放"},
+	{name: FeatureRelated, since: "0.3.40", platforms: nativeClientPlatforms, fallback: "网页版不显示相关推荐"},
 	{name: FeatureMediaTransform, since: "0.3.41", platforms: allPlatforms},
 	{name: FeaturePosterTransform, since: "0.3.36", platforms: allPlatforms},
 	{name: FeatureToSimplified, since: "0.3.41", platforms: allPlatforms},

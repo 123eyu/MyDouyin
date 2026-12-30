@@ -32,7 +32,7 @@ export interface Manifest {
   /** 能力 home_preload.v1，桌面 0.3.22 起，仅桌面端。其他端滚动到页尾才加载下一页，homeFeed 仍要正常分页。 */
   homePreload?: boolean;
   layout?: "waterfall" | "feed" | "timeline" | "video";
-  /** 能力 player.v2，桌面 0.3.40 起，仅桌面端、安卓手机、安卓电视。iOS 和网页版按普通方式播放。 */
+  /** 能力 player.v2，桌面 0.3.40 起，仅桌面端、安卓手机、安卓电视、iOS。网页版按普通方式播放。 */
   player?: PlayerSpec;
   /** 封面宽高比，如 16:9、3:4、portrait。 */
   cardAspect?: string;
@@ -134,7 +134,7 @@ export interface WorkDetail {
   episode_progress_text?: string;
   variants?: SeasonVariant[];
   tags?: TagLink[];
-  /** 能力 work.related.v1，桌面 0.3.40 起，仅桌面端、安卓手机、安卓电视。iOS 和网页版不显示相关推荐。 */
+  /** 能力 work.related.v1，桌面 0.3.40 起，仅桌面端、安卓手机、安卓电视、iOS。网页版不显示相关推荐。 */
   related?: CatalogCard[];
   social?: NoteSocial;
 }

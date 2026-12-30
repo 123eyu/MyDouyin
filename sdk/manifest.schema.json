@@ -455,7 +455,7 @@
     },
     "player": {
       "$ref": "#/$defs/PlayerSpec",
-      "description": "能力 player.v2，桌面 0.3.40 起，仅桌面端、安卓手机、安卓电视。iOS 和网页版按普通方式播放。"
+      "description": "能力 player.v2，桌面 0.3.40 起，仅桌面端、安卓手机、安卓电视、iOS。网页版按普通方式播放。"
     },
     "requires": {
       "description": "缺了就不能运行的能力，不支持的端会拒绝安装。",

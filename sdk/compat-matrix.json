@@ -14,9 +14,10 @@
       "platforms": [
         "desktop",
         "android",
-        "android_tv"
+        "android_tv",
+        "ios"
       ],
-      "fallback": "iOS 和网页版按普通方式播放",
+      "fallback": "网页版按普通方式播放",
       "dynamic": false
     },
     {
@@ -25,9 +26,10 @@
       "platforms": [
         "desktop",
         "android",
-        "android_tv"
+        "android_tv",
+        "ios"
       ],
-      "fallback": "iOS 和网页版不显示相关推荐",
+      "fallback": "网页版不显示相关推荐",
       "dynamic": false
     },
     {

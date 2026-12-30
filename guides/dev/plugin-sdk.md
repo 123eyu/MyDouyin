@@ -485,8 +485,8 @@ export async function readChapter(bookId: string, itemId: string) {
 
 | 能力名 | 起始版本 | 桌面 | Android 手机 | Android TV | iOS | 网页版 | 不支持时 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `player.v2` | 0.3.40 | 有 | 有 | 有 | 无 | 无 | 按普通方式播放 |
-| `work.related.v1` | 0.3.40 | 有 | 有 | 有 | 无 | 无 | 不显示相关推荐 |
+| `player.v2` | 0.3.40 | 有 | 有 | 有 | 有 | 无 | 网页版按普通方式播放 |
+| `work.related.v1` | 0.3.40 | 有 | 有 | 有 | 有 | 无 | 网页版不显示相关推荐 |
 | `media_transform.v1` | 0.3.41 | 有 | 有 | 有 | 有 | 有 | |
 | `poster_transform.v1` | 0.3.36 | 有 | 有 | 有 | 有 | 有 | |
 | `to_simplified.v1` | 0.3.41 | 有 | 有 | 有 | 有 | 有 | |
@@ -499,7 +499,6 @@ export async function readChapter(bookId: string, itemId: string) {
 | `ui_slots.v1` | 0.3.30 | 有 | 无 | 无 | 无 | 无 | 忽略 `view`、`viewOptions` 和频道图标，按 `kind` 显示 |
 | `media.h5e` | 0.3.19 | 有 | 无 | 无 | 无 | 无 | 改用不加密的线路 |
 
-- 表中 iOS 的 `player.v2` 和 `work.related.v1` 写的是「无」，`host.supports()` 在 iOS 上也返回 `false`。但 iOS 客户端的代码已经读取清单里的 `player`，并显示 `related`。所以 `player` 和 `related` 直接写就行，不要用 `supports()` 决定要不要返回，也不要把这两个名字放进 `requires`，否则 iOS 会拒绝安装。
 - `media.h5e` 需要桌面窗口装载的解密器。终端命令里没有，所以写进 `requires` 的插件过不了命令行的 `verify` 和 `install`，应放在 `optionalFeatures`。
 - 降级的原则是数据完整、增强可选：先返回所有端都能用的内容，再附加增强字段。
 
