@@ -1161,6 +1161,7 @@ func (a *app) hgTrackGroupListCard(c *ui.Context, h *hgApp, tab int, g hgSeasonG
 							ui.Row(c).Gap(8).Shrink(0).AlignItems(ui.Center).Children(func() {
 								hgReleaseTag(c, h.groupRelease(g))
 								hgUpdateBadge(c, primary)
+								h.producerLabel(c, ps.ID, 12)
 							})
 						})
 						ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
@@ -1570,6 +1571,7 @@ func (a *app) hgTrackWaterfallCard(c *ui.Context, h *hgApp, tab int, g hgSeasonG
 				}
 			})
 
+			h.producerLabel(c, ps.ID, 11)
 			a.hgOnlineLabel(c, h, ps.ID, 10.5)
 
 			ui.Row(c).FillWidth().Wrap().Gap(6).AlignItems(ui.Center).Children(func() {
