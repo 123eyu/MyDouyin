@@ -1040,7 +1040,7 @@ private fun ShortBottomChrome(
     slides: PhotoSlides?,
     /** 界面显隐与防烧屏: whether and how strongly the rail, the caption, the pills and the progress show (#1032, #1120). */
     look: OverlayAppearance,
-    /** What a swipe that starts on the pills or the rail does (#1783). */
+    /** What a swipe that starts on the pills, the rail (#1783) or a word of the caption that opens something (#1844) does. */
     swipes: Modifier,
     /** A hold on the rail, with where it is in the window. */
     onRailHold: (Offset) -> Unit,
@@ -1107,7 +1107,7 @@ private fun ShortBottomChrome(
                     }
                 }
                 if (look.captionShown && drama) {
-                    DramaCaption(vm, session, card, Modifier.testTag(SHORT_CAPTION_TAG).alpha(look.captionAlpha))
+                    DramaCaption(vm, session, card, swipes, Modifier.testTag(SHORT_CAPTION_TAG).alpha(look.captionAlpha))
                 } else if (look.captionShown) {
                     Column(
                         Modifier.testTag(SHORT_CAPTION_TAG).alpha(look.captionAlpha),
@@ -1118,7 +1118,7 @@ private fun ShortBottomChrome(
                                 PhoneText(
                                     "@$author",
                                     Modifier.weight(1f, fill = false)
-                                        .then(if (canOpenCreator) Modifier.clickable(onClick = openPage) else Modifier),
+                                        .then(if (canOpenCreator) swipes.clickable(onClick = openPage) else Modifier),
                                     style = onVideo(PhoneTypography.label.copy(fontSize = 16.sp)),
                                     maxLines = 1,
                                 )
@@ -1129,15 +1129,15 @@ private fun ShortBottomChrome(
                             }
                         }
                         if (!vm.modeInfo(session.source).player.hidesTitle) {
-                            AutoTranslated(vm, session.source, session.title.ifBlank { card?.title.orEmpty() }, onVideo(PhoneTypography.meta)) { ExpandableCaption(it) }
+                            AutoTranslated(vm, session.source, session.title.ifBlank { card?.title.orEmpty() }, onVideo(PhoneTypography.meta), swipes) { ExpandableCaption(it, swipes) }
                         }
                         if (session.description.isNotBlank()) {
-                            ShortDescriptionExpandable(vm, session.sessionId, session.description)
+                            ShortDescriptionExpandable(vm, session.sessionId, session.description, swipes)
                         }
                         if (vm.settings.showAINotice && session.aiNotice.isNotEmpty()) {
                             PhoneText(session.aiNotice, style = onVideo(PhoneTypography.meta.copy(fontSize = 12.sp)).copy(color = Color(0xB8FFFFFF)), maxLines = 1)
                         }
-                        session.douyinMix?.let { MixBar(it) { host.openDrawer(ShortDrawerTab.MIX) } }
+                        session.douyinMix?.let { MixBar(it, swipes) { host.openDrawer(ShortDrawerTab.MIX) } }
                     }
                 }
             }
@@ -1210,20 +1210,20 @@ private fun ShortBottomChrome(
  * quiet line (#1122), then the synopsis.
  */
 @Composable
-private fun DramaCaption(vm: AppViewModel, session: PlaySession, card: MediaCard?, modifier: Modifier) {
+private fun DramaCaption(vm: AppViewModel, session: PlaySession, card: MediaCard?, swipes: Modifier, modifier: Modifier) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         val title = session.title.ifBlank { card?.title.orEmpty() }
         if (!vm.modeInfo(session.source).player.hidesTitle && title.isNotBlank()) {
             PhoneText(
                 "$title ›",
-                Modifier.testTag(SHORT_TITLE_TAG).clickable(onClickLabel = "详情", role = Role.Button, onClick = vm::openCurrentPlayerDetail),
+                swipes.testTag(SHORT_TITLE_TAG).clickable(onClickLabel = "详情", role = Role.Button, onClick = vm::openCurrentPlayerDetail),
                 style = onVideo(PhoneTypography.label.copy(fontSize = 17.sp, fontWeight = FontWeight.Bold)),
                 maxLines = 2,
             )
         }
         val meta = dramaMetaLine(session.drama)
         if (meta.isNotEmpty()) PhoneText(meta, style = onVideo(PhoneTypography.meta.copy(fontSize = 13.sp)).copy(color = Color(0xB8FFFFFF)), maxLines = 1)
-        ExpandableCaption((card?.extra?.get("abstract") as? JsonPrimitive)?.contentOrNull.orEmpty().ifBlank { session.description })
+        ExpandableCaption((card?.extra?.get("abstract") as? JsonPrimitive)?.contentOrNull.orEmpty().ifBlank { session.description }, swipes)
     }
 }
 
@@ -1240,13 +1240,13 @@ internal fun dramaMetaLine(drama: DramaInfo?): String {
 
 /** Expandable video description under the title for Bili vertical videos (#811). */
 @Composable
-private fun ShortDescriptionExpandable(vm: AppViewModel, sessionId: String, description: String) {
+private fun ShortDescriptionExpandable(vm: AppViewModel, sessionId: String, description: String, swipes: Modifier) {
     val context = LocalContext.current
     var open by rememberSaveable(sessionId) { mutableStateOf(false) }
     if (!open) {
         PhoneText(
             "简介 ▾",
-            Modifier
+            swipes
                 .clip(CircleShape)
                 .background(Color(0x55000000))
                 .clickable { open = true }
@@ -1265,7 +1265,7 @@ private fun ShortDescriptionExpandable(vm: AppViewModel, sessionId: String, desc
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             PhoneText(description, style = PhoneTypography.caption, color = Color(0xF0FFFFFF), maxLines = 10)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(swipes, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 PhoneText(
                     "全部复制",
                     Modifier

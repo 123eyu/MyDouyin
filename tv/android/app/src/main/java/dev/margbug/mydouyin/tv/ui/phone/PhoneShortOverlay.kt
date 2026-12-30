@@ -278,13 +278,13 @@ internal fun PhoneShortRail(
     }
 }
 
-/** The caption under the author: two lines with 展开 ⌄, the whole text with 收起 ⌃. */
+/** The caption under the author: two lines with 展开 ⌄, the whole text with 收起 ⌃, whose key takes [swipes] (#1844). */
 @Composable
-internal fun ExpandableCaption(text: String, modifier: Modifier = Modifier) {
+internal fun ExpandableCaption(text: String, swipes: Modifier) {
     if (text.isBlank()) return
     var expanded by remember(text) { mutableStateOf(false) }
     var overflows by remember(text) { mutableStateOf(false) }
-    Column(modifier) {
+    Column {
         androidx.compose.foundation.text.BasicText(
             text,
             style = onVideo(PhoneTypography.body.copy(fontSize = 14.5.sp, lineHeight = 20.sp)),
@@ -295,7 +295,7 @@ internal fun ExpandableCaption(text: String, modifier: Modifier = Modifier) {
         if (overflows || expanded) {
             PhoneText(
                 if (expanded) "收起 ⌃" else "展开 ⌄",
-                Modifier.padding(top = 2.dp).clickable(role = Role.Button) { expanded = !expanded },
+                swipes.padding(top = 2.dp).clickable(role = Role.Button) { expanded = !expanded },
                 style = onVideo(PhoneTypography.meta.copy(fontWeight = FontWeight.SemiBold)),
             )
         }

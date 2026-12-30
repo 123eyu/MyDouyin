@@ -6,6 +6,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
@@ -22,6 +23,7 @@ import kotlinx.serialization.encodeToString
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -30,7 +32,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowLooper
 
-/** #1783: a swipe that starts on 弹 / 锁 / 横屏, or on the rail, steps the feed as one on the picture does; a tap still clicks. */
+/** #1783, #1844: a swipe that starts on 弹 / 锁 / 横屏, on the rail or on the author steps the feed as one on the picture does; a tap still clicks. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w390dp-h844dp-port-xhdpi")
 class ShortPillSwipe1783Test {
@@ -38,7 +40,7 @@ class ShortPillSwipe1783Test {
     private val core = PhoneTestCore(compose)
     private val vms = mutableListOf<AppViewModel>()
 
-    private fun card(i: Int) = MediaCard(Mode.DOUYIN, "d$i", "抖音短片$i", author = "作者$i", aspect = Aspect.VERTICAL, isVertical = true, durationSec = 15)
+    private fun card(i: Int) = MediaCard(Mode.DOUYIN, "d$i", "抖音短片$i", author = "作者$i", authorId = "sec$i", aspect = Aspect.VERTICAL, isVertical = true, durationSec = 15)
 
     @Before fun setUp() {
         core.start()
@@ -95,6 +97,16 @@ class ShortPillSwipe1783Test {
         }
         assertFalse("弹 stays off", vm.settings.danmakuEnabled)
         compose.onNodeWithContentDescription("锁定屏幕").assertExists()
+    }
+
+    @Test fun aSwipeFromTheAuthorStepsTheFeedAndATapOpensTheirPage() {
+        val vm = open()
+        compose.onNodeWithText("@作者0").swipeUp()
+        core.await { vm.playbackQueue?.index == 1 && vm.playback.session?.id == "d1" }
+        compose.idleMain()
+        assertNull("the swipe opened no page", vm.creator)
+        compose.onNodeWithText("@作者1").performClick()
+        core.await { vm.creator?.authorId == "sec1" }
     }
 
     @Test fun aTapOnAPillClicksItAndNeverReachesThePicture() {
