@@ -91,7 +91,7 @@ var hostFeatures = []hostFeature{
 	{name: FeatureUserAgent, since: "0.3.38", platforms: allPlatforms},
 	{name: FeatureHomePreload, since: "0.3.22", platforms: desktopPlatforms, fallback: "其他端滚动到页尾才加载下一页，homeFeed 仍要正常分页"},
 	{name: FeatureUISlots, since: "0.3.30", platforms: desktopPlatforms, fallback: "其他端忽略频道的 view、viewOptions 和图标，按 kind 显示"},
-	{name: FeatureKit, since: "0.3.45", platforms: allPlatforms},
+	{name: FeatureKit, since: "0.3.46", platforms: allPlatforms},
 	// The desktop window installs the decryptor, so a terminal command has none.
 	{name: FeatureH5E, since: "0.3.19", platforms: desktopPlatforms, fallback: "其他端请改用不加密的线路", available: media.H5EAvailable},
 }
