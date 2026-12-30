@@ -208,7 +208,8 @@
           "sessionid",
           "sessionid_ss",
           "sid_tt"
-        ]
+        ],
+        "proxied": true
       }
     ],
     "ximalaya": [
@@ -222,6 +223,33 @@
           "1%26_token",
           "_token"
         ]
+      }
+    ],
+    "youtube": [
+      {
+        "title": "Google 网页登录",
+        "url": "https://accounts.google.com/ServiceLogin?service=youtube\u0026hl=zh-CN\u0026continue=https%3A%2F%2Fwww.youtube.com%2F",
+        "domains": [
+          "youtube.com"
+        ],
+        "popupHosts": [
+          "google.com",
+          "gstatic.com",
+          "google.com.hk",
+          "google.com.tw",
+          "google.com.sg",
+          "google.co.jp",
+          "google.co.kr",
+          "google.co.uk",
+          "google.de"
+        ],
+        "sessionCookies": [
+          "SAPISID",
+          "__Secure-3PAPISID"
+        ],
+        "settleSec": 2,
+        "nativeUserAgent": true,
+        "proxied": true
       }
     ]
   },
@@ -1144,6 +1172,16 @@
       }
     ]
   },
+  "liveQRLogins": [
+    {
+      "id": "huya",
+      "title": "虎牙扫码登录"
+    },
+    {
+      "id": "douyu",
+      "title": "斗鱼扫码登录"
+    }
+  ],
   "mediaCard": {
     "source": "bili",
     "id": "BV1xx411c7mD",
@@ -1469,7 +1507,14 @@
         "settleSec": 3,
         "tokenJs": "localStorage.token",
         "userAgent": "Notes/1.0",
-        "nativeUserAgent": true
+        "nativeUserAgent": true,
+        "proxied": true
+      }
+    ],
+    "qrLogins": [
+      {
+        "id": "main",
+        "title": "主站扫码登录"
       }
     ]
   },

@@ -25,14 +25,15 @@ func TestModesListTheirWebLogins(t *testing.T) {
 		ModeDouyin: {"douyin.com"}, ModeTikTok: {"tiktok.com"}, ModeFanqie: {"fanqienovel.com"}, ModeXimalaya: {"ximalaya.com"},
 		ModeBili: {"bilibili.com"}, ModeLive: {"huya.com", "douyu.com"}, ModeRenren: {"yichengwlkj.com"},
 		"twitter": {"x.com"}, "ins": {"instagram.com"}, "xhs": {"xiaohongshu.com"}, "zhihu": {"zhihu.com"}, "reddit": {"reddit.com"},
-		"weread": nil, "acfun": nil, ModeYouTube: nil, ModeHongguo: nil,
+		ModeYouTube: {"youtube.com"},
+		"weread":    nil, "acfun": nil, ModeHongguo: nil,
 	}
 	for m, sites := range want {
 		var got []string
 		for _, l := range c.modeMetaOf(m).WebLogins {
 			got = append(got, l.Domains[0])
 			u, err := url.Parse(l.URL)
-			if err != nil || u.Scheme != "https" || !strings.HasSuffix("."+u.Hostname(), "."+l.Domains[0]) {
+			if err != nil || u.Scheme != "https" || m != ModeYouTube && !strings.HasSuffix("."+u.Hostname(), "."+l.Domains[0]) {
 				t.Errorf("%s: %s is not on %s", m, l.URL, l.Domains[0])
 			}
 			if len(l.SessionCookies) == 0 && l.TokenJS == "" {

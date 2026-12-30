@@ -41,6 +41,8 @@ type WebLogin struct {
 	// NativeUserAgent asks for the system browser's, not a desktop one: Google
 	// signs no one in on a page whose browser is not the one it says.
 	NativeUserAgent bool `json:"nativeUserAgent,omitempty"`
+	// Proxied asks for the page to go through Settings.ProxyURL, where that is set.
+	Proxied bool `json:"proxied,omitempty"`
 }
 
 const topRightLogin = "向左滑动页面，点右上角的「登录」"
@@ -50,7 +52,14 @@ var qqAndWeibo = []string{"qq.com", "weibo.com"}
 // webLogins are the built-in modes' login pages. MyLive has one per platform.
 var webLogins = map[Mode][]WebLogin{
 	ModeDouyin: {{URL: "https://www.douyin.com/user/self", Domains: []string{"douyin.com"}, SessionCookies: []string{"sessionid"}}},
-	ModeTikTok: {{URL: "https://www.tiktok.com/login", Domains: []string{"tiktok.com"}, SessionCookies: []string{"sessionid", "sessionid_ss", "sid_tt"}}},
+	ModeTikTok: {{URL: "https://www.tiktok.com/login", Domains: []string{"tiktok.com"}, SessionCookies: []string{"sessionid", "sessionid_ss", "sid_tt"}, Proxied: true}},
+	ModeYouTube: {{
+		Title: "Google 网页登录", URL: "https://accounts.google.com/ServiceLogin?service=youtube&hl=zh-CN&continue=https%3A%2F%2Fwww.youtube.com%2F",
+		Domains: []string{"youtube.com"},
+		// Google signs in on the country's own domain too, on its way to YouTube.
+		PopupHosts:     []string{"google.com", "gstatic.com", "google.com.hk", "google.com.tw", "google.com.sg", "google.co.jp", "google.co.kr", "google.co.uk", "google.de"},
+		SessionCookies: []string{"SAPISID", "__Secure-3PAPISID"}, SettleSec: 2, NativeUserAgent: true, Proxied: true,
+	}},
 	ModeFanqie: {{
 		URL: "https://fanqienovel.com/main/writer/login", Domains: []string{"fanqienovel.com"},
 		SessionCookies: []string{"sessionid", "sessionid_ss", "sid_tt", "sid_guard", "sid_ucp_v1", "ssid_ucp_v1", "tt_sessionid", "uid_tt", "uid_tt_ss"},
@@ -90,7 +99,7 @@ var signInWays = map[Mode]AuthState{
 	ModeTikTok:   {CanImport: true},
 	ModeHongguo:  {CanQR: true},
 	ModeBili:     {CanQR: true, CanImport: true, MultiAccount: true},
-	ModeYouTube:  {CanQR: true, MultiAccount: true},
+	ModeYouTube:  {CanQR: true, CanImport: true, MultiAccount: true},
 	ModeRenren:   {CanQR: true, CanImport: true},
 	ModeLive:     {CanImport: true},
 	ModeFanqie:   {CanImport: true},
@@ -153,5 +162,6 @@ func pluginWebLogins(m plugin.Manifest) []WebLogin {
 		URL: login, Domains: domains, PopupHosts: m.ExtraPopupHosts(),
 		SessionCookies: spec.SessionCookies, RequiredCookies: spec.RequiredCookies, VisitorSession: spec.VisitorSession,
 		UserAgent: m.Network.UserAgent, NativeUserAgent: spec.NativeUserAgent,
+		Proxied: strings.EqualFold(strings.TrimSpace(m.Network.ProxyPolicy), "proxy"),
 	}}
 }

@@ -1402,6 +1402,13 @@ func (c *Core) qrStart(r *http.Request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	var body struct {
+		Site string `json:"site"` // one of the mode's QRLogins
+	}
+	_ = json.NewDecoder(io.LimitReader(r.Body, 1<<10)).Decode(&body)
+	if s, ok := a.(siteQRStarter); ok && body.Site != "" {
+		return s.QRStartSite(r.Context(), body.Site)
+	}
 	return a.QRStart(r.Context())
 }
 

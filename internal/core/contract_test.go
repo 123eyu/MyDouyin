@@ -132,6 +132,7 @@ func contractFixtures() map[string]any {
 			NeedsProxy:  false,
 		},
 		"builtinWebLogins": webLogins,
+		"liveQRLogins":     qrLogins[ModeLive],
 		"modesResponse": map[string]any{
 			"modes": []ModeInfo{
 				{
@@ -166,8 +167,9 @@ func contractFixtures() map[string]any {
 				Title: "网页登录", Hint: "点右上角的「登录」", URL: "https://notes.example/login",
 				Domains: []string{"notes.example", "notes.test"}, PopupHosts: []string{"qq.com"},
 				SessionCookies: []string{"session"}, RequiredCookies: []string{"session", "csrf"}, VisitorSession: true, SettleSec: 3,
-				TokenJS: "localStorage.token", UserAgent: "Notes/1.0", NativeUserAgent: true,
+				TokenJS: "localStorage.token", UserAgent: "Notes/1.0", NativeUserAgent: true, Proxied: true,
 			}},
+			QRLogins: []QRLogin{{ID: "main", Title: "主站扫码登录"}},
 		},
 		"mediaCard": card,
 		"channelsResponse": map[string]any{

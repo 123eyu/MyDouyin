@@ -30,6 +30,7 @@ import (
 	"douyin/internal/plugin"
 	"douyin/internal/securestore"
 	"douyin/internal/tvbox"
+	"douyin/internal/yt"
 )
 
 // Config is startCore's configJson.
@@ -726,7 +727,7 @@ func (c *Core) modeMetaOf(m Mode) ModeInfo {
 		return pluginModeInfo(pm)
 	}
 	info := modeMeta[m]
-	info.WebLogins = webLogins[m]
+	info.WebLogins, info.QRLogins = webLogins[m], qrLogins[m]
 	return info
 }
 
@@ -806,7 +807,11 @@ func (c *Core) signInMode(m Mode) adapter {
 	if !ok {
 		return nil
 	}
-	if _, err := os.Stat(filepath.Join(filepath.Dir(c.env.profileDir), filepath.FromSlash(f))); err != nil {
+	saved := func(f string) bool {
+		_, err := os.Stat(filepath.Join(filepath.Dir(c.env.profileDir), filepath.FromSlash(f)))
+		return err == nil
+	}
+	if !saved(f) && (m != ModeYouTube || !saved("Douyin/"+yt.WebCookieFile)) {
 		return nil
 	}
 	a, _ := c.modeLocked(m)
