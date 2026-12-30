@@ -135,6 +135,7 @@ type settings struct {
 	HGWheelAction         string        `json:"hgWheelAction,omitempty"`         // "volume" or "episode" (default)
 	HGNextSeason          *bool         `json:"hgNextSeason,omitempty"`          // nil or true: a season's last episode goes on to the next season's first (#189)
 	HGSourceReader        bool          `json:"hgSourceReader,omitempty"`        // Media Engine here rejected 红果's HEVC (#52)
+	HGSoftDecode          bool          `json:"hgSoftDecode,omitempty"`          // Windows 红果软件解码 (#1869)
 	HGOneEngine           *bool         `json:"hgOneEngine,omitempty"`            // 单解码引擎 as chosen here; nil, as the GPU needs (#1561)
 	HGDenseGrid           bool          `json:"hgDenseGrid,omitempty"`           // 红果's series grids show smaller cards, more to a screen (#199)
 	HGTrackWaterfall      bool          `json:"hgTrackWaterfall,omitempty"`      // 红果追剧/最近观看/预约瀑布流视图 (#509)
@@ -504,6 +505,7 @@ func (s settings) equal(other settings) bool {
 		s.HGWheelAction == other.HGWheelAction &&
 		eqBoolPtr(s.HGNextSeason, other.HGNextSeason, true) &&
 		s.HGSourceReader == other.HGSourceReader &&
+		s.HGSoftDecode == other.HGSoftDecode &&
 		(s.HGOneEngine == nil) == (other.HGOneEngine == nil) && eqBoolPtr(s.HGOneEngine, other.HGOneEngine, false) &&
 		s.HGDenseGrid == other.HGDenseGrid &&
 		s.HGTrackWaterfall == other.HGTrackWaterfall &&
@@ -1048,6 +1050,7 @@ func (a *app) applySettings(s settings, load bool, file string) {
 	a.hgWheelVolume = s.HGWheelAction == "volume"
 	a.hgNextSeasonOff = s.HGNextSeason != nil && !*s.HGNextSeason
 	a.hgSourceReader = s.HGSourceReader
+	a.hgSoftDecode = s.HGSoftDecode
 	a.hgOneEngineSet = s.HGOneEngine
 	a.hgDenseGrid = s.HGDenseGrid
 	if s.HGNewKind < 0 || s.HGNewKind > int(hgNewKindComic) {
@@ -1507,6 +1510,7 @@ func (a *app) current() settings {
 		HGWheelAction:         onOff(a.hgWheelVolume, "volume", "episode"),
 		HGNextSeason:          nextSeason,
 		HGSourceReader:        a.hgSourceReader,
+		HGSoftDecode:          a.hgSoftDecode,
 		HGOneEngine:           a.hgOneEngineSet,
 		HGDenseGrid:           a.hgDenseGrid,
 		HGTrackWaterfall:      a.hgTrackWaterfallValue(),
@@ -2063,6 +2067,8 @@ func (a *app) keyNote(id keyActionID) string {
 		return onOff(a.globalMuteErr != "", a.globalMuteErr, globalMuteKeyNote)
 	case actAppMute:
 		return appMuteKeyNote
+	case actRelaunch:
+		return relaunchNote
 	case actBrowserNextTab, actBrowserPrevTab:
 		return "右侧面板显示标签时，与右侧面板切换标签页相同的键归面板"
 	case actModeGroup1, actModeGroup2, actModeGroup3, actModeGroup4, actModeGroup5, actModeGroup6:
@@ -3043,6 +3049,11 @@ func (a *app) settingsModeSection(s *settingsUI, m appMode, isCurrent, collapsib
 				ui.Switch(c.Key("hgDenseGrid"), &a.hgDenseGrid).Label(tl("紧凑海报网格开关"))
 			})
 			if a.hgOpenAhead { // Windows
+				s.row("红果软件解码", "画面卡住、花屏或绿屏而声音正常时可开启：改用 CPU 解码，更费电，起播会慢一点。从下一集起生效", func() {
+					if ui.Switch(c.Key("hgSoftDecode"), &a.hgSoftDecode).Label(tl("红果软件解码开关")).Changed() && a.hg != nil && a.hg.player != nil {
+						a.hg.player.closeAhead() // opened the other way
+					}
+				})
 				s.row("单解码引擎", "播放快结束时卡死可开启：不再提前打开下一集，切集会慢一点，悬停封面预览也会停用。较旧的核显默认开启", func() {
 					on := a.oneEngine()
 					if ui.Switch(c.Key("hgOneEngine"), &on).Label(tl("红果单解码引擎开关")).Changed() {
@@ -4789,6 +4800,11 @@ func (a *app) updateRows(c *ui.Context, row func(string, string, func())) {
 		version = "版本 " + v
 	}
 	diag := func() {
+		row("重启并接着播放", relaunchNote+"。可在「快捷键」里给它设一个键", func() {
+			if ui.Button(c.Key("relaunch-here"), tl("重启 MyDouyin")).Clicked() {
+				a.relaunch()
+			}
+		})
 		row("诊断信息", "反馈问题时附上：版本、系统、显卡、最近的日志和闪退记录", func() {
 			ui.Row(c).Gap(8).Children(func() {
 				if ui.Button(c.Key("diag-folder"), tl("打开文件夹")).Clicked() {
@@ -4857,7 +4873,7 @@ func (a *app) updateRows(c *ui.Context, row func(string, string, func())) {
 			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 				checkBtn()
 				if ui.Button(c.Key("relaunch"), tl("立即重启")).Clicked() {
-					a.relaunchUpdated()
+					a.relaunch()
 				}
 			})
 			return

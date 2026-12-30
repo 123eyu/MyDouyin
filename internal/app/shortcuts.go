@@ -198,6 +198,7 @@ const (
 	actZoomOut
 	actZoomReset
 	actOpenSettings
+	actRelaunch
 	actCount
 	actNone keyActionID = -1
 )
@@ -436,6 +437,8 @@ var keyActions = [actCount]keyAction{
 	actZoomOut:        {"zoomOut", scopeWindow, "缩小界面", []keyCombo{{ui.Cmd, ui.KeyMinus}}, nil},
 	actZoomReset:      {"zoomReset", scopeWindow, "还原界面缩放", []keyCombo{{ui.Cmd, ui.Key0}}, nil},
 	actOpenSettings:   {"openSettings", scopeWindow, "打开设置", []keyCombo{{ui.Cmd, ui.KeyComma}}, nil}, // #1576
+	// #1869: none by default, so that no slip restarts the app.
+	actRelaunch: {"relaunch", scopeWindow, "重启并接着播放", nil, nil},
 }
 
 var modeGroupActionIDs = [...]keyActionID{
@@ -509,7 +512,7 @@ var keyGroups = []struct {
 	{"窗口", nil, []keyActionID{
 		actModeGroup1, actModeGroup2, actModeGroup3, actModeGroup4, actModeGroup5, actModeGroup6,
 		actWindowPin, actSeeThroughDown, actSeeThroughUp, actZoomIn, actZoomOut, actZoomReset,
-		actOpenSettings, actCycleMode, actFocusSearch, actSplit, actNavBack, actNavForward, actPanelTabNext, actPanelTabPrev, actAppMute, actBoss, actStealth, actPipThrough, actGlobalPlay, actGlobalMute,
+		actOpenSettings, actRelaunch, actCycleMode, actFocusSearch, actSplit, actNavBack, actNavForward, actPanelTabNext, actPanelTabPrev, actAppMute, actBoss, actStealth, actPipThrough, actGlobalPlay, actGlobalMute,
 	}},
 	// ⌘[ ⌘] are B 站's 返回 on macOS too: 页面后退 / 前进 take other keys for the
 	// same history. An action given ⌘[ or ⌘] has it instead (#1649).
@@ -1519,23 +1522,28 @@ func (a *app) windowZoomKeys(c *ui.Context, redraw bool) {
 	register(actZoomReset, 0)
 }
 
-// openSettingsKeys opens 设置 as its button does (#1576). While it or another
-// dialog shows, the key does nothing. In a text field only a key held with
-// Ctrl, Alt or ⌘ works, so that one bound to a letter still types it.
+// openSettingsKeys opens 设置 (#1576) and restarts the app (#1869) as their
+// buttons do. While 设置 or another dialog shows, the keys do nothing. In a
+// text field only a key held with Ctrl, Alt or ⌘ works, so that one bound to
+// a letter still types it.
 func (a *app) openSettingsKeys(c *ui.Context, modalOpen, textFocused bool) {
 	if modalOpen {
 		return
 	}
-	for _, k := range a.bound(actOpenSettings).combos {
-		if textFocused && k.mods&(ui.Ctrl|ui.Alt|ui.Super) == 0 {
-			continue
-		}
-		c.OnWindowShortcut(k.mods, k.key, func() {
-			if !c.ShortcutRepeated() {
-				a.settingsOpen = true
+	register := func(id keyActionID, run func()) {
+		for _, k := range a.bound(id).combos {
+			if textFocused && k.mods&(ui.Ctrl|ui.Alt|ui.Super) == 0 {
+				continue
 			}
-		})
+			c.OnWindowShortcut(k.mods, k.key, func() {
+				if !c.ShortcutRepeated() {
+					run()
+				}
+			})
+		}
 	}
+	register(actOpenSettings, func() { a.settingsOpen = true })
+	register(actRelaunch, a.relaunch)
 }
 
 func (a *app) quickOpenMode(mode appMode) {

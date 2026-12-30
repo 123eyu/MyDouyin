@@ -965,7 +965,7 @@ type app struct {
 	refreshSavesProgress bool       // refresh snapshots can be restored by browser back (#1181)
 	escapeRefresh        bool       // Esc at an exhausted root refreshes it (#1182)
 	defaultVideoPanel    string     // default panel for newly opened videos (#1185)
-	hubLast              hub.Item   // the item recorded last, which a relaunch for an update opens again (#131)
+	hubLast              hub.Item   // the item recorded last, which a relaunch opens again (#131)
 
 	mouseGestures                 bool         // 鼠标手势 (#1130)
 	mouseSideNavigation           bool         // 鼠标侧键作为浏览器前进 / 后退 (#1180)
@@ -1087,6 +1087,7 @@ type app struct {
 	hgWheelVolume        bool   // Alt reverses the picture's wheel action
 	hgNextSeasonOff      bool   // a season's last episode ends there, not on the next season's first (#189)
 	hgSourceReader       bool   // Media Engine here rejected 红果's HEVC: open episodes with Source Reader (#52)
+	hgSoftDecode         bool   // 红果软件解码: open episodes with Source Reader, as chosen in 设置 (#1869)
 	hgOpenAhead          bool   // open the next episode before this one ends, on Windows, where opening takes long (#1381)
 	hgOneEngine          bool   // the GPU's driver hangs with a second Media Engine open beside the one playing (#1442, #1561)
 	hgOneEngineSet       *bool  // 单解码引擎 as chosen in 设置, nil for as hgOneEngine (#1561)
