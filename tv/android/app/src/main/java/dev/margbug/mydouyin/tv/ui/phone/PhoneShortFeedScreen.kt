@@ -319,7 +319,7 @@ private fun embeddedStageSlots(vm: AppViewModel): ShortStageSlots = remember(vm)
             Box(modifier, contentAlignment = layout.alignment) {
                 val sized = layout.stageSize?.let { Modifier.padding(top = layout.topPadding).size(it) } ?: Modifier.fillMaxSize()
                 TouchPlayerSurface(pb, sized, layout.mode)
-                if (!pb.renderedFirstFrame && coverUrl.isNotBlank()) Cover(coverUrl, sized, contentScale = layout.coverScale)
+                if (!pb.renderedFirstFrame && coverUrl.isNotBlank()) Cover(coverUrl, sized, contentScale = layout.coverScale, placeholder = Color.Black)
                 val headerHidden = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE && vm.cleanScreenChromeHidden
                 // A tablet's sidebar layout has its tabs above the feed, not over it.
                 val headerOver = LocalTouchLayout.current == TouchLayout.Phone && !headerHidden
@@ -497,7 +497,7 @@ private fun ShortFeedContent(vm: AppViewModel, host: ShortFeedHost, slots: Short
         val orientation by VideoOrientationStore.remember()
         val layout = resolveTouchStageLayout(vm.playingVideoScale.forVideo(pb.isLandscapeVideo), maxWidth, maxHeight, orientation.shownAspect(pb.videoAspect), topSafeInset)
         if (!portrait && !layout.fillsParent && !vm.settings.oledPureBlack && coverUrl.isNotEmpty()) {
-            Cover(coverUrl, Modifier.matchParentSize().blur(48.dp), alpha = 0.32f)
+            Cover(coverUrl, Modifier.matchParentSize().blur(48.dp), alpha = 0.32f, placeholder = Color.Black)
             Box(Modifier.matchParentSize().background(Color(0x66000000)))
         }
         if (slide.moving && page != null) {
@@ -515,7 +515,8 @@ private fun ShortFeedContent(vm: AppViewModel, host: ShortFeedHost, slots: Short
                 ) {
                     if (neighbor is MediaCard) {
                         val scale = vm.shortVideoScale(neighbor.source).forVideo(PlaybackController.expectedAspectFor(neighbor) > 1f)
-                        Cover(coverOf(neighbor), Modifier.fillMaxSize(), contentScale = scale.coverContentScale())
+                        // The stage is black in the light theme too, whose own placeholder is near white (#1881).
+                        Cover(coverOf(neighbor), Modifier.fillMaxSize(), contentScale = scale.coverContentScale(), placeholder = Color.Black)
                     } else {
                         EpisodeSlideCard(coverUrl, at + 1, loading = false, modifier = Modifier.fillMaxSize())
                     }
