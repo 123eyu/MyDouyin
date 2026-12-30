@@ -1325,24 +1325,7 @@ func (a *app) hgDetailView(c *ui.Context, h *hgApp, p *hgPage) {
 				// Clickable author pill -> expandable 同作者其他剧集 (#1268)
 				a.hgDetailAuthorPill(c, h, p)
 
-				// Clickable actor pills -> hgPagePerson
-				if len(s.Actors) > 0 {
-					ui.Row(c.Key("hg-detail-actors")).Wrap().Gap(6).AlignItems(ui.Center).Children(func() {
-						ui.Text(c, tl("主演")).FontSize(12).FontWeight(boldWeight(600)).TextColor(pal.faint)
-						for _, actor := range s.Actors {
-							ab := ui.ButtonBase(c.Key("actor:" + actor)).Height(26).PaddingX(10).Radius(13).Gap(4).
-								AlignItems(ui.Center).FocusRing(false).Label(tl("演员 " + actor))
-							ab.Background(onOff(ab.Hovered(), pal.pillHoverBg, pal.pillBg)).Border(1, pal.pillBorder)
-							ab.Children(func() {
-								ui.Icon(c, iconUser).Size(12, 12).TextColor(pal.muted)
-								ui.Text(c, tl(actor)).FontSize(12).TextColor(pal.text).SingleLine()
-							})
-							if ab.Clicked() {
-								a.hgOpenPerson("", actor, "")
-							}
-						}
-					})
-				}
+				a.hgDetailCast(c, p)
 
 				if s.Abstract != "" {
 					ui.Text(c, tl(s.Abstract)).FontSize(13).TextColor(pal.muted).MaxLines(4)

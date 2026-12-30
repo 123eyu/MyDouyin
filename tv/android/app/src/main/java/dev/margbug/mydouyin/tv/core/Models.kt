@@ -421,6 +421,8 @@ data class Detail(
     val year: String = "",
     val area: String = "",
     val actors: List<String> = emptyList(),
+    /** 红果's whole cast, where [actors] has two of them (#1817). */
+    val cast: List<CastPerson> = emptyList(),
     val routes: List<Route> = emptyList(),
     val resumeRouteId: String = "",
     val resumeEpisodeIndex: Int = 0,
@@ -435,6 +437,10 @@ data class Detail(
     val sources: List<MediaSource> = emptyList(),
     val notice: String = "",
 )
+
+/** Someone who made a drama, whose works are the creator feed of [id] (internal/core CastPerson). */
+@Serializable
+data class CastPerson(val id: String, val name: String, val avatar: String = "", val role: String = "")
 
 /** A title on one of MyTV's sites; [id] is a card id. */
 @Serializable

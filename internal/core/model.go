@@ -169,6 +169,7 @@ type Detail struct {
 	Year               string         `json:"year"`
 	Area               string         `json:"area"`
 	Actors             []string       `json:"actors"`
+	Cast               []CastPerson   `json:"cast,omitempty"` // 红果's whole cast, where Actors has two of them (#1817)
 	Routes             []Route        `json:"routes"`
 	ResumeRouteID      string         `json:"resumeRouteId"`
 	ResumeEpisodeIndex int            `json:"resumeEpisodeIndex"`
@@ -182,6 +183,14 @@ type Detail struct {
 	// several of MyTV's sites have (#1411); Notice says why none of them opened.
 	Sources []MediaSource `json:"sources,omitempty"`
 	Notice  string        `json:"notice,omitempty"`
+}
+
+// CastPerson is someone who made a drama: author:<ID> is the feed of their works.
+type CastPerson struct {
+	ID     string `json:"id"`
+	Name   string `json:"name"`
+	Avatar string `json:"avatar,omitempty"`
+	Role   string `json:"role,omitempty"`
 }
 
 // MediaSource is a title on one site. Its ID is a card id: Detail opens it.

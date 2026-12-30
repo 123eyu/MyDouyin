@@ -353,6 +353,15 @@ type Person struct {
 	// EncryptedID is 红果's encrypted_celebrity_id (e.g. "#c8662_...") when the
 	// celebrity endpoints supplied one; empty for plain UGC accounts.
 	EncryptedID string
+	// Role is what the person did in the series SeriesCast was asked about, as
+	// "饰 李青" or 导演.
+	Role string
+}
+
+// CastLister is a Service that knows who made a series, beyond the two names
+// its detail gives (#1817).
+type CastLister interface {
+	SeriesCast(ctx context.Context, seriesID string, offset, count int) ([]Person, error)
 }
 
 type Page[T any] struct {
