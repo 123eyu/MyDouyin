@@ -819,6 +819,69 @@ func TestLiveHubPickedGridKeepsShape(t *testing.T) {
 	}
 }
 
+// #1872: nine rooms play side by side, and closing one leaves its pane
+// empty.
+func TestLiveHubNineGrid(t *testing.T) {
+	env := newMyLiveTestEnv(t)
+	a := env.a
+	a.switchMode(modeLive)
+	env.settle()
+	if err := env.tt.Click("3x3"); err != nil {
+		t.Fatal(err)
+	}
+	l := a.ml
+	for i := range liveMaxCells {
+		a.liveApplyDrop(liveDropSlot0+liveDropKind(i), liveChanDrag{Platform: livepkg.PlatformHuya, RoomID: fmt.Sprint(101 + i)})
+	}
+	env.settle()
+	if n := len(l.visibleRoomSlots()); n != liveMaxCells {
+		t.Fatalf("%d rooms show", n)
+	}
+	shot(t, env.tt, "3x3.png")
+	a.liveChatFor(8)
+	env.settle()
+	shot(t, env.tt, "3x3-chat.png")
+	a.liveChatFor(8)
+	env.tt.Key(0, ui.Key9)
+	env.settle()
+	if l.soloSlot != 8 || l.cells[8].pl.vp.(*fakeLiveVideoPlayer).isMuted() {
+		t.Fatal("9 did not solo the last pane")
+	}
+	a.liveCloseCell(4)
+	env.settle()
+	if l.layout != liveLayout3x3 || l.cells[4].hasRoom() || l.soloSlot != 8 {
+		t.Fatalf("after closing #5: layout %s solo %d", l.layout, l.soloSlot)
+	}
+	env.tt.SetSize(minWinW, minWinH)
+	defer setUILang(langChinese)
+	for _, lang := range []string{langChinese, langEnglish} {
+		setUILang(lang)
+		env.settle()
+		shot(t, env.tt, "3x3-narrow-"+lang+".png")
+		closes := 0
+		for _, info := range env.tt.AccessAll() {
+			if info.Name == tl("关闭画面") && info.Bounds.X+info.Bounds.W <= minWinW {
+				closes++
+			}
+		}
+		if closes != liveMaxCells-1 {
+			t.Fatalf("%s: %d panes can be closed in the smallest window", lang, closes)
+		}
+	}
+	for _, name := range []string{"选择宫格", "六宫格同看 (2x3)"} {
+		if err := env.tt.Click(tl(name)); err != nil {
+			t.Fatal(err)
+		}
+		env.settle()
+	}
+	if l.layout != liveLayout2x3 {
+		t.Fatalf("the menu left %s", l.layout)
+	}
+	a.liveChatFor(0)
+	env.settle()
+	shot(t, env.tt, "2x3-narrow.png")
+}
+
 func TestLiveHubCloseWhileNextRoomConnects(t *testing.T) {
 	t.Parallel()
 	env := newMyLiveTestEnv(t)
