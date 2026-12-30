@@ -266,6 +266,13 @@ struct CoreModeInfo: Codable, Sendable, Hashable {
     @Lenient var layout: String = ""
     @Lenient var player: CorePluginPlayer = CorePluginPlayer()
     @Lenient var webLogins: [CoreWebLogin] = []
+    /// A mode's QR logins when it has one per site (MyLive); `CoreAuthState.canQr` tells of the others'.
+    @Lenient var qrLogins: [CoreQRLogin] = []
+}
+
+struct CoreQRLogin: Codable, Sendable, Hashable {
+    @Lenient var id: String = ""
+    @Lenient var title: String = ""
 }
 
 /// A site's own login page the app can show, and what tells that someone signed in there
@@ -292,6 +299,8 @@ struct CoreWebLogin: Codable, Sendable, Hashable {
     @Lenient var userAgent: String = ""
     /// Shows the page as Safari: Google signs no one in on a page whose browser is not the one it says.
     @Lenient var nativeUserAgent: Bool = false
+    /// Goes through the overseas proxy, where one is set.
+    @Lenient var proxied: Bool = false
 }
 
 struct CoreModesResponse: Codable, Sendable, Hashable {

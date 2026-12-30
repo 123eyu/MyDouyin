@@ -1,4 +1,5 @@
 import CoreImage.CIFilterBuiltins
+import Network
 import Photos
 import UIKit
 import WebKit
@@ -49,6 +50,11 @@ enum AuthLoginFlow {
         if auth.canQr {
             sheet.addAction(UIAlertAction(title: mode == .youtube ? "设备码登录（Google）" : "扫码登录", style: .default) { [weak presenter] _ in
                 presenter?.present(UINavigationController(rootViewController: QRLoginViewController(mode: mode, store: store)), animated: true)
+            })
+        }
+        for qr in ModeRegistry.shared.qrLogins(for: mode) {
+            sheet.addAction(UIAlertAction(title: qr.title, style: .default) { [weak presenter] _ in
+                presenter?.present(UINavigationController(rootViewController: QRLoginViewController(mode: mode, site: qr, store: store)), animated: true)
             })
         }
         for web in ModeRegistry.shared.webLogins(for: mode) {
@@ -212,6 +218,8 @@ extension CoreWebLogin {
 @MainActor
 final class QRLoginViewController: UIViewController {
     private let mode: ModeID
+    /// Which of the mode's `qrLogins` it is, nil for a mode with a single one.
+    private let site: CoreQRLogin?
     private let store: AppStore
     private let imageView = UIImageView()
     private let hintLabel = UILabel()
@@ -225,8 +233,9 @@ final class QRLoginViewController: UIViewController {
     private var pollTask: Task<Void, Never>?
     private var verificationURL: URL?
 
-    init(mode: ModeID, store: AppStore) {
+    init(mode: ModeID, site: CoreQRLogin? = nil, store: AppStore) {
         self.mode = mode
+        self.site = site
         self.store = store
         super.init(nibName: nil, bundle: nil)
     }
@@ -237,7 +246,7 @@ final class QRLoginViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        title = "登录 \(mode.label)"
+        title = site?.title ?? "登录 \(mode.label)"
         view.backgroundColor = Theme.canvas
         navigationItem.leftBarButtonItem = UIBarButtonItem(systemItem: .close, primaryAction: UIAction { [weak self] _ in
             self?.dismiss(animated: true)
@@ -321,7 +330,7 @@ final class QRLoginViewController: UIViewController {
             guard let self else { return }
             do {
                 let client = try await self.store.client()
-                let session = try await client.qrStart(mode: mode)
+                let session = try await client.qrStart(mode: mode, site: self.site?.id)
                 guard !Task.isCancelled else { return }
                 self.show(session)
                 try await self.poll(client: client, mode: mode, session: session)
@@ -476,6 +485,34 @@ final class WebLoginViewController: UIViewController, WKNavigationDelegate, WKUI
         didSet { importing ? store.endSignIn(on: self) : store.beginSignIn(to: mode, on: self) }
     }
 
+    /// The website data of the pages that go through the overseas proxy, apart from the rest's: a proxy is set on
+    /// all of a data store's traffic, and the default one also serves 抖音.
+    static func overseasData(proxy raw: String) -> WKWebsiteDataStore {
+        guard #available(iOS 17.0, macCatalyst 17.0, *), let proxy = proxyConfiguration(raw) else { return .default() }
+        let store = WKWebsiteDataStore(forIdentifier: UUID(uuidString: "6E0D0E5B-6B0B-4C0E-9D53-0F6E5B7C1A24")!)
+        store.proxyConfigurations = [proxy]
+        return store
+    }
+
+    /// Settings' proxy URL, HTTP(S) or SOCKS5, as the web views take it.
+    @available(iOS 17.0, macCatalyst 17.0, *)
+    static func proxyConfiguration(_ raw: String) -> ProxyConfiguration? {
+        guard let url = URLComponents(string: raw.trimmingCharacters(in: .whitespacesAndNewlines)),
+              let host = url.host, !host.isEmpty else { return nil }
+        let scheme = url.scheme?.lowercased() ?? ""
+        let socks = scheme.hasPrefix("socks5")
+        guard socks || scheme == "http" || scheme == "https",
+              let number = UInt16(exactly: url.port ?? (socks ? 1080 : scheme == "https" ? 443 : 80)), number > 0,
+              let port = NWEndpoint.Port(rawValue: number)
+        else { return nil }
+        let endpoint = NWEndpoint.hostPort(host: NWEndpoint.Host(host.trimmingCharacters(in: ["[", "]"])), port: port)
+        var proxy = socks ? ProxyConfiguration(socksv5Proxy: endpoint)
+            : ProxyConfiguration(httpCONNECTProxy: endpoint, tlsOptions: scheme == "https" ? NWProtocolTLS.Options() : nil)
+        if let user = url.user { proxy.applyCredential(username: user, password: url.password ?? "") }
+        proxy.allowFailover = true // a proxy app that is off, with a system VPN on
+        return proxy
+    }
+
     /// Whether anything on the page tells of a login, or only the user does.
     private var tellsLogin: Bool { !site.sessionCookies.isEmpty || !site.tokenJs.isEmpty }
 
@@ -524,7 +561,7 @@ final class WebLoginViewController: UIViewController, WKNavigationDelegate, WKUI
         })
 
         let configuration = WKWebViewConfiguration()
-        configuration.websiteDataStore = .default()
+        configuration.websiteDataStore = site.proxied ? Self.overseasData(proxy: store.settings.overseasProxyURL) : .default()
         let customUA = Self.configure(configuration, for: site, mode: mode)
         webView = WKWebView(frame: .zero, configuration: configuration)
         webView.customUserAgent = customUA

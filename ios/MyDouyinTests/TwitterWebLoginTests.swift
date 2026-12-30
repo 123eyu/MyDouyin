@@ -39,6 +39,22 @@ final class TwitterWebLoginTests: XCTestCase {
         XCTAssertEqual(ModeID.twitter.label, "推特")
     }
 
+    /// Only a proxied page leaves the web views' common data, and only with a proxy it can use.
+    func testProxiedPagesHaveTheirOwnWebsiteData() throws {
+        guard #available(iOS 17.0, *) else { throw XCTSkip("needs iOS 17") }
+        for raw in ["http://127.0.0.1:7890", "https://user:pw@proxy.example", "socks5://[::1]:1080", "socks5h://10.0.0.2:1081"] {
+            XCTAssertNotNil(WebLoginViewController.proxyConfiguration(raw), raw)
+            let data = WebLoginViewController.overseasData(proxy: raw)
+            XCTAssertEqual(data.proxyConfigurations.count, 1, raw)
+            XCTAssertFalse(data === WKWebsiteDataStore.default(), raw)
+        }
+        for raw in ["", "ftp://a:1", "http://a:99999", "nonsense"] {
+            XCTAssertNil(WebLoginViewController.proxyConfiguration(raw), raw)
+            XCTAssertTrue(WebLoginViewController.overseasData(proxy: raw) === WKWebsiteDataStore.default(), raw)
+        }
+        XCTAssertTrue(WKWebsiteDataStore.default().proxyConfigurations.isEmpty, "抖音 stays off the proxy")
+    }
+
     func testTwitterSiteSpecOwnsXAndTwitterHostsOnly() {
         XCTAssertTrue(spec.owns(host: "x.com"))
         XCTAssertTrue(spec.owns(host: "api.x.com"))

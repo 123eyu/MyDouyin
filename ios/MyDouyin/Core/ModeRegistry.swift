@@ -258,7 +258,7 @@ final class ModeRegistry: @unchecked Sendable {
     private let lock = NSLock()
     private var plugins: [ModeID: ModeDescriptor] = [:]
     private var pluginOrder: [ModeID] = []
-    private var logins: [ModeID: [CoreWebLogin]] = [:]
+    private var logins: [ModeID: CoreModeInfo] = [:]
     private var loaded = false
 
     func descriptor(for id: ModeID) -> ModeDescriptor {
@@ -283,7 +283,11 @@ final class ModeRegistry: @unchecked Sendable {
 
     /// The login pages of a mode, built-in or plugin: MyLive has two.
     func webLogins(for id: ModeID) -> [CoreWebLogin] {
-        lock.withLock { logins[id] ?? [] }
+        lock.withLock { logins[id]?.webLogins ?? [] }
+    }
+
+    func qrLogins(for id: ModeID) -> [CoreQRLogin] {
+        lock.withLock { logins[id]?.qrLogins ?? [] }
     }
 
     /// Replaces the plugins with GET /api/v1/modes' `isPlugin` entries, and every mode's login pages.
@@ -298,7 +302,7 @@ final class ModeRegistry: @unchecked Sendable {
         lock.withLock {
             plugins = next
             pluginOrder = order
-            logins = Dictionary(infos.map { ($0.id, $0.webLogins) }, uniquingKeysWith: { first, _ in first })
+            logins = Dictionary(infos.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
             loaded = true
         }
     }

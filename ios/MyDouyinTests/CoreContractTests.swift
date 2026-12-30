@@ -28,8 +28,9 @@ final class CoreContractTests: XCTestCase {
             title: "网页登录", hint: "点右上角的「登录」", url: "https://notes.example/login",
             domains: ["notes.example", "notes.test"], popupHosts: ["qq.com"],
             sessionCookies: ["session"], requiredCookies: ["session", "csrf"], visitorSession: true, settleSec: 3,
-            tokenJs: "localStorage.token", userAgent: "Notes/1.0", nativeUserAgent: true
+            tokenJs: "localStorage.token", userAgent: "Notes/1.0", nativeUserAgent: true, proxied: true
         )])
+        XCTAssertEqual(plugin.qrLogins, [CoreQRLogin(id: "main", title: "主站扫码登录")])
 
         let channels = try decode(CoreChannelsResponse.self, "channelsResponse").channels
         XCTAssertEqual(channels.map(\.kind), ["shelves", "live"])
