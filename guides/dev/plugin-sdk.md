@@ -570,6 +570,7 @@ export async function readChapter(bookId: string, itemId: string) {
 | `network.user_agent.v1` | 0.3.38 | 有 | 有 | 有 | 有 | 有 | |
 | `home_preload.v1` | 0.3.22 | 有 | 无 | 无 | 无 | 无 | 滚到页尾才加载，`homeFeed` 仍要正常分页 |
 | `ui_slots.v1` | 0.3.30 | 有 | 无 | 无 | 无 | 无 | 忽略 `view`、`viewOptions` 和频道图标，按 `kind` 显示 |
+| `kit.v1` | 0.3.45 | 有 | 有 | 有 | 有 | 有 | 宿主内置 `mydouyin:kit/{danmu,tmdb,http,text}`，使用这些模块时写入 `requires` |
 | `media.h5e` | 0.3.19 | 有 | 无 | 无 | 无 | 无 | 改用不加密的线路 |
 
 - `media.h5e` 需要桌面窗口装载的解密器。终端命令里没有，所以写进 `requires` 的插件过不了命令行的 `verify` 和 `install`，应放在 `optionalFeatures`。

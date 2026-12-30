@@ -219,12 +219,12 @@ export async function comicChapter(bookId: string, chapterId: string): Promise<C
 
 运行环境有 `fetch`、`URL`、`URLSearchParams`、`Headers`、`AbortSignal`、`TextEncoder`、`TextDecoder`、`atob`、`btoa`、`setTimeout`。会话 Cookie 由 `fetch` 自动携带和保存。
 
-可用 `host.supports()` 查询的能力名：`player.v2`、`work.related.v1`、`media_transform.v1`、`poster_transform.v1`、`to_simplified.v1`、`chapter_markdown.v1`、`episode_locked.v1`、`chapter_notes.v1`、`auth.web_sign.v1`、`network.user_agent.v1`、`home_preload.v1`、`ui_slots.v1`、`media.h5e`。
+可用 `host.supports()` 查询的能力名：`player.v2`、`work.related.v1`、`media_transform.v1`、`poster_transform.v1`、`to_simplified.v1`、`chapter_markdown.v1`、`episode_locked.v1`、`chapter_notes.v1`、`auth.web_sign.v1`、`network.user_agent.v1`、`home_preload.v1`、`ui_slots.v1`、`kit.v1`、`media.h5e`。
 
 ## 4. 十五条红线
 
 1. **不用浏览器和 Node.js 接口。** 没有 `document`、`DOMParser`、`localStorage`、`crypto`、`console`、`Buffer`、`require`、`FormData`、`WebSocket`。
-2. **只导入相对路径。** `import { x } from "./x"` 可以，npm 包不行。
+2. **只导入相对路径或 `mydouyin:kit/*`。** `import { x } from "./x"` 和宿主内置模块 `mydouyin:kit/{danmu,tmdb,http,text}`（需声明 `"requires": ["kit.v1"]`）可用，npm 包不行。
 3. **长 ID 一律当字符串。** 响应里有 16 位以上的整数时，不用 `res.json()`，先给数字加引号再解析：
    `JSON.parse(raw.replace(/"(?:\\.|[^"\\])*"|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g, (m) => /^-?\d{16,}$/.test(m) ? '"' + m + '"' : m))`
 4. **能力和 Hook 成对出现。** 导出了 `readChapter` 就声明 `reader`，漫画声明 `comic`，声音声明 `audio`，否则手机和电视会进错页面。

@@ -290,9 +290,10 @@
 ### 4.3 `import` 找不到模块
 
 - **现象**：报 `unsupported non-relative module import` 或 `escapes plugin directory`。
-- **根因**：只能导入包内的相对路径，没有 npm 解析。
+- **根因**：没有 npm 解析，脚本只能导入包内的相对路径，或宿主内置的共享工具模块 `mydouyin:kit/*`（`danmu`、`tmdb`、`http`、`text`，对应能力 `kit.v1`）。
 - **正确写法**：
-  - 写 `import { sign } from "./sign"`。会依次尝试原路径、`.ts`、`.js`、`/index.ts`、`/index.js`。写 `./sign.js` 时也会找 `./sign.ts`。
+  - 导入包内文件：`import { sign } from "./sign"`。会依次尝试原路径、`.ts`、`.js`、`/index.ts`、`/index.js`。写 `./sign.js` 时也会找 `./sign.ts`。
+  - 导入宿主共享工具：`import { fetchDanmaku } from "mydouyin:kit/danmu"`（无需随包分发，记得在 `manifest.json` 写 `"requires": ["kit.v1"]`）。
   - 需要第三方库时，先用打包工具打成一个文件，并确认它不依赖 Node.js 或 DOM。
   - 多文件插件不要用 `manifest.json` 直链分发，这种方式只下载入口脚本和图标。
 - **检查与依据**：静态 `import` 加载时拒绝。见 `compile.go` 的 `resolveModule`、[`market.go`](../../internal/plugin/market.go) 的 `PullBundleFromURL`。

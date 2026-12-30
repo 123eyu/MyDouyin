@@ -575,6 +575,7 @@
           "network.user_agent.v1",
           "home_preload.v1",
           "ui_slots.v1",
+          "kit.v1",
           "media.h5e"
         ],
         "type": "string"
@@ -605,6 +606,7 @@
           "network.user_agent.v1",
           "home_preload.v1",
           "ui_slots.v1",
+          "kit.v1",
           "media.h5e"
         ],
         "type": "string"

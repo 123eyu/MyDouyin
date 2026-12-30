@@ -5,7 +5,7 @@
 export type HostPlatform = "desktop" | "android" | "android_tv" | "ios" | "web";
 
 /** host.supports() 认识的能力，各端支持情况见 compat-matrix.json。 */
-export type HostFeature = "player.v2" | "work.related.v1" | "media_transform.v1" | "poster_transform.v1" | "to_simplified.v1" | "chapter_markdown.v1" | "episode_locked.v1" | "chapter_notes.v1" | "auth.web_sign.v1" | "network.user_agent.v1" | "home_preload.v1" | "ui_slots.v1" | "media.h5e";
+export type HostFeature = "player.v2" | "work.related.v1" | "media_transform.v1" | "poster_transform.v1" | "to_simplified.v1" | "chapter_markdown.v1" | "episode_locked.v1" | "chapter_notes.v1" | "auth.web_sign.v1" | "network.user_agent.v1" | "home_preload.v1" | "ui_slots.v1" | "kit.v1" | "media.h5e";
 
 export type PluginCapability = "reader" | "qr_login" | "comments" | "comment_post" | "interact" | "chapter_notes" | "settings" | "comic" | "home" | "catalog" | "search" | "detail" | "short_drama" | "calendar" | "suggest" | "danmaku" | "ai_search" | "play_progress" | "cookie_auth" | "web_login" | "audio" | "comic_sources";
 

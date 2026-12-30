@@ -144,6 +144,19 @@
       "dynamic": false
     },
     {
+      "name": "kit.v1",
+      "since": "0.3.45",
+      "platforms": [
+        "desktop",
+        "android",
+        "android_tv",
+        "ios",
+        "web"
+      ],
+      "fallback": "",
+      "dynamic": false
+    },
+    {
       "name": "media.h5e",
       "since": "0.3.19",
       "platforms": [
