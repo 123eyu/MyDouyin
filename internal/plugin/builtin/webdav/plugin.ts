@@ -808,7 +808,7 @@ export function settingsSchema() {
       key: "roots",
       kind: "text",
       label: "影视目录（可选）",
-      description: "只整理这些目录，多个用逗号分开；留空整理全部。网盘很大时建议填写",
+      description: "只整理这些目录，多个用逗号分开；留空整理全部。网盘很大时建议填写。放有 .nomedia 文件的文件夹不进影视库，仍可在「文件夹」里浏览",
       placeholder: "/电影, /剧集",
       value: draft.roots || "",
       action_id: "set_roots",

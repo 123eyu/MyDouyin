@@ -297,6 +297,9 @@ export async function scanStep(srv: Server, deadline: number): Promise<boolean> 
         continue;
       }
       scan.seen++;
+      // As for Android's and a NAS's media scanners, .nomedia keeps a folder
+      // and those in it out of the library; the folders page shows them (#1856).
+      if (list.some((e) => e.name === ".nomedia")) continue;
       const files = videoRows(list);
       if (files.length > 0) scan.dirs.push([path, files]);
       scan.files += files.length;

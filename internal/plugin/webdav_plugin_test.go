@@ -333,6 +333,44 @@ func TestWebDAVFolderThumbnails(t *testing.T) {
 	}
 }
 
+// #1856: a folder with .nomedia, and those in it, stay out of the library and
+// can still be browsed and played from the folders page.
+func TestWebDAVNoMediaFolder(t *testing.T) {
+	t.Parallel()
+	alist, _ := newAlist(t, map[string]string{
+		"/电影/沙丘2.2024.mkv":       "dune",
+		"/课程/.nomedia":           "",
+		"/课程/第1课.mp4":            "v",
+		"/课程/精讲/精讲 S01E01 上.mp4": "v",
+	})
+	inst := openTestWebDAV(t, RegistryOptions{})
+	ctx := context.Background()
+	webdavAction(t, inst, "test_and_save", map[string]string{"server_url": alist.URL, "username": "alice", "password": "密码 pw"})
+	home, err := inst.HomeFeed(ctx, "")
+	if err != nil || len(home.Sections) != 1 || cardTitles(home.Sections[0].Cards) != "沙丘2" {
+		t.Fatalf("home = %+v, %v", home, err)
+	}
+	list := func(id string) []CatalogCard {
+		t.Helper()
+		pg, err := inst.BrowseCatalog(ctx, BrowseQuery{Page: 1, Limit: 50, Filters: map[string]string{"list": id}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return pg.Cards
+	}
+	course := list(cardNamed(t, list("folders"), "课程").ID)
+	if cardTitles(course) != "第1课|精讲" {
+		t.Fatalf("课程 = %s", cardTitles(course))
+	}
+	eps, err := inst.AllEpisodes(ctx, cardNamed(t, course, "第1课").ID)
+	if err != nil || len(eps) != 1 {
+		t.Fatalf("episodes = %+v, %v", eps, err)
+	}
+	if _, err := inst.ResolvePlayable(ctx, eps[0].Token, ""); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // How file names are read, one folder each.
 func TestWebDAVFileNames(t *testing.T) {
 	t.Parallel()
