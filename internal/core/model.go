@@ -419,6 +419,7 @@ type PlaySession struct {
 	IPLabel             string            `json:"ipLabel,omitempty"`     // the region it was posted from, as 广东, where the site names one
 	AINotice            string            `json:"aiNotice,omitempty"`    // 抖音's words that AI made it or may have, as 作者声明：内容由 AI 生成
 	IsLive              bool              `json:"isLive"`
+	LiveDVR             bool              `json:"liveDvr,omitempty"` // the live stream's playlist holds its past, to seek in
 	IsVertical          bool              `json:"isVertical"`
 	AspectRatio         float64           `json:"aspectRatio"`
 	StreamURL           string            `json:"streamUrl"`

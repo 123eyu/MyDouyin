@@ -1138,6 +1138,7 @@
     "ipLabel": "广东",
     "aiNotice": "作者声明：内容由 AI 生成",
     "isLive": false,
+    "liveDvr": true,
     "isVertical": false,
     "aspectRatio": 1.7777,
     "streamUrl": "http://127.0.0.1:43211/s/xxxx/stream.m3u8",

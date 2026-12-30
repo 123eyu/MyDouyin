@@ -977,6 +977,10 @@ func populateWatchFromPlayer(sess *WatchSession, playerResp map[string]any) {
 	sess.ServerABRURL = asString(sd["serverAbrStreamingUrl"])
 	sess.HLSManifestURL = asString(sd["hlsManifestUrl"])
 	sess.Formats = parseFormats(sd)
+	// maxDvrDurationSec is 12 h even for a broadcast without DVR (2026-12-30).
+	if fs := asSlice(sd["adaptiveFormats"]); sess.IsLive && vd["isLiveDvrEnabled"] == true && len(fs) > 0 {
+		sess.DVRSegment = time.Duration(asInt(asMap(fs[0])["targetDurationSec"])) * time.Second
+	}
 	if cfgStr := asString(getPath(playerResp, "playerConfig", "mediaCommonConfig", "mediaUstreamerRequestConfig", "videoPlaybackUstreamerConfig")); cfgStr != "" {
 		if b, derr := decodeBase64Flexible(cfgStr); derr == nil {
 			sess.UstreamerConfig = b

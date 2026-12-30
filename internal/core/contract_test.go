@@ -289,6 +289,7 @@ func contractFixtures() map[string]any {
 			AuthorAvatar:      "http://127.0.0.1:43210/api/v1/image?url=https%3A%2F%2Fexample.com%2Fa.jpg&source=bili",
 			Cover:             "http://127.0.0.1:43210/api/v1/image?url=https%3A%2F%2Fexample.com%2Fc.jpg&source=bili",
 			IsLive:            false,
+			LiveDVR:           true,
 			IsVertical:        false,
 			AspectRatio:       1.7777,
 			StreamURL:         "http://127.0.0.1:43211/s/xxxx/stream.m3u8",

@@ -892,7 +892,7 @@ func (m *ytMode) Play(ctx context.Context, scope *PlayScope, req PlayRequest) (P
 	if err != nil {
 		return PlaySession{}, m.err(err)
 	}
-	s.StreamURL, s.StreamType = u, "hls"
+	s.StreamURL, s.StreamType, s.LiveDVR = u, "hls", ws.DVRSegment > 0
 	if vf.Width > 0 && vf.Height > 0 {
 		s.AspectRatio = float64(vf.Width) / float64(vf.Height)
 		s.IsVertical = vf.Height > vf.Width
@@ -1008,7 +1008,7 @@ func (m *ytMode) sabrSource(ws *yt.WatchSession, vf, af *yt.Format, solved strin
 	src := &media.SABRSource{
 		VideoID: ws.VideoID, StreamingURL: solved, UstreamerConfig: ws.UstreamerConfig, PoToken: po,
 		ClientNameID: ws.SABRClient(), ClientVersion: ws.ClientVersion, Video: ytSABRTrack(*vf),
-		Duration: time.Duration(ws.Detail.DurationSec) * time.Second, Live: ws.IsLive,
+		Duration: time.Duration(ws.Detail.DurationSec) * time.Second, Live: ws.IsLive, DVR: ws.DVRSegment,
 		OnMintPo: func(ctx context.Context) ([]byte, error) {
 			if current().TVClient {
 				return nil, nil
