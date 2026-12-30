@@ -1377,6 +1377,9 @@ func (a *app) liveStartStream(cell *liveCell, cands []liveStreamCand) {
 			if err != nil {
 				pl.close()
 				cell.errMsg = err.Error()
+				if req.Platform == livepkg.PlatformPandaTV {
+					cell.errMsg = tl(cell.errMsg)
+				}
 				if req.Platform == livepkg.PlatformYouTube {
 					cell.errMsg = liveYouTubeError(err)
 					if cell.state == livepkg.StateOffline {
@@ -2105,6 +2108,8 @@ func (a *app) liveCellChat(c *ui.Context, l *liveApp, cell *liveCell, closeChat 
 	emptyConnecting := ""
 	if cell.platform == livepkg.PlatformYouTube && (cell.wsStatusTxt == "此直播未开放聊天" || cell.wsStatusTxt == "YouTube 聊天暂不可用") {
 		emptyConnecting = cell.wsStatusTxt
+	} else if cell.platform == livepkg.PlatformPandaTV {
+		emptyConnecting = livePandaTVNoChat
 	}
 	a.liveChatDrawer(c, liveChatDrawerSpec{
 		SubHeader:           tabs,
@@ -2128,6 +2133,8 @@ func (a *app) liveCellChat(c *ui.Context, l *liveApp, cell *liveCell, closeChat 
 	})
 }
 
+const livePandaTVNoChat = "暂不支持 PandaTV 弹幕"
+
 // liveChatReadOnly is what the chat drawer says while a room's chat can't
 // send, and the sign-in it offers for it.
 func (a *app) liveChatReadOnly(l *liveApp, cell *liveCell) (string, func()) {
@@ -2140,6 +2147,8 @@ func (a *app) liveChatReadOnly(l *liveApp, cell *liveCell) (string, func()) {
 		return "Kick 弹幕只能查看，暂不支持发送", nil
 	case cell.platform == livepkg.PlatformSOOP:
 		return "SOOP 弹幕只能查看，暂不支持发送", nil
+	case cell.platform == livepkg.PlatformPandaTV:
+		return livePandaTVNoChat, nil
 	case !a.livePlatformLoggedIn(l, cell.platform):
 		return "登录" + name + "账号后可直接发送弹幕", signIn
 	default: // signed in, without what its chat needs
