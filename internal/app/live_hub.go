@@ -692,6 +692,7 @@ func (a *app) ensureLive() *liveApp {
 	cfg := livehub.Config{
 		HTTPClient:         hc,
 		OverseasHTTPClient: l.overseasClient,
+		PandaTVAutoProxy:   l.overseasProxy.UsesAutoProxy,
 		FollowsPath:        a.liveFollowsPath(),
 		DouyinWSSign: func(ctx context.Context, _, _, stub string) (string, error) {
 			return a.signGuestLiveStub(ctx, stub)

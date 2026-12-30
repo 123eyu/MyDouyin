@@ -46,6 +46,7 @@ type Config struct {
 	// OverseasHTTPClient reaches the overseas platforms (live.Overseas)
 	// through the overseas proxy; nil uses HTTPClient.
 	OverseasHTTPClient    *http.Client
+	PandaTVAutoProxy      func(string) bool
 	FollowsPath           string
 	HuyaCookies           func() string
 	DouyuCookies          func() string
@@ -125,6 +126,7 @@ func New(cfg Config) (*Hub, error) {
 	}
 	h.twitch.AuthToken = cfg.TwitchToken
 	h.soop.Cookies = cfg.SOOPCookies
+	h.pandatv.AutoProxy = cfg.PandaTVAutoProxy
 	h.providers = map[live.Platform]live.Provider{
 		live.PlatformHuya:    hyProv,
 		live.PlatformDouyu:   &douyuProvider{c: dyuCli},

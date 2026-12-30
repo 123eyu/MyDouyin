@@ -1,6 +1,7 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -1287,7 +1288,7 @@ func (a *app) liveStartStream(cell *liveCell, cands []liveStreamCand) {
 			headers := liveStreamHeaders(plan)
 			opts := media.StreamOptions{
 				Headers:   headers,
-				Client:    hc,
+				Client:    cmp.Or(plan.MediaClient, hc),
 				LiveDelay: liveDelay,
 			}
 			err = fmt.Errorf("当前房间暂无可用直播流")

@@ -2,6 +2,7 @@ package core
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/tls"
 	"encoding/json"
@@ -151,6 +152,7 @@ func newLiveMode(e *env) (adapter, error) {
 	lh, err := livehub.New(livehub.Config{
 		HTTPClient:            newLiveHTTPClient(nil),
 		OverseasHTTPClient:    newLiveHTTPClient(&m.proxy),
+		PandaTVAutoProxy:      m.proxy.UsesAutoProxy,
 		FollowsPath:           followsPath,
 		HuyaCookies:           func() string { return liveCredential(e.profileDir, live.PlatformHuya) },
 		DouyuCookies:          func() string { return liveCredential(e.profileDir, live.PlatformDouyu) },
@@ -1403,7 +1405,7 @@ func (m *liveMode) Play(ctx context.Context, scope *PlayScope, req PlayRequest) 
 		headers["Referer"] = plan.Referer
 	}
 
-	opts := media.StreamOptions{Headers: headers, Client: newLiveStreamClient(m, p)}
+	opts := media.StreamOptions{Headers: headers, Client: cmp.Or(plan.MediaClient, newLiveStreamClient(m, p))}
 	var proxiedURL string
 	if p == live.PlatformBili && lineID == "" && len(plan.Lines) > 1 {
 		urls := make([]string, len(plan.Lines))

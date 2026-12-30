@@ -22,6 +22,11 @@ func TestLiveProbe(t *testing.T) {
 	}
 	hc := &http.Client{Timeout: 20 * time.Second, Transport: &http.Transport{Proxy: http.ProxyFromEnvironment}}
 	c := NewClient(hc)
+	c.AutoProxy = func(raw string) bool {
+		r, _ := http.NewRequest(http.MethodPost, raw, nil)
+		u, err := http.ProxyFromEnvironment(r)
+		return err == nil && u != nil
+	}
 	rooms, more, err := c.HotRooms(t.Context(), 1)
 	if err != nil || len(rooms) == 0 {
 		t.Fatalf("hot rooms: %v", err)
@@ -52,6 +57,10 @@ func TestLiveProbe(t *testing.T) {
 		if err != nil {
 			t.Fatalf("resolve %s: %v", rooms[0].RoomID, err)
 		}
+		if plan.MediaClient != nil {
+			t.Log("proxy blocked, using direct HLS")
+			hc = plan.MediaClient
+		}
 		get := func(u string) (*url.URL, string) {
 			req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, u, nil)
 			if err != nil {
@@ -69,7 +78,7 @@ func TestLiveProbe(t *testing.T) {
 			if err != nil || resp.StatusCode != http.StatusOK || len(body) == 0 {
 				t.Fatalf("status %d, %d bytes, %v", resp.StatusCode, len(body), err)
 			}
-			return req.URL, string(body)
+			return resp.Request.URL, string(body)
 		}
 		base, playlist := get(plan.HlsURL)
 		for line := range strings.Lines(playlist) {
@@ -83,6 +92,6 @@ func TestLiveProbe(t *testing.T) {
 				return
 			}
 		}
-		t.Fatalf("no segment in playlist %q", playlist)
+		t.Fatal("no segment in playlist")
 	})
 }

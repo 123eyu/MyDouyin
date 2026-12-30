@@ -5,6 +5,7 @@ import (
 	"crypto/tls"
 	"errors"
 	"fmt"
+	"net/http"
 	"net/url"
 	"strings"
 	"sync"
@@ -203,6 +204,8 @@ type Line struct {
 }
 
 type StreamPlan struct {
+	// MediaClient pins playback to the route that obtained the signed URL.
+	MediaClient *http.Client `json:"-"`
 	// DesktopSource carries provider-specific playback state (e.g. a YouTube
 	// adaptive stream session). Never export it to the TV API or persist it.
 	DesktopSource  any               `json:"-"`

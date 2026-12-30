@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"douyin/internal/live"
+	"douyin/internal/netproxy"
 )
 
 const (
@@ -35,9 +36,12 @@ var (
 	ErrNoHLS        = errors.New("该直播间没有提供可播放的 HLS 直播流")
 )
 
+var directMedia = &http.Client{Transport: netproxy.NewTransport(nil)}
+
 type Client struct {
-	hc     *http.Client
-	APIURL string
+	hc        *http.Client
+	APIURL    string
+	AutoProxy func(string) bool
 }
 
 var _ live.Provider = (*Client)(nil)
@@ -105,8 +109,7 @@ func (m media) category() string {
 }
 
 type reply struct {
-	Result    bool   `json:"result"`
-	Message   string `json:"message"`
+	Result    bool `json:"result"`
 	ErrorData struct {
 		Code string `json:"code"`
 	} `json:"errorData"`
@@ -226,6 +229,19 @@ func (c *Client) ResolveStream(ctx context.Context, req live.StreamRequest) (liv
 		plan.State = live.StateOffline
 		return plan, nil
 	}
+	err = c.play(ctx, req, &plan)
+	if errors.Is(err, ErrIPBlocked) && ctx.Err() == nil && c.AutoProxy != nil && c.AutoProxy(c.APIURL+"/live/play") {
+		// Only retry an IP block on an automatically selected proxy. The HLS
+		// master and segments need the same exit as the second play request.
+		direct := NewClient(&http.Client{Transport: directMedia.Transport, Timeout: c.hc.Timeout})
+		direct.APIURL = c.APIURL
+		plan.MediaClient = directMedia
+		err = direct.play(ctx, req, &plan)
+	}
+	return plan, err
+}
+
+func (c *Client) play(ctx context.Context, req live.StreamRequest, plan *live.StreamPlan) error {
 	var data struct {
 		reply
 		PlayList struct {
@@ -234,36 +250,44 @@ func (c *Client) ResolveStream(ctx context.Context, req live.StreamRequest) (liv
 			HLS3 hlsList `json:"hls3"`
 		} `json:"PlayList"`
 	}
-	if err := c.post(ctx, "/live/play", url.Values{"action": {"watch"}, "userId": {st.RoomID}}, &data); err != nil {
-		return plan, err
+	if err := c.post(ctx, "/live/play", url.Values{"action": {"watch"}, "userId": {plan.RoomID}}, &data); err != nil {
+		return err
 	}
 	if !data.Result {
 		if data.ErrorData.Code == "castEnd" {
 			plan.State = live.StateOffline
-			return plan, nil
+			return nil
 		}
-		return plan, playError(data.ErrorData.Code)
+		return playError(data.ErrorData.Code)
 	}
 	for _, list := range []hlsList{data.PlayList.HLS, data.PlayList.HLS2, data.PlayList.HLS3} {
-		if len(list) > 0 && list[0].URL != "" {
-			plan.HlsURL, plan.Qualities, err = c.pickQuality(ctx, list[0].URL, plan.Headers, req)
-			return plan, err
+		for _, item := range list {
+			if item.URL != "" {
+				var err error
+				plan.HlsURL, plan.Qualities, err = c.pickQuality(ctx, item.URL, plan.Headers, req)
+				return err
+			}
 		}
 	}
-	return plan, ErrNoHLS
+	return ErrNoHLS
 }
 
 func (c *Client) pickQuality(ctx context.Context, master string, headers map[string]string, req live.StreamRequest) (string, []live.Quality, error) {
 	r, err := http.NewRequestWithContext(ctx, http.MethodGet, master, nil)
 	if err != nil {
-		return "", nil, err
+		return "", nil, ErrNoHLS
 	}
 	for k, v := range headers {
 		r.Header.Set(k, v)
 	}
 	resp, err := c.hc.Do(r)
 	if err != nil {
-		return "", nil, err
+		// A URL error includes the signed master URL in its message.
+		var ue *url.Error
+		if errors.As(err, &ue) {
+			err = ue.Err
+		}
+		return "", nil, fmt.Errorf("pandatv: playlist: %w", err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
@@ -273,7 +297,11 @@ func (c *Client) pickQuality(ctx context.Context, master string, headers map[str
 	if err != nil {
 		return "", nil, err
 	}
-	picked, qualities := live.PickHLSVariant(string(body), r.URL, req)
+	playlist := strings.TrimSpace(string(body))
+	if !strings.HasPrefix(playlist, "#EXTM3U") {
+		return "", nil, ErrNoHLS
+	}
+	picked, qualities := live.PickHLSVariant(playlist, resp.Request.URL, req)
 	if picked == "" {
 		return master, nil, nil // a single-quality playlist
 	}
@@ -338,8 +366,6 @@ func (c *Client) Search(ctx context.Context, keyword string, limit int) ([]live.
 	return rooms, err
 }
 
-// ConnectDanmaku has no chat to read: PandaTV hands out the chat token with
-// the stream, and reading with one hasn't been tried against the real site.
 func (c *Client) ConnectDanmaku(context.Context, string, func(live.DanmakuMsg)) error {
 	return live.ErrChatUnavailable
 }
