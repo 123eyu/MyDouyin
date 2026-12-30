@@ -39,9 +39,9 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import dev.margbug.mydouyin.tv.core.WebLoginSite
-import dev.margbug.mydouyin.tv.core.collectCookiesForUrl
 import dev.margbug.mydouyin.tv.core.configureReverseWebView
 import dev.margbug.mydouyin.tv.core.keepCodecsUnprobed
+import dev.margbug.mydouyin.tv.core.loginCookieHeader
 import dev.margbug.mydouyin.tv.ui.phone.PhoneWebLoginSheet
 import dev.margbug.mydouyin.tv.ui.theme.TvColors
 
@@ -185,11 +185,7 @@ fun WebLoginDialog(vm: AppViewModel) {
                     } else {
                         PillButton("关闭", vm::closeWebLogin)
                         PillButton("完成登录", {
-                            val merged = buildSet {
-                                addAll(collectCookiesForUrl(site.cookieUrl))
-                                if (site.ownsUrl(currentUrl)) addAll(collectCookiesForUrl(currentUrl))
-                            }
-                            vm.finishWebLogin(merged.joinToString("; ")) { imported = true }
+                            vm.finishWebLogin(loginCookieHeader(site, currentUrl)) { imported = true }
                         }, selected = true)
                     }
                 }

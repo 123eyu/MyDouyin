@@ -8,6 +8,8 @@ import (
 	"path"
 	"strings"
 	"time"
+
+	"douyin/internal/plugin"
 )
 
 var coreNonPluginSessionFiles = map[string]bool{
@@ -206,9 +208,24 @@ func decodeCookieDisplay(raw string) string {
 	return s
 }
 
+// InspectPluginSessionOf is InspectPluginSession by the login cookies the
+// plugin's manifest in reg declares, where it declares any. reg may be nil.
+func InspectPluginSessionOf(reg *plugin.Registry, pluginID string, raw []byte) PluginSessionInfo {
+	if reg != nil {
+		if m, ok := reg.Manifest(pluginID); ok {
+			return inspectPluginSession(pluginID, m.Auth, raw)
+		}
+	}
+	return InspectPluginSession(pluginID, raw)
+}
+
 // InspectPluginSession inspects a <pluginId>-session.json payload and reports
 // whether it contains a valid authenticated session for pluginID.
 func InspectPluginSession(pluginID string, raw []byte) PluginSessionInfo {
+	return inspectPluginSession(pluginID, nil, raw)
+}
+
+func inspectPluginSession(pluginID string, auth *plugin.AuthSpec, raw []byte) PluginSessionInfo {
 	trimmed := bytes.TrimSpace(raw)
 	if len(trimmed) == 0 || bytes.Equal(trimmed, []byte("{}")) || bytes.Equal(trimmed, []byte("[]")) || bytes.Equal(trimmed, []byte("null")) {
 		return PluginSessionInfo{}
@@ -292,6 +309,19 @@ func InspectPluginSession(pluginID string, raw []byte) PluginSessionInfo {
 	}
 
 	explicitLoggedOut := isAuthenticated != nil && !*isAuthenticated
+
+	present, declared := auth.SessionPresent(func(name string) bool { return cookieLookup(cookies, name) != "" })
+	if declared {
+		// A visitor's session cookie counts once the plugin knows whose it is.
+		if !present || auth.VisitorsHaveSession && explicitLoggedOut && userID == "" && nickname == "" {
+			return PluginSessionInfo{}
+		}
+		twid := strings.TrimPrefix(decodeCookieDisplay(cookieLookup(cookies, "twid")), "u=")
+		return PluginSessionInfo{
+			LoggedIn: true,
+			Username: firstNonEmptyStr(nickname, userID, twid, cookieLookup(cookies, "ds_user_id"), cookieLookup(cookies, "nickname"), cookieLookup(cookies, "uid"), "已导入 Cookie"),
+		}
+	}
 
 	switch id {
 	case "twitter":

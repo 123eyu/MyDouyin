@@ -69,7 +69,13 @@ type ModeInfo struct {
 	Layout       string   `json:"layout,omitempty"` // plugin.Manifest.Layout, e.g. "waterfall"
 	// Player is how the plugin asks for its works to be played.
 	Player plugin.PlayerSpec `json:"player,omitzero"`
+	// Auth is how to sign in to the plugin on its site's own login page, nil
+	// when it offers none.
+	Auth *PluginWebAuthSpec `json:"auth,omitempty"`
 }
+
+// PluginWebAuthSpec is a plugin's web sign-in as the apps get it.
+type PluginWebAuthSpec = plugin.WebLoginSpec
 
 // Aspect is a card's shape.
 const (

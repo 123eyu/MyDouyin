@@ -1,9 +1,13 @@
 package plugin
 
 import (
+	"net"
 	"net/url"
 	"slices"
 	"strings"
+
+	"golang.org/x/net/idna"
+	"golang.org/x/net/publicsuffix"
 )
 
 // AuthSpec declares plugin-owned authentication behavior in manifest.json so
@@ -21,6 +25,164 @@ type AuthSpec struct {
 	ClearCookies    []string `json:"clearCookies,omitempty"`
 	VolatileCookies []string `json:"volatileCookies,omitempty"`
 	PopupHosts      []string `json:"popupHosts,omitempty"`
+	// SessionCookies are the cookies any one of which means signed in, and
+	// RequiredCookies those that all have to be there.
+	SessionCookies  []string `json:"sessionCookies,omitempty"`
+	RequiredCookies []string `json:"requiredCookies,omitempty"`
+	// VisitorsHaveSession tells that the site gives visitors a session cookie
+	// too, so that the cookie alone does not mean signed in.
+	VisitorsHaveSession bool `json:"visitorsHaveSession,omitempty"`
+	// OAuthHosts are more sites the web sign-in may go to, beside PopupHosts.
+	OAuthHosts []string `json:"oauthHosts,omitempty"`
+}
+
+// WebLoginSpec is what an app needs to show a plugin's own login page and to
+// tell when it signed in. It goes to the phone apps as ModeInfo.auth.
+type WebLoginSpec struct {
+	LoginURL            string   `json:"loginUrl"`
+	Domain              string   `json:"domain"`
+	ExtraDomains        []string `json:"extraDomains,omitempty"`
+	OAuthDomains        []string `json:"oauthDomains,omitempty"`
+	SessionCookies      []string `json:"sessionCookies,omitempty"`
+	RequiredCookies     []string `json:"requiredCookies,omitempty"`
+	VisitorsHaveSession bool     `json:"visitorsHaveSession,omitempty"`
+	UserAgent           string   `json:"userAgent,omitempty"`
+	// ClearCookies are the cookies signing out removes from the app's web
+	// views; empty means all of the site's.
+	ClearCookies []string `json:"clearCookies,omitempty"`
+}
+
+// builtinAuth fills in what the manifests of the plugins older than
+// AuthSpec.SessionCookies leave out.
+var builtinAuth = map[string]AuthSpec{
+	"twitter": {
+		CookieDomains:   []string{"twitter.com"},
+		SessionCookies:  []string{"auth_token"},
+		RequiredCookies: []string{"auth_token", "ct0"},
+	},
+	"ins":    {SessionCookies: []string{"sessionid"}},
+	"xhs":    {SessionCookies: []string{"web_session"}, VisitorsHaveSession: true},
+	"zhihu":  {SessionCookies: []string{"z_c0"}},
+	"reddit": {SessionCookies: []string{"reddit_session", "token_v2"}},
+}
+
+// EffectiveWebLoginSpec is the web sign-in the plugin declares, and whether an
+// app may offer it: the plugin takes cookies, and its login page is a plain
+// https page of the site its baseUrl is on.
+func (m Manifest) EffectiveWebLoginSpec() (WebLoginSpec, bool) {
+	fallback, builtin := builtinAuth[strings.ToLower(strings.TrimSpace(m.ID))]
+	if !m.HasCapability(CapCookieAuth) || m.Auth == nil && !builtin {
+		return WebLoginSpec{}, false
+	}
+	loginURL := m.EffectiveLoginURL()
+	domain, ok := webLoginDomain(m.Network.BaseURL, loginURL)
+	if !ok {
+		return WebLoginSpec{}, false
+	}
+	auth := fallback
+	if m.Auth != nil {
+		auth = *m.Auth
+		if !auth.declaresSession() {
+			auth.SessionCookies = fallback.SessionCookies
+			auth.RequiredCookies = fallback.RequiredCookies
+			auth.VisitorsHaveSession = auth.VisitorsHaveSession || fallback.VisitorsHaveSession
+		}
+		if len(auth.CookieDomains) == 0 {
+			auth.CookieDomains = fallback.CookieDomains
+		}
+	}
+	return WebLoginSpec{
+		LoginURL:            loginURL,
+		Domain:              domain,
+		ExtraDomains:        publicHosts(auth.CookieDomains),
+		OAuthDomains:        publicHosts(m.ExtraPopupHosts()),
+		SessionCookies:      trimmedNames(auth.SessionCookies),
+		RequiredCookies:     trimmedNames(auth.RequiredCookies),
+		VisitorsHaveSession: auth.VisitorsHaveSession,
+		UserAgent:           strings.TrimSpace(m.Network.UserAgent),
+		ClearCookies:        trimmedNames(auth.ClearCookies),
+	}, true
+}
+
+func (a AuthSpec) declaresSession() bool {
+	return len(trimmedNames(a.SessionCookies)) > 0 || len(trimmedNames(a.RequiredCookies)) > 0
+}
+
+// SessionPresent reports whether the cookies has knows are those of a login.
+// declared is false when the manifest names no such cookies, which leaves the
+// question open.
+func (a *AuthSpec) SessionPresent(has func(name string) bool) (present, declared bool) {
+	if a == nil || !a.declaresSession() {
+		return false, false
+	}
+	session, required := trimmedNames(a.SessionCookies), trimmedNames(a.RequiredCookies)
+	return (len(session) == 0 || slices.ContainsFunc(session, has)) &&
+		!slices.ContainsFunc(required, func(name string) bool { return !has(name) }), true
+}
+
+func trimmedNames(names []string) []string {
+	var out []string
+	for _, n := range names {
+		if n = strings.TrimSpace(n); n != "" && !slices.Contains(out, n) {
+			out = append(out, n)
+		}
+	}
+	return out
+}
+
+// publicHosts keeps the hosts that belong to a public site, normalized.
+func publicHosts(hosts []string) []string {
+	var out []string
+	for _, h := range hosts {
+		h = strings.TrimPrefix(strings.ToLower(strings.TrimSpace(h)), ".")
+		if _, ok := registrableDomain(h); ok && !slices.Contains(out, h) {
+			out = append(out, h)
+		}
+	}
+	return out
+}
+
+// webLoginDomain is the site baseURL and loginURL are both on. It refuses
+// what is not a plain https page of a public site, as the desktop does.
+func webLoginDomain(baseURL, loginURL string) (string, bool) {
+	var domains [2]string
+	for i, raw := range []string{baseURL, loginURL} {
+		raw = strings.TrimSpace(raw)
+		u, err := url.Parse(raw)
+		if err != nil || strings.Contains(raw, `\`) || u.Scheme != "https" || u.User != nil || u.Opaque != "" || u.Host != u.Hostname() {
+			return "", false
+		}
+		if path := strings.ToLower(u.Path); i == 1 && (path == "/api" || strings.HasPrefix(path, "/api/")) {
+			return "", false
+		}
+		d, ok := registrableDomain(u.Hostname())
+		if !ok {
+			return "", false
+		}
+		domains[i] = d
+	}
+	return domains[0], domains[0] == domains[1]
+}
+
+// registrableDomain is host's eTLD+1, false for an IP address, a local name or
+// a public suffix.
+func registrableDomain(host string) (string, bool) {
+	host = strings.ToLower(strings.TrimSpace(host))
+	if host == "" || net.ParseIP(host) != nil {
+		return "", false
+	}
+	if ascii, err := idna.Lookup.ToASCII(host); err != nil || ascii != host {
+		return "", false
+	}
+	d, err := publicsuffix.EffectiveTLDPlusOne(host)
+	if err != nil || d == "" {
+		return "", false
+	}
+	switch last := host[strings.LastIndexByte(host, '.')+1:]; {
+	case last == "", last == "local", last == "localhost", last == "internal", last[0] >= '0' && last[0] <= '9':
+		return "", false
+	}
+	return d, true
 }
 
 // EffectiveLoginURL returns Auth.LoginURL when set, falling back to Network.LoginURL.
@@ -138,18 +300,12 @@ func (m Manifest) IsVolatileAuthCookie(name string) bool {
 // OAuth provider hosts.
 func (m Manifest) ExtraPopupHosts() []string {
 	if m.Auth != nil {
-		if len(m.Auth.PopupHosts) == 0 {
-			return nil
-		}
-		out := make([]string, 0, len(m.Auth.PopupHosts))
-		for _, h := range m.Auth.PopupHosts {
+		var out []string
+		for _, h := range slices.Concat(m.Auth.PopupHosts, m.Auth.OAuthHosts) {
 			h = strings.TrimPrefix(strings.ToLower(strings.TrimSpace(h)), ".")
-			if h != "" {
+			if h != "" && !slices.Contains(out, h) {
 				out = append(out, h)
 			}
-		}
-		if len(out) == 0 {
-			return nil
 		}
 		return out
 	}

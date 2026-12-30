@@ -86,7 +86,7 @@ var hostFeatures = []hostFeature{
 	{name: FeatureChapterMarkdown, since: "0.3.44", platforms: desktopPlatforms, fallback: "其他端只显示 paragraphs，两种都要填"},
 	{name: FeatureEpisodeLocked, since: "0.3.45", platforms: desktopAndAndroidPlatforms, fallback: "iOS 和网页版暂未适配分集锁定；桌面端置灰，手机和电视端会在切集时跳过"},
 	{name: FeatureChapterNotes, since: "0.3.44", platforms: desktopPlatforms, fallback: "其他端没有划线和想法入口，正文要能单独阅读"},
-	{name: FeatureWebSign, since: "0.3.30", platforms: desktopPlatforms, fallback: "其他端请同时声明 cookie_auth 或 qr_login 提供登录"},
+	{name: FeatureWebSign, since: "0.3.30", platforms: nativeClientPlatforms, fallback: "网页版没有内置网页登录，靠 cookie_auth 导入 Cookie；手机和电视端还要声明 cookie_auth，并用 auth.sessionCookies 或 requiredCookies 写明登录后的 Cookie 才能自动识别登录"},
 	{name: FeatureUserAgent, since: "0.3.38", platforms: allPlatforms},
 	{name: FeatureHomePreload, since: "0.3.22", platforms: desktopPlatforms, fallback: "其他端滚动到页尾才加载下一页，homeFeed 仍要正常分页"},
 	{name: FeatureUISlots, since: "0.3.30", platforms: desktopPlatforms, fallback: "其他端忽略频道的 view、viewOptions 和图标，按 kind 显示"},
@@ -133,9 +133,24 @@ func platformLabels(platforms []string) string {
 	return strings.Join(labels, "、")
 }
 
-// buildPlatform is the platform this binary was built for. A television and a
-// server's web page build as android and desktop do.
+var processPlatform atomic.Pointer[string]
+
+// SetHostPlatform tells the plugins of this process which platform the app
+// runs on, where the build does not: a television and a server's web page
+// build as android and desktop do. An unknown name goes back to the build's.
+func SetHostPlatform(p string) {
+	if !slices.Contains(allPlatforms, p) {
+		p = ""
+	}
+	processPlatform.Store(&p)
+}
+
+// buildPlatform is the platform SetHostPlatform gave, or the one this binary
+// was built for.
 func buildPlatform() string {
+	if p := processPlatform.Load(); p != nil && *p != "" {
+		return *p
+	}
 	switch runtime.GOOS {
 	case "android":
 		return PlatformAndroid

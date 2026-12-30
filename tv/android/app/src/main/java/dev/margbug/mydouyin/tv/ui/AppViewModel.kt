@@ -104,6 +104,7 @@ import dev.margbug.mydouyin.tv.core.WATCH_LATER_FOLDER
 import dev.margbug.mydouyin.tv.core.WebDavPatch
 import dev.margbug.mydouyin.tv.core.WebDavView
 import dev.margbug.mydouyin.tv.core.WebLoginSite
+import dev.margbug.mydouyin.tv.core.clearPluginLogin
 import dev.margbug.mydouyin.tv.core.authorAvatarUrl
 import dev.margbug.mydouyin.tv.core.authorToken
 import dev.margbug.mydouyin.tv.core.creatorAuthorId
@@ -6701,7 +6702,7 @@ class AppViewModel internal constructor(
     fun startLogin(m: Mode = mode, preferWeb: Boolean = false, searchQuery: String? = null) {
         val c = client ?: return
         if (webLogin?.importing == true) return
-        val site = if (preferWeb) WebLoginSite.forMode(m) else null
+        val site = if (preferWeb) WebLoginSite.forMode(modeInfo(m)) else null
         if (site != null) {
             closeLogin()
             webLogin = WebLoginUi(site, searchQuery = searchQuery)
@@ -6854,7 +6855,8 @@ class AppViewModel internal constructor(
         }
     }
 
-    internal fun finishWebLogin(cookieHeader: String?, onImported: () -> Unit = {}) {
+    /** Imports the page's login. [auto] is the app's own find, which a visitor's session cookie can set off. */
+    internal fun finishWebLogin(cookieHeader: String?, auto: Boolean = false, onImported: () -> Unit = {}) {
         val current = webLogin ?: return
         val c = client ?: return
         if (current.importing) return
@@ -6865,16 +6867,17 @@ class AppViewModel internal constructor(
         }
 
         val m = current.site.mode
+        val mayBeVisitor = auto && current.site.visitorsHaveSession
         webLogin = current.copy(importing = true, error = "")
         if (m == Mode.DOUYIN) bridge?.importingDouyinLogin(cookies)
         viewModelScope.launch {
             val result = runCatching { c.importAuth(m, cookies) }.getOrElse {
                 if (it is CancellationException) throw it
-                webLogin = current.copy(error = "无法导入登录状态，请确认已在网页中登录后重试。")
+                webLogin = current.copy(error = if (mayBeVisitor) "" else "无法导入登录状态，请确认已在网页中登录后重试。")
                 return@launch
             }
             if (!result.signedIn) {
-                webLogin = current.copy(error = "登录状态未生效，请在网页中重新登录。")
+                webLogin = current.copy(error = if (mayBeVisitor) "" else "登录状态未生效，请在网页中重新登录。")
                 return@launch
             }
 
@@ -6953,6 +6956,8 @@ class AppViewModel internal constructor(
         viewModelScope.launch {
             runCatching { c.logout(m) }.onSuccess {
                 if (m == Mode.DOUYIN) bridge?.discardDouyinLogin()
+                val info = modeInfo(m)
+                if (info.auth != null) runCatching { clearPluginLogin(android.webkit.CookieManager.getInstance(), info) }
                 if ((remote as? RemoteState.Modal)?.kind == ModalKind.LOGOUT) closeModal()
                 showToast("已退出 ${m.fallbackLabel}")
                 refreshAuth()
@@ -8583,6 +8588,10 @@ internal fun modeSupportsQrLogin(mode: Mode, info: ModeInfo? = null): Boolean {
  */
 internal fun pluginSupportsCookieImport(mode: Mode, info: ModeInfo?): Boolean =
     (info?.isPlugin == true || mode !in Mode.entries) && (info?.capabilities.isNullOrEmpty() || info.declares(CAP_COOKIE_AUTH))
+
+/** Whether a phone signs in to [info]'s mode on its web page first: a plugin's own page comes after a QR code it offers. */
+internal fun prefersWebLogin(info: ModeInfo): Boolean =
+    WebLoginSite.forMode(info.id) != null || (WebLoginSite.declared(info) != null && !modeSupportsQrLogin(info.id, info))
 
 private const val UPDATE_STALE_MS = 2 * 60 * 1000L
 

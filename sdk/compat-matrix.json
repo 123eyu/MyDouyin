@@ -104,9 +104,12 @@
       "name": "auth.web_sign.v1",
       "since": "0.3.30",
       "platforms": [
-        "desktop"
+        "desktop",
+        "android",
+        "android_tv",
+        "ios"
       ],
-      "fallback": "其他端请同时声明 cookie_auth 或 qr_login 提供登录",
+      "fallback": "网页版没有内置网页登录，靠 cookie_auth 导入 Cookie；手机和电视端还要声明 cookie_auth，并用 auth.sessionCookies 或 requiredCookies 写明登录后的 Cookie 才能自动识别登录",
       "dynamic": false
     },
     {

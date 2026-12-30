@@ -38,6 +38,8 @@ class ContractJsonTest {
         assertEquals("android-tv-uuid", cfg.deviceId)
         assertTrue(cfg.enableRemoteWeb)
         assertEquals(8 * 3600, cfg.utcOffsetSec)
+        assertEquals("android_tv", cfg.platform)
+        assertEquals("0.2.87", cfg.hostVersion)
         val reencoded = CoreJson.parseToJsonElement(CoreJson.encodeToString(CoreStartConfig.serializer(), cfg)) as JsonObject
         assertEquals(fixtures["startCoreConfig"]!!.jsonObject.keys, reencoded.keys)
 
@@ -69,7 +71,23 @@ class ContractJsonTest {
         val mode = fixture("modeInfo", ModeInfo.serializer())
         assertEquals(Mode.TVBOX, mode.id)
         assertEquals("#0EA5E9", mode.accentColor)
-        assertEquals(PluginPlayer("vertical", "cover", "hidden"), fixture("pluginModeInfo", ModeInfo.serializer()).player)
+        assertNull(mode.auth)
+        val plugin = fixture("pluginModeInfo", ModeInfo.serializer())
+        assertEquals(PluginPlayer("vertical", "cover", "hidden"), plugin.player)
+        assertEquals(
+            PluginWebAuth(
+                loginUrl = "https://www.notes.example/login",
+                domain = "notes.example",
+                extraDomains = listOf("notes-intl.example"),
+                oauthDomains = listOf("accounts.example.org"),
+                sessionCookies = listOf("note_session"),
+                requiredCookies = listOf("note_session", "csrf"),
+                visitorsHaveSession = true,
+                userAgent = "NotesBrowser/1.0",
+                clearCookies = listOf("note_session"),
+            ),
+            plugin.auth,
+        )
         val modes = fixture("modesResponse", ModesResponse.serializer()).modes
         assertEquals(listOf(Mode.TVBOX, Mode.LIVE), modes.map { it.id })
 

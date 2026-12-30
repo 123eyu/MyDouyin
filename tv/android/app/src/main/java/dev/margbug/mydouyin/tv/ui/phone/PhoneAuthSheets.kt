@@ -59,7 +59,8 @@ import dev.margbug.mydouyin.tv.core.ModeInfo
 import dev.margbug.mydouyin.tv.core.ToastLevel
 import dev.margbug.mydouyin.tv.core.WebAuthCookie
 import dev.margbug.mydouyin.tv.core.WebLoginSite
-import dev.margbug.mydouyin.tv.core.collectCookiesForUrl
+import dev.margbug.mydouyin.tv.core.loginCookieHeader
+import dev.margbug.mydouyin.tv.core.sessionsHeldElsewhere
 import dev.margbug.mydouyin.tv.core.configureReverseWebView
 import dev.margbug.mydouyin.tv.core.holdCaptchaStill
 import dev.margbug.mydouyin.tv.core.keepCodecsUnprobed
@@ -112,7 +113,7 @@ internal enum class LoginMethod(val label: String, val hint: String) {
  */
 internal fun loginMethodsFor(mode: Mode, info: ModeInfo, status: AuthModeStatus?): List<LoginMethod> = buildList {
     if (status?.canQr == true || modeSupportsQrLogin(mode, info)) add(LoginMethod.QR)
-    if (WebLoginSite.forMode(mode) != null) add(LoginMethod.WEB)
+    if (WebLoginSite.forMode(info) != null) add(LoginMethod.WEB)
     if (status?.canImport == true || pluginSupportsCookieImport(mode, info)) add(LoginMethod.COOKIE)
     add(LoginMethod.COMPANION)
 }
@@ -465,7 +466,7 @@ internal fun PhoneLoginSheet(vm: AppViewModel) {
             )
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (login.retry || login.start is Load.Failed) PhonePrimaryButton("刷新二维码", { vm.startLogin(login.mode) }, accent = accent, height = 36.dp)
-                if (WebLoginSite.forMode(login.mode) != null) PhoneSecondaryButton("网页登录", { vm.startLogin(login.mode, preferWeb = true) })
+                if (WebLoginSite.forMode(info) != null) PhoneSecondaryButton("网页登录", { vm.startLogin(login.mode, preferWeb = true) })
                 if (LoginMethod.COOKIE in loginMethodsFor(login.mode, info, vm.auth.modes[login.mode.id])) PhoneSecondaryButton("粘贴 Cookie", { pasting = true })
                 PhoneSecondaryButton("桌面伴侣同步", { sheet.dismiss { vm.closeLogin(); vm.showPage(Page.COMPANION) } })
             }
@@ -492,23 +493,21 @@ internal fun PhoneWebLoginSheet(vm: AppViewModel) {
         var retainLogin by remember { mutableStateOf<(() -> Boolean)?>(null) }
         var currentUrl by remember { mutableStateOf(login.startUrl) }
         var progress by remember { mutableFloatStateOf(0f) }
-        fun cookieHeader(): String = buildSet {
-            addAll(collectCookiesForUrl(site.cookieUrl))
-            if (site.ownsUrl(currentUrl)) addAll(collectCookiesForUrl(currentUrl))
-        }.joinToString("; ")
+        fun cookieHeader(): String = loginCookieHeader(site, currentUrl)
         // Automatic detection: once the site's session cookie differs from what was there when the
         // sheet opened, import it (one attempt per distinct session). A user already signed in who
         // opens Douyin's search verification keeps the same session, so the sheet waits for「已完成验证」(#970).
         LaunchedEffect(Unit) {
             var tried = site.sessionKey(cookieHeader())
+            val heldElsewhere = sessionsHeldElsewhere(site)
             while (isActive) {
                 delay(1500)
                 val header = cookieHeader()
                 val session = site.sessionKey(header) ?: continue
                 val current = vm.webLogin ?: break
-                if (session != tried && !current.importing) {
+                if (session != tried && session !in heldElsewhere && !current.importing) {
                     tried = session
-                    vm.finishWebLogin(header) { imported = true }
+                    vm.finishWebLogin(header, auto = true) { imported = true }
                 }
             }
         }

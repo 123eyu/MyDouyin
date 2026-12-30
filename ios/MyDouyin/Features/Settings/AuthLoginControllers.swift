@@ -198,6 +198,10 @@ struct WebLoginSiteSpec: Sendable {
     var settleSeconds = 0
     /// Reads the login of a site that keeps a token in the page's storage, not a cookie; "" while signed out.
     var tokenJS: String? = nil
+    /// The user agent a plugin's requests use; nil for the app's own choice.
+    var userAgent: String? = nil
+    /// Declared by a plugin, which gets the cookies of the site its login ended on and no others.
+    var isDeclared = false
 
     private static let topRight = "向左滑动页面，点右上角的「登录」"
     private static let googleAndApple = ["google.com", "googleusercontent.com", "gstatic.com", "apple.com", "icloud.com"]
@@ -299,8 +303,41 @@ struct WebLoginSiteSpec: Sendable {
             """
             return site
         default:
-            return nil
+            return mode.webAuth.flatMap(declared)
         }
+    }
+
+    /// The site a plugin's manifest declares, nil without a usable login page.
+    static func declared(_ auth: CorePluginWebAuth) -> WebLoginSiteSpec? {
+        guard let url = URL(string: auth.loginUrl), url.scheme?.lowercased() == "https",
+              url.port == nil || url.port == 443, url.user == nil, url.password == nil,
+              !auth.domain.isEmpty, let host = url.host, matches(host: host, domain: auth.domain) else { return nil }
+        var site = WebLoginSiteSpec(
+            domain: auth.domain, extraDomains: auth.extraDomains, oauthDomains: auth.oauthDomains, loginURL: url,
+            sessionCookies: Set(auth.sessionCookies.isEmpty ? auth.requiredCookies : auth.sessionCookies),
+            requiredCookies: Set(auth.requiredCookies)
+        )
+        site.visitorsHaveSession = auth.visitorsHaveSession
+        site.userAgent = auth.userAgent.isEmpty ? nil : auth.userAgent
+        site.isDeclared = true
+        return site
+    }
+
+    /// The cookies a login hands the core, with the page at `pageHost`. The web views share their cookies with every
+    /// other login in the app, so a declared site takes those of an extra domain only from a page there.
+    func loginCookies(_ all: [HTTPCookie], pageHost: String) -> [HTTPCookie] {
+        let owned = all.filter { owns(host: WebLoginSite.normalized($0.domain)) }
+        guard isDeclared else { return owned }
+        let site = extraDomains.first { Self.matches(host: pageHost, domain: $0) } ?? domain
+        return owned.filter { Self.matches(host: WebLoginSite.normalized($0.domain), domain: site) }
+    }
+
+    /// Whether the site names the cookies of a login. Without them only the user can tell that they signed in.
+    var namesSession: Bool { !sessionCookies.isEmpty || tokenJS != nil }
+
+    /// Whether signing out removes `cookie`: one of `names`, or any of the site's when there are none.
+    func clears(_ cookie: HTTPCookie, named names: [String]) -> Bool {
+        owns(host: WebLoginSite.normalized(cookie.domain)) && (names.isEmpty || names.contains(cookie.name))
     }
 
     func owns(host: String) -> Bool {
@@ -647,7 +684,7 @@ final class WebLoginViewController: UIViewController, WKNavigationDelegate, WKUI
         configuration.websiteDataStore = .default()
         let customUA = Self.configure(configuration, for: mode)
         webView = WKWebView(frame: .zero, configuration: configuration)
-        webView.customUserAgent = customUA
+        webView.customUserAgent = site.userAgent ?? customUA
         webView.navigationDelegate = self
         webView.uiDelegate = self
         webView.translatesAutoresizingMaskIntoConstraints = false
@@ -724,7 +761,7 @@ final class WebLoginViewController: UIViewController, WKNavigationDelegate, WKUI
     /// The site's cookies. 小红书 and its international edition keep a login each: those of the one on screen.
     private func ownedCookies() async -> [HTTPCookie] {
         let all = await webView.configuration.websiteDataStore.httpCookieStore.allCookies()
-        let owned = all.filter { site.owns(host: WebLoginSite.normalized($0.domain)) }
+        let owned = site.loginCookies(all, pageHost: webView.url?.host ?? "")
         guard mode == .xhs else { return owned }
         let page = ComicWebAuthHelper.rootDomain(for: webView.url?.host ?? "")
         return owned.filter { ComicWebAuthHelper.rootDomain(for: $0.domain) == page }
@@ -757,7 +794,7 @@ final class WebLoginViewController: UIViewController, WKNavigationDelegate, WKUI
         }
         let popup = WKWebView(frame: webView.bounds, configuration: configuration)
         if !Self.isSafari(mode) {
-            popup.customUserAgent = NativeReverseBridge.desktopUserAgent
+            popup.customUserAgent = site.userAgent ?? NativeReverseBridge.desktopUserAgent
         }
         popup.navigationDelegate = self
         popup.uiDelegate = self
@@ -796,7 +833,8 @@ final class WebLoginViewController: UIViewController, WKNavigationDelegate, WKUI
         let sessions = site.tokenJS == nil ? sessionValues(owned) : await tokenValues()
         let fresh = sessions.contains { initialSessions[$0.key] != $0.value }
         let hasRequired = site.hasRequiredCookies(owned)
-        guard hasRequired && (fresh || (manual && !sessions.isEmpty)) else {
+        let signedInByHand = manual && (site.namesSession ? !sessions.isEmpty : !owned.isEmpty)
+        guard hasRequired && (fresh || signedInByHand) else {
             if manual { ToastPresenter.show("还没有检测到登录，请先在页面里完成登录", in: self) }
             return
         }

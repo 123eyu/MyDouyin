@@ -6,6 +6,7 @@
 package core
 
 import (
+	"cmp"
 	"context"
 	"crypto/subtle"
 	"errors"
@@ -34,9 +35,14 @@ import (
 
 // Config is startCore's configJson.
 type Config struct {
-	DeviceID        string `json:"deviceId"`
-	DeviceName      string `json:"deviceName"`
-	AppVersion      string `json:"appVersion"`
+	DeviceID   string `json:"deviceId"`
+	DeviceName string `json:"deviceName"`
+	AppVersion string `json:"appVersion"`
+	// Platform and HostVersion are what plugins read from host.env(): one of
+	// plugin.Platform*, empty for the build's own, and the app's version,
+	// empty for AppVersion.
+	Platform        string `json:"platform"`
+	HostVersion     string `json:"hostVersion"`
 	SystemProxy     string `json:"systemProxy"`
 	EnableRemoteWeb bool   `json:"enableRemoteWeb"`
 	APIPort         int    `json:"apiPort"`
@@ -184,6 +190,12 @@ func Start(dataDir, cacheDir string, cfg Config) (*Core, error) {
 	settings := openSettings(filepath.Join(dataDir, "tv-settings.json"))
 	log.SetPause(settings.Get().incognitoPause())
 	netproxy.SetReleaseSource(settings.Get().ReleaseSource)
+	if cfg.Platform != "" {
+		plugin.SetHostPlatform(cfg.Platform)
+	}
+	if v := cmp.Or(cfg.HostVersion, cfg.AppVersion); v != "" {
+		plugin.SetHostVersion(v)
+	}
 	reg := cfg.Plugins
 	ownsPlugins := false
 	if reg == nil {

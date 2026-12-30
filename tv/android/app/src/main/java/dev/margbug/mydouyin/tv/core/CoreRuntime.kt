@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Build
 import android.provider.Settings
 import dev.margbug.mydouyin.tv.BuildConfig
+import dev.margbug.mydouyin.tv.ui.detectIsTvDevice
 import dev.margbug.mydouyin.tv.player.hevcDecoders
 import java.io.File
 import java.util.TimeZone
@@ -36,6 +37,11 @@ object CoreRuntime {
 
     fun dataDir(context: Context): File = context.filesDir.resolve("core").apply { mkdirs() }
 
+    internal fun hostPlatform(isTv: Boolean): String = if (isTv) "android_tv" else "android"
+
+    /** "0.4.22" of a versionName such as "0.4.22-tv-api22". */
+    internal fun hostVersion(versionName: String): String = versionName.substringBefore('-')
+
     suspend fun start(context: Context, systemProxy: String): CoreStart = withContext(Dispatchers.IO) {
         val dataDir = dataDir(context)
         val marker = dataDir.resolve(STARTING)
@@ -48,6 +54,8 @@ object CoreRuntime {
                 deviceId = deviceId(context),
                 deviceName = deviceName(context),
                 appVersion = BuildConfig.VERSION_NAME,
+                platform = hostPlatform(detectIsTvDevice(context)),
+                hostVersion = hostVersion(BuildConfig.VERSION_NAME),
                 systemProxy = systemProxy,
                 noHevc = hevcDecoders()?.isEmpty() == true,
                 utcOffsetSec = TimeZone.getDefault().getOffset(System.currentTimeMillis()) / 1000,

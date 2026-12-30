@@ -521,15 +521,26 @@ export interface OpenMatcher {
 }
 
 export interface AuthSpec {
-  /** 能力 auth.web_sign.v1，桌面 0.3.30 起，仅桌面端。其他端请同时声明 cookie_auth 或 qr_login 提供登录。 */
+  /** 能力 auth.web_sign.v1，桌面 0.3.30 起，仅桌面端、安卓手机、安卓电视、iOS。网页版没有内置网页登录，靠 cookie_auth 导入 Cookie；手机和电视端还要声明 cookie_auth，并用 auth.sessionCookies 或 requiredCookies 写明登录后的 Cookie 才能自动识别登录。 */
   webSign?: boolean;
   preferWebQR?: boolean;
+  /** 登录网页，不写用 network.loginUrl。内置网页登录要求它和 network.baseUrl 是同一站点的 https 地址。 */
   loginUrl?: string;
   warmupUrl?: string;
+  /** 登录后 Cookie 还可能落在的其他站点。 */
   cookieDomains?: string[];
   clearCookies?: string[];
   volatileCookies?: string[];
+  /** 网页登录可以跳转的第三方登录域名。 */
   popupHosts?: string[];
+  /** 登录后才有的 Cookie 名，有其中一个就算已登录。 */
+  sessionCookies?: string[];
+  /** 必须全部都有才算登录完成的 Cookie 名。 */
+  requiredCookies?: string[];
+  /** 没登录的访客也会拿到 sessionCookies 时写 true。 */
+  visitorsHaveSession?: boolean;
+  /** 同 popupHosts，两者合并生效。 */
+  oauthHosts?: string[];
 }
 
 export interface ChannelViewOptions {

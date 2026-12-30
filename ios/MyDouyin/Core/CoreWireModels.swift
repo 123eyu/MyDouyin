@@ -197,6 +197,9 @@ struct CoreStartConfig: Codable, Sendable, Hashable {
     var deviceId: String
     var deviceName: String
     var appVersion: String
+    /// What plugins read from host.env(): "ios", and the version without the "-ios" of `appVersion`.
+    var platform: String = ""
+    var hostVersion: String = ""
     var systemProxy: String = ""
     var enableRemoteWeb: Bool = false
     var apiPort: Int = 0
@@ -248,6 +251,22 @@ struct CorePluginPlayer: WireDefaultable, Sendable {
     }
 }
 
+/// A plugin's web sign-in, from its manifest's `auth` (internal/plugin WebLoginSpec, checked by the core).
+struct CorePluginWebAuth: Codable, Sendable, Hashable {
+    @Lenient var loginUrl: String = ""
+    @Lenient var domain: String = ""
+    @Lenient var extraDomains: [String] = []
+    @Lenient var oauthDomains: [String] = []
+    /// Any one of these means signed in.
+    @Lenient var sessionCookies: [String] = []
+    /// All of these have to be there.
+    @Lenient var requiredCookies: [String] = []
+    @Lenient var visitorsHaveSession: Bool = false
+    @Lenient var userAgent: String = ""
+    /// What signing out removes from the web views; empty means all of the site's cookies.
+    @Lenient var clearCookies: [String] = []
+}
+
 struct CoreModeInfo: Codable, Sendable, Hashable {
     var id: ModeID
     @Lenient var name: String = ""
@@ -265,6 +284,8 @@ struct CoreModeInfo: Codable, Sendable, Hashable {
     /// A plugin's manifest layout, e.g. "waterfall" for a note community.
     @Lenient var layout: String = ""
     @Lenient var player: CorePluginPlayer = CorePluginPlayer()
+    /// How to sign in on the plugin's own login page; nil when it offers none.
+    var auth: CorePluginWebAuth? = nil
 }
 
 struct CoreModesResponse: Codable, Sendable, Hashable {

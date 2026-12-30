@@ -235,6 +235,10 @@ func pluginModeInfo(m plugin.Manifest) ModeInfo {
 	if label == "" {
 		label = name
 	}
+	var auth *PluginWebAuthSpec
+	if spec, ok := m.EffectiveWebLoginSpec(); ok {
+		auth = &spec
+	}
 	return ModeInfo{
 		ID:           Mode(m.ID),
 		Name:         name,
@@ -247,6 +251,7 @@ func pluginModeInfo(m plugin.Manifest) ModeInfo {
 		IsPlugin:     true,
 		Layout:       m.Layout,
 		Player:       m.Player,
+		Auth:         auth,
 	}
 }
 

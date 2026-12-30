@@ -2,6 +2,9 @@ package plugin
 
 import (
 	"context"
+	"encoding/json"
+	"reflect"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -308,5 +311,80 @@ func TestBuiltinInsAndZhihuAuthAndIcons(t *testing.T) {
 	}
 	if zhM.ShouldClearWebQRCookie("zhihu.com", "d_c0", ".zhihu.com") {
 		t.Fatal("builtin zhihu must preserve d_c0")
+	}
+}
+
+func TestEffectiveWebLoginSpec(t *testing.T) {
+	var m Manifest
+	if err := json.Unmarshal([]byte(`{
+		"id": "forum", "capabilities": ["home", "cookie_auth"],
+		"network": {"baseUrl": "https://api.forum.example.com", "loginUrl": "https://www.example.com/login", "userAgent": "ForumApp/2"},
+		"auth": {
+			"webSign": true,
+			"cookieDomains": [".Example.org", "127.0.0.1", "com"],
+			"popupHosts": ["accounts.google.com"], "oauthHosts": ["github.com", "accounts.google.com", "nas.local"],
+			"sessionCookies": [" sid "], "requiredCookies": ["sid", "csrf"], "visitorsHaveSession": true,
+			"clearCookies": ["sid"]
+		}
+	}`), &m); err != nil {
+		t.Fatal(err)
+	}
+	want := WebLoginSpec{
+		LoginURL: "https://www.example.com/login", Domain: "example.com",
+		ExtraDomains: []string{"example.org"}, OAuthDomains: []string{"accounts.google.com", "github.com"},
+		SessionCookies: []string{"sid"}, RequiredCookies: []string{"sid", "csrf"}, VisitorsHaveSession: true,
+		UserAgent: "ForumApp/2", ClearCookies: []string{"sid"},
+	}
+	if got, ok := m.EffectiveWebLoginSpec(); !ok || !reflect.DeepEqual(got, want) {
+		t.Fatalf("spec = %+v, %v\nwant   %+v", got, ok, want)
+	}
+
+	for _, tc := range []struct{ name, base, login string }{
+		{"http", "https://example.com", "http://example.com/login"},
+		{"userinfo", "https://example.com", "https://u:p@example.com/login"},
+		{"api endpoint", "https://example.com", "https://example.com/api/me"},
+		{"another site", "https://example.com", "https://example.net/login"},
+		{"port", "https://example.com", "https://example.com:8443/login"},
+		{"backslash", "https://example.com", `https://example.com\@evil.test/`},
+		{"loopback", "https://127.0.0.1", "https://127.0.0.1/login"},
+		{"private", "https://192.168.1.2", "https://192.168.1.2/login"},
+		{"localhost", "https://localhost", "https://localhost/login"},
+		{"local name", "https://nas.local", "https://nas.local/login"},
+		{"no base", "", "https://example.com/login"},
+	} {
+		bad := m
+		bad.Network.BaseURL, bad.Network.LoginURL = tc.base, tc.login
+		if got, ok := bad.EffectiveWebLoginSpec(); ok {
+			t.Errorf("%s: login page accepted: %+v", tc.name, got)
+		}
+	}
+	noCookies := m
+	noCookies.Capabilities = []string{CapHome}
+	if _, ok := noCookies.EffectiveWebLoginSpec(); ok {
+		t.Error("offered to a plugin that takes no cookies")
+	}
+	undeclared := m
+	undeclared.Auth = nil
+	if _, ok := undeclared.EffectiveWebLoginSpec(); ok {
+		t.Error("offered to a plugin that declares no auth")
+	}
+}
+
+// The built-in manifests do not name their session cookies yet; what one does
+// declare wins over the fallback.
+func TestEffectiveWebLoginSpecOfBuiltins(t *testing.T) {
+	twitter := Manifest{ID: "twitter", Capabilities: []string{CapCookieAuth}, Network: NetworkPolicy{BaseURL: "https://x.com", LoginURL: "https://x.com/i/flow/login"}}
+	spec, ok := twitter.EffectiveWebLoginSpec()
+	if !ok || !slices.Equal(spec.RequiredCookies, []string{"auth_token", "ct0"}) || !slices.Equal(spec.ExtraDomains, []string{"twitter.com"}) {
+		t.Fatalf("twitter = %+v, %v", spec, ok)
+	}
+	twitter.Auth = &AuthSpec{SessionCookies: []string{"new_token"}}
+	if spec, _ = twitter.EffectiveWebLoginSpec(); !slices.Equal(spec.SessionCookies, []string{"new_token"}) || spec.RequiredCookies != nil {
+		t.Fatalf("declared cookies lost to the fallback: %+v", spec)
+	}
+	xhs := Manifest{ID: "xhs", Capabilities: []string{CapCookieAuth}, Auth: &AuthSpec{CookieDomains: []string{"rednote.com"}},
+		Network: NetworkPolicy{BaseURL: "https://edith.xiaohongshu.com", LoginURL: "https://www.xiaohongshu.com/login"}}
+	if spec, ok = xhs.EffectiveWebLoginSpec(); !ok || !spec.VisitorsHaveSession || !slices.Equal(spec.SessionCookies, []string{"web_session"}) {
+		t.Fatalf("xhs = %+v, %v", spec, ok)
 	}
 }

@@ -23,6 +23,17 @@ final class CoreContractTests: XCTestCase {
         XCTAssertEqual(plugin.layout, "waterfall")
         XCTAssertEqual(plugin.player, CorePluginPlayer(flow: "vertical", fit: "cover", title: "hidden"))
         XCTAssertEqual(modes[0].player, CorePluginPlayer(), "a built-in mode asks for nothing")
+        XCTAssertNil(modes[0].auth)
+        let auth = try XCTUnwrap(plugin.auth)
+        XCTAssertEqual(auth.loginUrl, "https://www.notes.example/login")
+        XCTAssertEqual(auth.domain, "notes.example")
+        XCTAssertEqual(auth.extraDomains, ["notes-intl.example"])
+        XCTAssertEqual(auth.oauthDomains, ["accounts.example.org"])
+        XCTAssertEqual(auth.sessionCookies, ["note_session"])
+        XCTAssertEqual(auth.requiredCookies, ["note_session", "csrf"])
+        XCTAssertTrue(auth.visitorsHaveSession)
+        XCTAssertEqual(auth.userAgent, "NotesBrowser/1.0")
+        XCTAssertEqual(auth.clearCookies, ["note_session"])
 
         let channels = try decode(CoreChannelsResponse.self, "channelsResponse").channels
         XCTAssertEqual(channels.map(\.kind), ["shelves", "live"])
@@ -233,6 +244,8 @@ final class CoreContractTests: XCTestCase {
         let config = try decode(CoreStartConfig.self, "startCoreConfig")
         XCTAssertEqual(config.deviceName, "客厅电视")
         XCTAssertEqual(config.utcOffsetSec, 8 * 3600)
+        XCTAssertEqual(config.platform, "android_tv")
+        XCTAssertEqual(config.hostVersion, "0.2.87")
         XCTAssertEqual(Data(base64Encoded: config.secretKey)?.count, 32)
 
         let event = try decode(CoreEvent.self, "eventRemoteSearch")

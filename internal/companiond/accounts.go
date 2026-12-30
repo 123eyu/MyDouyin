@@ -151,6 +151,31 @@ var builtinPluginCookieRules = map[string]pluginCookieRule{
 	},
 }
 
+// declaredCookieRule is the rule a plugin without a built-in one declares in
+// its manifest's auth. Its cookies are saved by the plugin, not by the rule.
+func declaredCookieRule(m plugin.Manifest) pluginCookieRule {
+	spec, ok := m.EffectiveWebLoginSpec()
+	if !ok || len(spec.SessionCookies) == 0 && len(spec.RequiredCookies) == 0 {
+		return pluginCookieRule{}
+	}
+	var need []string
+	if len(spec.RequiredCookies) > 0 {
+		need = append(need, strings.Join(spec.RequiredCookies, " 与 "))
+	}
+	if len(spec.SessionCookies) > 0 {
+		need = append(need, strings.Join(spec.SessionCookies, " / ")+" 其一")
+	}
+	needs := strings.Join(need, "，以及 ")
+	label := pluginAccountDisplayLabel(m.ID, m.Label, m.Name)
+	return pluginCookieRule{
+		matchDomains:    append([]string{spec.Domain}, spec.ExtraDomains...),
+		requiredKeys:    spec.RequiredCookies,
+		anyRequiredKeys: spec.SessionCookies,
+		missingHint:     fmt.Sprintf("未检测到%s登录凭据（需包含 %s，请在已登录的 %s 页面复制完整 Cookie）", label, needs, spec.Domain),
+		cookieHint:      fmt.Sprintf("请在已登录的 %s 页面复制完整 Cookie（需包含 %s），支持请求头 Cookie、Copy as cURL、Cookie-Editor JSON 或 Netscape cookies.txt。", spec.Domain, needs),
+	}
+}
+
 func pluginAccountDisplayLabel(id, label, name string) string {
 	l := firstNonEmpty(label, name, id)
 	if strings.EqualFold(strings.TrimSpace(id), "twitter") && l == "推特" {
@@ -264,12 +289,16 @@ func (m *accountManager) allPlatformSpecs() []platformSpec {
 				continue
 			}
 			seen[id] = true
+			rule, ok := builtinPluginCookieRules[id]
+			if !ok {
+				rule = declaredCookieRule(pm)
+			}
 			out = append(out, platformSpec{
 				id:             pm.ID,
 				label:          pluginAccountDisplayLabel(pm.ID, pm.Label, pm.Name),
 				supportsQR:     false,
 				supportsCookie: true,
-				cookieHint:     builtinPluginCookieRules[id].cookieHint,
+				cookieHint:     rule.cookieHint,
 				relSessionPath: "Douyin/" + pm.SessionFileName(),
 				isPlugin:       true,
 			})
@@ -551,7 +580,7 @@ func (m *accountManager) inspectAccount(spec platformSpec) AccountView {
 }
 
 func (m *accountManager) populatePluginAccountView(view *AccountView, pluginID string, raw []byte, modTime string) {
-	info := companion.InspectPluginSession(pluginID, raw)
+	info := companion.InspectPluginSessionOf(m.plugins, pluginID, raw)
 	if info.LoggedIn {
 		view.LoggedIn = true
 		view.Username = firstNonEmpty(info.Username, "已导入 Cookie")
@@ -583,7 +612,7 @@ func (m *accountManager) IsSessionExportable(relPath string) bool {
 	}
 	if id, ok := companion.PluginSessionIDFromPath(relPath); ok {
 		raw, err := securestore.ReadFile(filepath.Join(m.dataDir, filepath.FromSlash(relPath)))
-		return err == nil && companion.InspectPluginSession(id, raw).LoggedIn
+		return err == nil && companion.InspectPluginSessionOf(m.plugins, id, raw).LoggedIn
 	}
 	if _, ok := companion.PluginSecretsIDFromPath(relPath); ok {
 		raw, err := securestore.ReadFile(filepath.Join(m.dataDir, filepath.FromSlash(relPath)))
@@ -1164,6 +1193,11 @@ type persistedPluginSession struct {
 func (m *accountManager) importPluginCookie(spec platformSpec, trimmed string) error {
 	id := strings.ToLower(strings.TrimSpace(spec.id))
 	rule, hasRule := builtinPluginCookieRules[id]
+	if !hasRule && m.plugins != nil {
+		if pm, ok := m.plugins.Manifest(spec.id); ok {
+			rule = declaredCookieRule(pm)
+		}
+	}
 
 	cs, err := parseDomainCookiesFor(trimmed, rule.matchDomains, "")
 	if err != nil {

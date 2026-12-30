@@ -23,6 +23,57 @@ final class TwitterWebLoginTests: XCTestCase {
         XCTAssertEqual(spec.requiredCookies, ["auth_token", "ct0"])
     }
 
+    /// Any plugin whose manifest declares `auth` gets the in-app login page; the built-in sites keep theirs.
+    func testAPluginsDeclaredSiteSignsInAndOut() throws {
+        var auth = CorePluginWebAuth()
+        auth.loginUrl = "https://www.forum.example/login"
+        auth.domain = "forum.example"
+        auth.extraDomains = ["forum-intl.example"]
+        auth.oauthDomains = ["github.com"]
+        auth.sessionCookies = ["sid"]
+        auth.requiredCookies = ["csrf"]
+        auth.visitorsHaveSession = true
+        auth.userAgent = "Forum/1"
+        func register(_ auth: CorePluginWebAuth?) {
+            let infos = ["forum", "twitter"].map { CoreModeInfo(id: ModeID(rawValue: $0), capabilities: ["cookie_auth"], isPlugin: true, auth: auth) }
+            ModeRegistry.shared.update(plugins: infos) { _ in nil }
+        }
+        register(auth)
+        let site = try XCTUnwrap(WebLoginSiteSpec.forMode("forum"))
+        XCTAssertEqual(site.loginURL.absoluteString, auth.loginUrl)
+        XCTAssertEqual(site.sessionCookies, ["sid"])
+        XCTAssertEqual(site.requiredCookies, ["csrf"])
+        XCTAssertEqual(site.userAgent, "Forum/1")
+        XCTAssertTrue(site.visitorsHaveSession && site.namesSession)
+        XCTAssertTrue(site.owns(host: "m.forum-intl.example"))
+        XCTAssertTrue(site.allowsNavigation(host: "github.com"))
+        XCTAssertFalse(site.owns(host: "github.com"))
+        XCTAssertEqual(WebLoginSiteSpec.all(for: "forum").count, 1)
+        XCTAssertEqual(WebLoginSiteSpec.forMode(.twitter)?.domain, "x.com")
+
+        func cookie(_ name: String, domain: String) throws -> HTTPCookie {
+            try XCTUnwrap(HTTPCookie(properties: [.name: name, .value: "v", .domain: domain, .path: "/"]))
+        }
+        XCTAssertTrue(site.clears(try cookie("sid", domain: ".forum.example"), named: ["sid"]))
+        XCTAssertFalse(site.clears(try cookie("device", domain: ".forum.example"), named: ["sid"]))
+        XCTAssertTrue(site.clears(try cookie("device", domain: ".forum.example"), named: []))
+        XCTAssertFalse(site.clears(try cookie("sid", domain: ".github.com"), named: []))
+
+        // The web views hold every login of the app: another site's comes only from a page there.
+        let jar = [try cookie("sid", domain: ".forum.example"), try cookie("sid", domain: ".forum-intl.example")]
+        XCTAssertEqual(site.loginCookies(jar, pageHost: "www.forum.example").map(\.domain), [".forum.example"])
+        XCTAssertEqual(site.loginCookies(jar, pageHost: "github.com").map(\.domain), [".forum.example"])
+        XCTAssertEqual(site.loginCookies(jar, pageHost: "www.forum-intl.example").map(\.domain), [".forum-intl.example"])
+
+        for url in ["http://www.forum.example/", "https://evil.test/", "https://u@www.forum.example/", "https://www.forum.example:8443/", ""] {
+            auth.loginUrl = url
+            register(auth)
+            XCTAssertNil(WebLoginSiteSpec.forMode("forum"), url)
+        }
+        register(nil)
+        XCTAssertNil(WebLoginSiteSpec.forMode("forum"))
+    }
+
     func testTwitterSiteSpecOwnsXAndTwitterHostsOnly() throws {
         let spec = try XCTUnwrap(WebLoginSiteSpec.forMode(.twitter))
         XCTAssertTrue(spec.owns(host: "x.com"))

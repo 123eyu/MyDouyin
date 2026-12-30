@@ -1041,7 +1041,7 @@ private fun PhoneRemoteModal(vm: AppViewModel) {
                     vm.showPage(Page.COMPANION)
                     if (isTv) vm.intent(UiIntent.EnterContent)
                 }, selected = true)
-                if (WebLoginSite.forMode(loginMode) != null) {
+                if (WebLoginSite.forMode(vm.modeInfo(loginMode)) != null) {
                     PillButton("网页登录", {
                         vm.closeModal()
                         vm.startLogin(loginMode, preferWeb = true)
@@ -1144,7 +1144,7 @@ private fun LoginModal(vm: AppViewModel) {
                 if (login.retry || login.start is Load.Failed) {
                     PillButton("刷新二维码", { vm.startLogin(login.mode) }, selected = true)
                 }
-                if (WebLoginSite.forMode(login.mode) != null) {
+                if (WebLoginSite.forMode(vm.modeInfo(login.mode)) != null) {
                     PillButton("网页登录", { vm.startLogin(login.mode, preferWeb = true) })
                 }
                 PillButton("手机扫码导入", {
@@ -1245,14 +1245,14 @@ fun ErrorPane(
         return
     }
     val isTv = LocalIsTv.current
-    val webLogin = !isTv && WebLoginSite.forMode(mode) != null
+    val webLogin = !isTv && prefersWebLogin(vm.modeInfo(mode))
     val loginLabel = when {
         webLogin -> "网页登录"
         !modeSupportsQrLogin(mode, vm.modeInfo(mode)) -> "登录 ${vm.modeInfo(mode).label}"
         else -> "扫码登录"
     }
     val (label, action) = when (error.action) {
-        dev.margbug.mydouyin.tv.core.ErrorAction.LOGIN -> loginLabel to { vm.startLogin(mode, preferWeb = !isTv) }
+        dev.margbug.mydouyin.tv.core.ErrorAction.LOGIN -> loginLabel to { vm.startLogin(mode, preferWeb = webLogin) }
         dev.margbug.mydouyin.tv.core.ErrorAction.PROXY ->
             if (isTv) "用手机填写代理" to { vm.openPhoneRemote() }
             else "去设置填写代理" to { vm.showPage(Page.SETTINGS) }

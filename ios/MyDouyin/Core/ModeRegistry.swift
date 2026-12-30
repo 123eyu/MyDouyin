@@ -46,6 +46,8 @@ struct ModeID: RawRepresentable, Hashable, Sendable, Codable, WireDefaultable, E
     var content: ModeContent { info.content }
     var layout: ModeLayout { info.layout }
     var player: CorePluginPlayer { info.player }
+    /// The web sign-in the plugin's manifest declares.
+    var webAuth: CorePluginWebAuth? { info.webAuth }
     var capabilities: Set<PluginCapability> { info.capabilities }
     var isPlugin: Bool { info.isPlugin }
     var needsProxy: Bool { info.needsProxy }
@@ -152,6 +154,7 @@ struct ModeDescriptor: Hashable, Sendable {
     var content: ModeContent
     var layout: ModeLayout = .standard
     var player = CorePluginPlayer()
+    var webAuth: CorePluginWebAuth? = nil
     var capabilities: Set<PluginCapability> = []
     var isPlugin: Bool = false
     var needsProxy: Bool = false
@@ -189,6 +192,7 @@ struct ModeDescriptor: Hashable, Sendable {
         self.content = content
         self.layout = layout
         self.player = info.player
+        self.webAuth = info.auth
         self.capabilities = caps
         self.isPlugin = true
         self.needsProxy = info.needsProxy

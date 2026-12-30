@@ -1314,6 +1314,28 @@
       "flow": "vertical",
       "fit": "cover",
       "title": "hidden"
+    },
+    "auth": {
+      "loginUrl": "https://www.notes.example/login",
+      "domain": "notes.example",
+      "extraDomains": [
+        "notes-intl.example"
+      ],
+      "oauthDomains": [
+        "accounts.example.org"
+      ],
+      "sessionCookies": [
+        "note_session"
+      ],
+      "requiredCookies": [
+        "note_session",
+        "csrf"
+      ],
+      "visitorsHaveSession": true,
+      "userAgent": "NotesBrowser/1.0",
+      "clearCookies": [
+        "note_session"
+      ]
     }
   },
   "pluginSettingActionRequest": {
@@ -1672,6 +1694,8 @@
     "deviceId": "android-tv-uuid",
     "deviceName": "客厅电视",
     "appVersion": "0.2.87-tv",
+    "platform": "android_tv",
+    "hostVersion": "0.2.87",
     "systemProxy": "",
     "enableRemoteWeb": true,
     "apiPort": 0,

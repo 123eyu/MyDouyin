@@ -159,6 +159,8 @@ data class ModeInfo(
     val isPlugin: Boolean = false,
     val layout: String = "",
     val player: PluginPlayer = PluginPlayer(),
+    /** How to sign in on the plugin's own login page; null when it offers none. */
+    val auth: PluginWebAuth? = null,
 ) {
     val isFeedLayout: Boolean get() = layout.equals(LAYOUT_FEED, ignoreCase = true)
 
@@ -166,6 +168,24 @@ data class ModeInfo(
     val isSocialLayout: Boolean
         get() = layout.equals(LAYOUT_WATERFALL, ignoreCase = true) || layout.equals(LAYOUT_TIMELINE, ignoreCase = true)
 }
+
+/** A plugin's web sign-in, from its manifest's `auth` (internal/plugin WebLoginSpec, checked by the core). */
+@Serializable
+data class PluginWebAuth(
+    val loginUrl: String = "",
+    val domain: String = "",
+    val extraDomains: List<String> = emptyList(),
+    val oauthDomains: List<String> = emptyList(),
+    /** Any one of these means signed in. */
+    val sessionCookies: List<String> = emptyList(),
+    /** All of these have to be there. */
+    val requiredCookies: List<String> = emptyList(),
+    /** Visitors get a session cookie too, which the core turns down. */
+    val visitorsHaveSession: Boolean = false,
+    val userAgent: String = "",
+    /** What signing out removes from the WebViews; empty means all of the site's cookies. */
+    val clearCookies: List<String> = emptyList(),
+)
 
 /** How a plugin asks for its works to be played (internal/plugin PlayerSpec, #1449); the user's own choice wins. */
 @Serializable
@@ -1740,6 +1760,9 @@ data class CoreStartConfig(
     val deviceId: String,
     val deviceName: String,
     val appVersion: String,
+    /** What plugins read from host.env(): "android" or "android_tv", and the version without its flavor suffix. */
+    val platform: String = "",
+    val hostVersion: String = "",
     val systemProxy: String = "",
     val enableRemoteWeb: Boolean = true,
     val apiPort: Int = 0,

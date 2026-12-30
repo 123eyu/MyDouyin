@@ -55,7 +55,8 @@ import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
 
-internal enum class WebLoginSite(
+/** A site whose own login page the app can show: one of [entries], or one a plugin declares ([declared]). */
+internal data class WebLoginSite(
     val mode: Mode,
     val domain: String,
     val loginUrl: String,
@@ -64,47 +65,20 @@ internal enum class WebLoginSite(
     val extraDomains: Set<String> = emptySet(),
     val requiredCookies: Set<String> = emptySet(),
     private val extraNavigationDomains: Set<String> = emptySet(),
+    /** Visitors get a session cookie too, which the core turns down. */
+    val visitorsHaveSession: Boolean = false,
+    /** The user agent the plugin's requests use, "" for the desktop Chrome one. */
+    private val userAgent: String = "",
+    /** Declared by a plugin, which gets the cookies of the site its login ended on and no others. */
+    val declared: Boolean = false,
 ) {
-    DOUYIN(Mode.DOUYIN, "douyin.com", "https://www.douyin.com/user/self", setOf("sessionid")),
-    TIKTOK(Mode.TIKTOK, "tiktok.com", "https://www.tiktok.com/login", setOf("sessionid", "sessionid_ss", "sid_tt")),
-    FANQIE(
-        Mode.FANQIE,
-        "fanqienovel.com",
-        "https://fanqienovel.com/main/writer/login",
-        setOf(
-            "sessionid",
-            "sessionid_ss",
-            "sid_tt",
-            "sid_guard",
-            "sid_ucp_v1",
-            "ssid_ucp_v1",
-            "tt_sessionid",
-            "uid_tt",
-            "uid_tt_ss",
-        ),
-        cookieUrl = "https://fanqienovel.com/",
-    ),
-    XIMALAYA(Mode.XIMALAYA, "ximalaya.com", "https://passport.ximalaya.com/page/web/login", setOf("1&_token", "1%26_token", "_token")),
-    TWITTER(
-        Mode.of("twitter"),
-        "x.com",
-        "https://x.com/i/flow/login?redirect_after_login=%2F",
-        setOf("auth_token"),
-        cookieUrl = "https://x.com/",
-        extraDomains = setOf("twitter.com"),
-        requiredCookies = setOf("auth_token", "ct0"),
-    ),
-    INSTAGRAM(
-        Mode.of("ins"),
-        "instagram.com",
-        "https://www.instagram.com/accounts/login/",
-        setOf("sessionid"),
-        extraNavigationDomains = setOf("facebook.com"),
-    );
+    /** Whether the site names the cookies of a login. Without them only the user can tell that they signed in. */
+    private val namesSession: Boolean get() = sessionCookies.isNotEmpty() || requiredCookies.isNotEmpty()
 
     // Douyin normally requires desktop Chrome 70+ for its volume-balancing AudioWorklet.
     // Advertising 131 on WebView 66 bypasses that check even without media playback (#846).
     fun desktopUserAgent(systemUserAgent: String, blank: Boolean = false): String {
+        if (userAgent.isNotEmpty()) return userAgent
         val chrome = if (this == DOUYIN && !blank) NativeReverseBridge.chromeMajor(systemUserAgent) else null
         val major = chrome?.takeIf { it in NativeReverseBridge.MIN_WEBVIEW_CHROME until 70 } ?: 131
         return "Mozilla/5.0 (Windows NT 10.0; Win64; x64) " +
@@ -114,6 +88,10 @@ internal enum class WebLoginSite(
     fun ownsUrl(url: String): Boolean = matchesUrl(url, includeExtraDomains = false)
 
     fun allowsNavigation(url: String): Boolean = matchesUrl(url, includeExtraDomains = true)
+
+    /** Whether [url] is on one of [extraDomains] rather than on the site itself. */
+    fun onExtraDomain(url: String): Boolean =
+        ownsUrl(url) && url.toHttpUrlOrNull()?.host?.let { !matchesDomain(it, domain) } == true
 
     private fun matchesUrl(url: String, includeExtraDomains: Boolean): Boolean {
         val target = url.toHttpUrlOrNull() ?: return false
@@ -137,23 +115,87 @@ internal enum class WebLoginSite(
             val localWeb = if (this == DOUYIN && name == "sessionid") true else null
             if (name.isEmpty() || value.isEmpty()) null else WebAuthCookie(name, value, localWeb)
         }
-        val hasSession = cookies.any { cookie -> cookie.name in sessionCookies }
+        val hasSession = if (sessionCookies.isEmpty()) cookies.isNotEmpty() else cookies.any { it.name in sessionCookies }
         val hasRequired = requiredCookies.all { req -> cookies.any { it.name == req } }
         return cookies.takeIf { hasSession && hasRequired }
     }
 
     /**
-     * The signed-in session [header] carries, or null without one: only the session (and required) cookies,
+     * The signed-in session [header] carries, or null without one or where the site names none: only the session (and required) cookies,
      * since the page rotates the others (msToken, ttwid, s_v_web_id…) on every load and they say nothing about a login.
      */
     fun sessionKey(header: String?): String? =
         cookiesForImport(header)
+            ?.takeIf { namesSession }
             ?.filter { it.name in sessionCookies || it.name in requiredCookies }
             ?.sortedBy { it.name }
             ?.joinToString("; ") { "${it.name}=${it.value}" }
 
     companion object {
+        val DOUYIN = WebLoginSite(Mode.DOUYIN, "douyin.com", "https://www.douyin.com/user/self", setOf("sessionid"))
+        val TIKTOK = WebLoginSite(Mode.TIKTOK, "tiktok.com", "https://www.tiktok.com/login", setOf("sessionid", "sessionid_ss", "sid_tt"))
+        val FANQIE = WebLoginSite(
+            Mode.FANQIE,
+            "fanqienovel.com",
+            "https://fanqienovel.com/main/writer/login",
+            setOf(
+                "sessionid",
+                "sessionid_ss",
+                "sid_tt",
+                "sid_guard",
+                "sid_ucp_v1",
+                "ssid_ucp_v1",
+                "tt_sessionid",
+                "uid_tt",
+                "uid_tt_ss",
+            ),
+            cookieUrl = "https://fanqienovel.com/",
+        )
+        val XIMALAYA =
+            WebLoginSite(Mode.XIMALAYA, "ximalaya.com", "https://passport.ximalaya.com/page/web/login", setOf("1&_token", "1%26_token", "_token"))
+        val TWITTER = WebLoginSite(
+            Mode.of("twitter"),
+            "x.com",
+            "https://x.com/i/flow/login?redirect_after_login=%2F",
+            setOf("auth_token"),
+            cookieUrl = "https://x.com/",
+            extraDomains = setOf("twitter.com"),
+            requiredCookies = setOf("auth_token", "ct0"),
+        )
+        val INSTAGRAM = WebLoginSite(
+            Mode.of("ins"),
+            "instagram.com",
+            "https://www.instagram.com/accounts/login/",
+            setOf("sessionid"),
+            extraNavigationDomains = setOf("facebook.com"),
+        )
+
+        /** The sites built into the app. */
+        val entries = listOf(DOUYIN, TIKTOK, FANQIE, XIMALAYA, TWITTER, INSTAGRAM)
+
         fun forMode(mode: Mode): WebLoginSite? = entries.firstOrNull { it.mode == mode }
+
+        /** The built-in site of [info]'s mode, else the one its plugin declares. */
+        fun forMode(info: ModeInfo): WebLoginSite? = forMode(info.id) ?: declared(info)
+
+        /** The site [info]'s plugin declares in its manifest, or null without a usable one. */
+        fun declared(info: ModeInfo): WebLoginSite? {
+            val auth = info.auth?.takeIf { it.domain.isNotEmpty() } ?: return null
+            val host = auth.loginUrl.toHttpUrlOrNull()?.host ?: return null
+            return WebLoginSite(
+                info.id,
+                auth.domain,
+                auth.loginUrl,
+                auth.sessionCookies.toSet(),
+                cookieUrl = "https://$host/", // sees the cookies of the whole site and those of the login host alone
+                extraDomains = auth.extraDomains.toSet(),
+                requiredCookies = auth.requiredCookies.toSet(),
+                extraNavigationDomains = auth.oauthDomains.toSet(),
+                visitorsHaveSession = auth.visitorsHaveSession,
+                userAgent = auth.userAgent,
+                declared = true,
+            ).takeIf { it.matchesUrl(auth.loginUrl, includeExtraDomains = false) }
+        }
     }
 }
 
@@ -771,6 +813,28 @@ internal fun clearDouyinCookies(manager: CookieManager) {
     manager.flush()
 }
 
+/**
+ * Expires the login of [info]'s plugin in the WebViews: the cookies its manifest's clearCookies name, or all of the
+ * site's. The login page would show the account signed out of otherwise.
+ */
+internal fun clearPluginLogin(manager: CookieManager, info: ModeInfo) {
+    val auth = info.auth ?: return
+    val site = WebLoginSite.declared(info) ?: return
+    val origins = listOf(site.cookieUrl, "https://${site.domain}/", "https://www.${site.domain}/") +
+        site.extraDomains.flatMap { listOf("https://$it/", "https://www.$it/") }
+    for (origin in origins.distinct()) {
+        val host = origin.toHttpUrlOrNull()?.host ?: continue
+        val domain = (site.extraDomains + site.domain).first { host == it || host.endsWith(".$it") }
+        val names = manager.getCookie(origin).orEmpty().split(';').map { it.substringBefore('=').trim() }
+            .filter { it.isNotEmpty() && (auth.clearCookies.isEmpty() || it in auth.clearCookies) }
+        for (name in names.distinct()) {
+            manager.setCookie(origin, "$name=; Max-Age=0; Path=/; Secure")
+            for (d in setOf(domain, host)) manager.setCookie(origin, "$name=; Max-Age=0; Domain=.$d; Path=/; Secure")
+        }
+    }
+    manager.flush()
+}
+
 /** Returns true when the page must reload under a different login. Called under evalLock, before page(). */
 internal fun seedWebCookies(manager: CookieManager, url: String, seeds: List<SeedCookie>): Boolean {
     val site = WebLoginSite.entries.firstOrNull { it.ownsUrl(url) } ?: return false
@@ -911,6 +975,33 @@ internal fun configureReverseWebView(
 }
 
 /**
+ * The cookies a login on [site] hands the core, with the page at [currentUrl]. The WebViews share their cookies with
+ * every other login in the app, so a site a plugin declares takes those of one of its extra domains only from a page there.
+ */
+internal fun loginCookieHeader(
+    site: WebLoginSite,
+    currentUrl: String,
+    cookieManager: CookieManager? = runCatching { CookieManager.getInstance() }.getOrNull(),
+): String = buildSet {
+    if (site.declared) {
+        if (!site.onExtraDomain(currentUrl)) addAll(collectCookiesForUrl(site.cookieUrl, cookieManager, site = null))
+        if (site.ownsUrl(currentUrl)) addAll(collectCookiesForUrl(currentUrl, cookieManager, site = null))
+    } else {
+        addAll(collectCookiesForUrl(site.cookieUrl, cookieManager))
+        if (site.ownsUrl(currentUrl)) addAll(collectCookiesForUrl(currentUrl, cookieManager))
+    }
+}.joinToString("; ")
+
+/** The sessions the WebViews hold on a declared [site]'s extra domains before its page opens: none is a login made there. */
+internal fun sessionsHeldElsewhere(
+    site: WebLoginSite,
+    cookieManager: CookieManager? = runCatching { CookieManager.getInstance() }.getOrNull(),
+): Set<String> =
+    if (!site.declared) emptySet()
+    else site.extraDomains.flatMap { listOf("https://$it/", "https://www.$it/") }
+        .mapNotNullTo(mutableSetOf()) { site.sessionKey(loginCookieHeader(site, it, cookieManager)) }
+
+/**
  * Reads cookies for [url] plus the site's primary cookie origin when [url] is a subdomain
  * (e.g. creator.douyin.com / sso.douyin.com -> https://www.douyin.com/) so cross-subdomain
  * login cookies like `sessionid` are never missed on Android 9/10 WebViews (#574).
@@ -918,11 +1009,11 @@ internal fun configureReverseWebView(
 internal fun collectCookiesForUrl(
     url: String,
     cookieManager: CookieManager? = runCatching { CookieManager.getInstance() }.getOrNull(),
+    site: WebLoginSite? = WebLoginSite.entries.firstOrNull { it.ownsUrl(url) },
 ): List<String> {
     if (cookieManager == null) return emptyList()
     runCatching { cookieManager.flush() }
     val urls = buildList {
-        val site = WebLoginSite.entries.firstOrNull { it.ownsUrl(url) }
         if (site != null) {
             for (extra in site.extraDomains) {
                 val extraUrl = "https://$extra/"
