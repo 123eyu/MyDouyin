@@ -184,6 +184,7 @@ class TvSingleModeSearchAndContextMenuTest {
             isAccessible = true
             invoke(vm, CoreUi.Ready)
         }
+        vm.listWebLogins()
         vm.selectMode(initialMode)
         return vm
     }
@@ -217,7 +218,7 @@ class TvSingleModeSearchAndContextMenuTest {
         assertEquals("one", section?.items?.single()?.id)
         composeRule.onNodeWithText("去抖音验证").performClick()
         composeRule.runMain {
-            assertEquals(Mode.DOUYIN, vm.webLogin?.site?.mode)
+            assertEquals(Mode.DOUYIN, vm.webLogin?.mode)
             val target = android.net.Uri.parse(requireNotNull(vm.webLogin).startUrl)
             assertEquals("www.douyin.com", target.host)
             assertEquals(listOf("search", "分页"), target.pathSegments)

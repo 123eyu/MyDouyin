@@ -613,6 +613,12 @@ class CoreClient(
         return decode(AuthModeStatus.serializer(), execute("POST", url, json(cookies), authImportHttp))
     }
 
+    /** Imports the token of a site that signs in without cookies ([WebLogin.tokenJs]). */
+    internal suspend fun importAuthToken(mode: Mode, token: String): AuthModeStatus {
+        val url = v1("auth", mode.id, "import").build()
+        return decode(AuthModeStatus.serializer(), execute("POST", url, json(mapOf("token" to token)), authImportHttp))
+    }
+
     /** Imports pasted cookie text (a `Cookie:` header or exported JSON) for modes that parse it themselves. */
     suspend fun importAuthText(mode: Mode, text: String): AuthModeStatus {
         val url = v1("auth", mode.id, "import").build()

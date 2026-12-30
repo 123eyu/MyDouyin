@@ -92,7 +92,6 @@ import dev.margbug.mydouyin.tv.core.Mode
 import dev.margbug.mydouyin.tv.core.ModeInfo
 import dev.margbug.mydouyin.tv.core.SavedAccount
 import dev.margbug.mydouyin.tv.core.ToastLevel
-import dev.margbug.mydouyin.tv.core.WebLoginSite
 import dev.margbug.mydouyin.tv.player.LongPlayerScreen
 import dev.margbug.mydouyin.tv.player.ShortFeedScreen
 import dev.margbug.mydouyin.tv.remote.Effect
@@ -836,6 +835,13 @@ private fun AccountModal(vm: AppViewModel) {
         if (saved.isEmpty()) {
             val account = vm.auth.modes[mode.id]?.account.orEmpty()
             Text(account.ifBlank { "已登录" }, color = TvColors.text)
+            // Signed in to one of its platforms, MyLive still has the other to sign in to.
+            vm.modeInfo(mode).webLogins.takeIf { it.size > 1 }?.forEach { page ->
+                PillButton(page.title, {
+                    vm.closeModal()
+                    vm.startLogin(mode, page = page)
+                })
+            }
             PillButton("退出登录", { vm.logout(mode) })
             return@ModalFrame
         }
@@ -1047,10 +1053,10 @@ private fun PhoneRemoteModal(vm: AppViewModel) {
                     vm.showPage(Page.COMPANION)
                     if (isTv) vm.intent(UiIntent.EnterContent)
                 }, selected = true)
-                if (WebLoginSite.forMode(loginMode) != null) {
-                    PillButton("网页登录", {
+                vm.modeInfo(loginMode).webLogins.forEach { page ->
+                    PillButton(page.title.ifEmpty { "网页登录" }, {
                         vm.closeModal()
-                        vm.startLogin(loginMode, preferWeb = true)
+                        vm.startLogin(loginMode, page = page)
                     })
                 }
             }
@@ -1150,8 +1156,8 @@ private fun LoginModal(vm: AppViewModel) {
                 if (login.retry || login.start is Load.Failed) {
                     PillButton("刷新二维码", { vm.startLogin(login.mode) }, selected = true)
                 }
-                if (WebLoginSite.forMode(login.mode) != null) {
-                    PillButton("网页登录", { vm.startLogin(login.mode, preferWeb = true) })
+                vm.modeInfo(login.mode).webLogins.forEach { page ->
+                    PillButton(page.title.ifEmpty { "网页登录" }, { vm.startLogin(login.mode, page = page) })
                 }
                 PillButton("手机扫码导入", {
                     vm.closeLogin()
@@ -1251,7 +1257,7 @@ fun ErrorPane(
         return
     }
     val isTv = LocalIsTv.current
-    val webLogin = !isTv && WebLoginSite.forMode(mode) != null
+    val webLogin = !isTv && vm.modeInfo(mode).webLogins.size == 1
     val loginLabel = when {
         webLogin -> "网页登录"
         !modeSupportsQrLogin(mode, vm.modeInfo(mode)) -> "登录 ${vm.modeInfo(mode).label}"

@@ -70,6 +70,17 @@ class ContractJsonTest {
         assertEquals(Mode.TVBOX, mode.id)
         assertEquals("#0EA5E9", mode.accentColor)
         assertEquals(PluginPlayer("vertical", "cover", "hidden"), fixture("pluginModeInfo", ModeInfo.serializer()).player)
+        assertEquals(
+            listOf(
+                WebLogin(
+                    title = "网页登录", hint = "点右上角的「登录」", url = "https://notes.example/login",
+                    domains = listOf("notes.example", "notes.test"), popupHosts = listOf("qq.com"),
+                    sessionCookies = listOf("session"), requiredCookies = listOf("session", "csrf"), visitorSession = true,
+                    settleSec = 3, tokenJs = "localStorage.token", userAgent = "Notes/1.0", nativeUserAgent = true,
+                ),
+            ),
+            fixture("pluginModeInfo", ModeInfo.serializer()).webLogins,
+        )
         val modes = fixture("modesResponse", ModesResponse.serializer()).modes
         assertEquals(listOf(Mode.TVBOX, Mode.LIVE), modes.map { it.id })
 

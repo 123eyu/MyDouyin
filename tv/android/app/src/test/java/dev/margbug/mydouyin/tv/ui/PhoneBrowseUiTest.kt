@@ -528,6 +528,7 @@ class PhoneBrowseUiTest {
             }
         }
         val vm = core.readyVm(Mode.DOUYIN)
+        vm.listWebLogins()
         compose.setContent {
             CompositionLocalProvider(LocalIsTv provides false) {
                 PhoneBrowseScreen(vm, embeddedShortFeed = { _, items -> androidx.tv.material3.Text("嵌入刷视频 ${items.size}") })

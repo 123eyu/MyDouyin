@@ -159,6 +159,8 @@ data class ModeInfo(
     val isPlugin: Boolean = false,
     val layout: String = "",
     val player: PluginPlayer = PluginPlayer(),
+    /** Its own login pages to show in a WebView: MyLive has one per platform. */
+    val webLogins: List<WebLogin> = emptyList(),
 ) {
     val isFeedLayout: Boolean get() = layout.equals(LAYOUT_FEED, ignoreCase = true)
 

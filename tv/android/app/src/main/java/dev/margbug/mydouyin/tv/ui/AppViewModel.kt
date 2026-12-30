@@ -106,7 +106,9 @@ import dev.margbug.mydouyin.tv.core.VerifyChallenge
 import dev.margbug.mydouyin.tv.core.WATCH_LATER_FOLDER
 import dev.margbug.mydouyin.tv.core.WebDavPatch
 import dev.margbug.mydouyin.tv.core.WebDavView
+import dev.margbug.mydouyin.tv.core.WebLogin
 import dev.margbug.mydouyin.tv.core.WebLoginSite
+import dev.margbug.mydouyin.tv.core.WebSession
 import dev.margbug.mydouyin.tv.core.authorAvatarUrl
 import dev.margbug.mydouyin.tv.core.authorToken
 import dev.margbug.mydouyin.tv.core.creatorAuthorId
@@ -1114,7 +1116,8 @@ internal fun collectToastFor(source: Mode, collected: Boolean, title: String): S
 }
 
 internal data class WebLoginUi(
-    val site: WebLoginSite,
+    val mode: Mode,
+    val page: WebLogin,
     val importing: Boolean = false,
     val error: String = "",
     val searchQuery: String? = null,
@@ -1122,9 +1125,9 @@ internal data class WebLoginUi(
     val insteadOf: VerificationUi? = null,
 ) {
     val startUrl: String
-        get() = if (site == WebLoginSite.DOUYIN && !searchQuery.isNullOrBlank()) {
+        get() = if (mode == Mode.DOUYIN && !searchQuery.isNullOrBlank()) {
             "https://www.douyin.com/search/" + android.net.Uri.encode(searchQuery)
-        } else site.loginUrl
+        } else page.url
 }
 
 data class PairUi(val peer: CompanionPeer, val code: String = "", val busy: Boolean = false, val error: String = "")
@@ -2084,7 +2087,7 @@ class AppViewModel internal constructor(
                     bridge = NativeReverseBridge(app, c, viewModelScope).also {
                         it.signingInToDouyin = {
                             login?.mode == Mode.DOUYIN ||
-                                webLogin?.let { w -> w.site == WebLoginSite.DOUYIN && w.searchQuery == null && !w.importing } == true
+                                webLogin?.let { w -> w.mode == Mode.DOUYIN && w.searchQuery == null && !w.importing } == true
                         }
                         it.start()
                     }
@@ -6829,13 +6832,17 @@ class AppViewModel internal constructor(
 
     fun accountName(m: Mode = mode): String = auth.modes[m.id]?.account.orEmpty()
 
-    fun startLogin(m: Mode = mode, preferWeb: Boolean = false, searchQuery: String? = null) {
+    /**
+     * Signs in to [m]: on [page] when the user picked one, on its web login if [preferWeb] and it has just one, else by
+     * QR code. A mode without one shows its ways to sign in, several web logins among them.
+     */
+    internal fun startLogin(m: Mode = mode, preferWeb: Boolean = false, searchQuery: String? = null, page: WebLogin? = null) {
         val c = client ?: return
         if (webLogin?.importing == true) return
-        val site = if (preferWeb) WebLoginSite.forMode(m) else null
-        if (site != null) {
+        val web = page ?: modeInfo(m).webLogins.singleOrNull()?.takeIf { preferWeb }
+        if (web != null) {
             closeLogin()
-            webLogin = WebLoginUi(site, searchQuery = searchQuery)
+            webLogin = WebLoginUi(m, web, searchQuery = searchQuery)
             return
         }
         if (!modeSupportsQrLogin(m, modeInfo(m))) {
@@ -6985,27 +6992,39 @@ class AppViewModel internal constructor(
         }
     }
 
-    internal fun finishWebLogin(cookieHeader: String?, onImported: () -> Unit = {}) {
+    /**
+     * Hands the core the login [read] finds in the page. [auto] is when the page looked signed in, not the user saying
+     * so: a visitor's session the core then turns down is no error to show, the next one may be the user's.
+     */
+    internal fun finishWebLogin(auto: Boolean = false, onImported: () -> Unit = {}, read: suspend () -> WebSession?) {
         val current = webLogin ?: return
         val c = client ?: return
         if (current.importing) return
-        val cookies = current.site.cookiesForImport(cookieHeader)
-        if (cookies == null) {
-            webLogin = current.copy(error = "尚未检测到登录。请先在网页中完成登录和验证。")
-            return
-        }
-
-        val m = current.site.mode
+        val m = current.mode
         webLogin = current.copy(importing = true, error = "")
-        if (m == Mode.DOUYIN) bridge?.importingDouyinLogin(cookies)
+        fun fail(message: String) {
+            webLogin = current.copy(error = if (auto && current.page.visitorSession) "" else message)
+        }
         viewModelScope.launch {
-            val result = runCatching { c.importAuth(m, cookies) }.getOrElse {
+            var session = read()
+            if (session != null && current.page.settleSec > 0) {
+                delay(current.page.settleSec * 1_000L)
+                session = read() ?: session
+            }
+            if (session == null) {
+                fail("尚未检测到登录。请先在网页中完成登录和验证。")
+                return@launch
+            }
+            if (m == Mode.DOUYIN) bridge?.importingDouyinLogin(session.cookies)
+            val result = runCatching {
+                if (session.token.isNotEmpty()) c.importAuthToken(m, session.token) else c.importAuth(m, session.cookies)
+            }.getOrElse {
                 if (it is CancellationException) throw it
-                webLogin = current.copy(error = "无法导入登录状态，请确认已在网页中登录后重试。")
+                fail("无法导入登录状态，请确认已在网页中登录后重试。")
                 return@launch
             }
             if (!result.signedIn) {
-                webLogin = current.copy(error = "登录状态未生效，请在网页中重新登录。")
+                fail("登录状态未生效，请在网页中重新登录。")
                 return@launch
             }
 

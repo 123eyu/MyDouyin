@@ -72,7 +72,6 @@ import dev.margbug.mydouyin.tv.core.Mode
 import dev.margbug.mydouyin.tv.core.SHELF_HERO
 import dev.margbug.mydouyin.tv.core.SHELF_TOP10
 import dev.margbug.mydouyin.tv.core.Shelf
-import dev.margbug.mydouyin.tv.core.WebLoginSite
 import dev.margbug.mydouyin.tv.core.authorAvatarUrl
 import dev.margbug.mydouyin.tv.core.isDynamicPostCard
 import dev.margbug.mydouyin.tv.core.isPhotoNote
@@ -600,7 +599,7 @@ private fun EmptyFeed(vm: AppViewModel, tab: ChannelTab, filter: Map<String, Str
     if (empty.showFanqieLoginActions) {
         StatusMessage(
             empty.message,
-            actionLabel = if (WebLoginSite.forMode(Mode.FANQIE) != null) "网页登录" else "登录番茄小说",
+            actionLabel = if (vm.modeInfo(Mode.FANQIE).webLogins.isNotEmpty()) "网页登录" else "登录番茄小说",
             onAction = { vm.startLogin(Mode.FANQIE, preferWeb = true) },
             secondLabel = "桌面伴侣同步",
             onSecond = { vm.showPage(Page.COMPANION) },
