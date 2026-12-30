@@ -239,7 +239,7 @@ type settings struct {
 	YTAnonymousPlay       bool          `json:"ytAnonymousPlay,omitempty"`       // 播放时携带 YouTube 登录态 is off (#1349)
 	AISub                 *aisub.Config `json:"aiSub,omitempty"`                 // AI 实时字幕接口与本地模型配置
 	AISubAuto             bool          `json:"aiSubAuto,omitempty"`             // 无自带字幕时自动启用 AI 字幕
-	Lang                  string        `json:"lang,omitempty"`                  // 界面语言: "" for Chinese, "en" for English (#228)
+	Lang                  string        `json:"lang,omitempty"`                  // 界面语言: "" for Simplified Chinese, "zh-Hant" for Traditional (#1866), "en" for English (#228)
 
 	IsolatedSearch      map[hub.Source]bool `json:"isolatedSearch,omitempty"`
 	IncognitoSources    map[hub.Source]bool `json:"incognitoSources,omitempty"`    // 按平台单独设置: where 无痕模式 differs from Incognito (#1603)
@@ -291,6 +291,7 @@ type settings struct {
 	FQPageAnimation      string `json:"fqPageAnimation,omitempty"`
 	FQPageMode           string `json:"fqPageMode,omitempty"`
 	FQSpineStyle         string `json:"fqSpineStyle,omitempty"`
+	FQTraditional        bool   `json:"fqTraditional,omitempty"` // 正文转为繁体 (#1866)
 	FQBookPaper          bool   `json:"fqBookPaper,omitempty"`
 	FQTapTurn            string `json:"fqTapTurn,omitempty"`
 	FQCommentsLayout     string `json:"fqCommentsLayout,omitempty"` // "", "modal", "docked"
@@ -633,6 +634,7 @@ func (s settings) equal(other settings) bool {
 		s.FQReaderFont == other.FQReaderFont && s.FQPageAnimation == other.FQPageAnimation &&
 		normalizeFQPageMode(s.FQPageMode) == normalizeFQPageMode(other.FQPageMode) &&
 		normalizeFQSpineStyle(s.FQSpineStyle) == normalizeFQSpineStyle(other.FQSpineStyle) &&
+		s.FQTraditional == other.FQTraditional &&
 		s.FQBookPaper == other.FQBookPaper &&
 		normalizeFQTapTurn(s.FQTapTurn) == normalizeFQTapTurn(other.FQTapTurn) &&
 		normalizeFQCommentsLayout(s.FQCommentsLayout) == normalizeFQCommentsLayout(other.FQCommentsLayout) &&
@@ -1300,6 +1302,7 @@ func (a *app) applySettings(s settings, load bool, file string) {
 	a.fqPageAnimation = fqChoiceValue(fqPageAnimations, s.FQPageAnimation)
 	a.fqPageMode = normalizeFQPageMode(s.FQPageMode)
 	a.fqSpineStyle = normalizeFQSpineStyle(s.FQSpineStyle)
+	a.fqTraditional = s.FQTraditional
 	a.fqBookPaper = s.FQBookPaper
 	a.fqTapTurn = normalizeFQTapTurn(s.FQTapTurn)
 	a.settingsSave.fqCommentsLayout = normalizeFQCommentsLayout(s.FQCommentsLayout)
@@ -1650,6 +1653,7 @@ func (a *app) current() settings {
 		FQPageAnimation:        a.fqPageAnimation,
 		FQPageMode:             onOff(fqMode == fqDefaultPageMode, "", fqMode),
 		FQSpineStyle:           onOff(fqSpineStyle == fqDefaultSpineStyle, "", fqSpineStyle),
+		FQTraditional:          a.fqTraditional,
 		FQBookPaper:            a.fqBookPaper,
 		FQTapTurn:              onOff(fqTapTurn == fqDefaultTapTurn, "", fqTapTurn),
 		FQCommentsLayout:       onOff(fqCommentsLayout == fqDefaultCommentsLayout, "", fqCommentsLayout),
@@ -2431,7 +2435,7 @@ func settingsTextMatches(q string, parts ...string) bool {
 		if p == "" {
 			continue
 		}
-		if strings.Contains(strings.ToLower(p), q) || strings.Contains(strings.ToLower(english(p)), q) {
+		if strings.Contains(strings.ToLower(p), q) || strings.Contains(strings.ToLower(english(p)), q) || strings.Contains(strings.ToLower(tl(p)), q) {
 			return true
 		}
 	}

@@ -562,7 +562,7 @@ type app struct {
 	dmNotify        func(mygo.NotificationOptions)
 	onDMRedraw      func() // optional test hook called before a.redraw on DM updates
 	trayDMCount     int
-	trayDMEnglish   bool
+	trayDMLang      string
 
 	favoriteStickers *dmStickerPage
 
@@ -1146,6 +1146,7 @@ type app struct {
 	fqPageAnimation      string
 	fqPageMode           string // "", "scroll", "paged", "double"
 	fqSpineStyle         string
+	fqTraditional        bool // 正文转为繁体 (#1866)
 	fqBookPaper          bool // 书页质感
 	fqTapTurn            string // "", "off", "lr", "lcr"
 	fqCacheLimitMB       int    // default 100 (0..2048); paired with fqCacheLimitSet
