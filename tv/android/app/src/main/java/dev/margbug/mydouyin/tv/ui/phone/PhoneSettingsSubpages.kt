@@ -618,6 +618,18 @@ internal fun SettingsSwitchRow(
     }
 }
 
+/** 本机解析 T3, in 设置 and in MyTV's 片源 (#1875). */
+@Composable
+internal fun LocalT3SwitchRow(vm: AppViewModel) {
+    val on = vm.settings.tvboxLocalT3
+    SettingsSwitchRow(
+        PhoneIcons.ShieldCheck,
+        "本机 T3 DEX 引擎（实验）",
+        on,
+        subtitle = if (on) "仅支持含 classes.dex 的 JAR，请只用可信订阅；要扫码登录的网盘源仍需桌面伴侣" else "桌面伴侣未配对或断开时，由本机在独立进程运行 TVBox 的 JAR 源",
+    ) { enabled -> vm.updateSettings { it.copy(tvboxLocalT3 = enabled) } }
+}
+
 @Composable
 internal fun SettingsSliderRow(
     title: String,
@@ -967,12 +979,7 @@ internal fun PhoneAccountsProxyPage(vm: AppViewModel, onBack: () -> Unit, openPi
                     SettingsSwitchRow(PhoneIcons.Tv, "MyTV（影视）使用代理", s.tvboxUseProxy, subtitle = tvboxProxySummary(s)) { on -> set { it.copy(tvboxUseProxy = on) } }
                     if (Mode.TVBOX !in hidden) {
                         PhoneHairlineDivider()
-                        SettingsSwitchRow(
-                            PhoneIcons.ShieldCheck,
-                            "本机 T3 DEX 引擎（实验）",
-                            s.tvboxLocalT3,
-                            subtitle = if (s.tvboxLocalT3) "仅支持含 classes.dex 的 JAR，不支持 Python / JS 脚本；请仅启用可信订阅。" else "桌面伴侣未配对或断开时，由本机在独立进程运行 TVBox 的 JAR 源",
-                        ) { on -> set { it.copy(tvboxLocalT3 = on) } }
+                        LocalT3SwitchRow(vm)
                     }
                 }
                 SectionFooter("代理只作用于海外平台与开启代理的 MyTV 源，国内平台始终直连。")
