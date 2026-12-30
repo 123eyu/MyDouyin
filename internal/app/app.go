@@ -417,6 +417,7 @@ type app struct {
 	captureMu                 sync.Mutex
 	c                         *dy.Client
 	dir                       string
+	webCache                  webCache
 	cacheDir                  string            // persistent cache root (empty in tests unless explicitly configured)
 	pages                     []*page           // the window shows the last
 	stacks                    map[*page][]*page // each root's pages, as they were when another root was shown, by root
@@ -7496,6 +7497,7 @@ func Run() error {
 		a.pluginDevDirs = envPluginDevDirs()
 	}
 	a.loadSettings(settingsFile())
+	a.startWebCache()
 	a.loadTaskMgrIcon()
 	log.Printf("settings: mode=%s path=%s", runtimeProfileMode(), a.settingsFile)
 	if applySoftwareRenderEnv(runtime.GOOS, a.softwareRender) {
