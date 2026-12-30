@@ -365,7 +365,7 @@ internal fun danmakuPositionLabel(behindHeader: Boolean) = if (behindHeader) "�
 /** 弹幕位置 (#1639). */
 internal fun danmakuPositionPicker(vm: AppViewModel): SettingsPicker = SettingsPicker(
     title = "弹幕位置",
-    message = "推荐等带顶栏的滑动页，弹幕从顶栏下方还是屏幕顶部开始；全屏播放始终从顶部开始",
+    message = "短视频的弹幕从顶栏下方还是屏幕顶部开始；手机横屏全屏播放始终从顶部开始",
     options = listOf(false, true).map { PickerOption(it.toString(), danmakuPositionLabel(it)) },
     selected = vm.settings.danmakuBehindHeader.toString(),
     onSelect = { key -> vm.updateSettings { it.copy(danmakuBehindHeader = key.toBoolean()) } },

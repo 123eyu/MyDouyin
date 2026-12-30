@@ -172,6 +172,7 @@ import dev.margbug.mydouyin.tv.remote.RemoteState
 import dev.margbug.mydouyin.tv.remote.ShortPhase
 import dev.margbug.mydouyin.tv.remote.TvUpDownKeyBehavior
 import dev.margbug.mydouyin.tv.remote.UiIntent
+import dev.margbug.mydouyin.tv.LocalPipController
 import dev.margbug.mydouyin.tv.ui.AppViewModel
 import dev.margbug.mydouyin.tv.ui.BottomScrim
 import dev.margbug.mydouyin.tv.ui.Cover
@@ -183,6 +184,8 @@ import dev.margbug.mydouyin.tv.ui.Load
 import dev.margbug.mydouyin.tv.ui.LocalCoverUrl
 import dev.margbug.mydouyin.tv.ui.LocalImageLoader
 import dev.margbug.mydouyin.tv.ui.LocalIsTv
+import dev.margbug.mydouyin.tv.ui.LocalTouchLayout
+import dev.margbug.mydouyin.tv.ui.TouchLayout
 import dev.margbug.mydouyin.tv.ui.PillButton
 import dev.margbug.mydouyin.tv.ui.ReplyThread
 import dev.margbug.mydouyin.tv.ui.VideoDownload
@@ -2056,9 +2059,17 @@ private fun ShortVideoStage(
         // A TV's feed lays its danmaku over the whole screen instead.
         if (!isTv) {
             val captions = pb.cues != null && vm.settings.subtitlesEnabled
+            // Below 返回 / 方向 / 横屏 (#1864), and there while they are hidden too, so that lines in flight stay put.
+            // A phone in landscape gives danmaku the whole height (#1458), and a picture-in-picture window has no header.
+            val landscapePhone = LocalTouchLayout.current == TouchLayout.Phone &&
+                LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+            val underHeader = !vm.settings.danmakuBehindHeader && !landscapePhone && LocalPipController.current?.inPip != true
             DanmakuLayer(
                 pb, vm.settings, session?.isLive == true,
-                Modifier.align(Alignment.TopCenter).touchDanmakuArea(captionInset = subtitleInset.takeIf { captions }),
+                Modifier.align(Alignment.TopCenter).touchDanmakuArea(
+                    header = if (underHeader) TouchPlayerHeaderHeight else 0.dp,
+                    captionInset = subtitleInset.takeIf { captions },
+                ),
             )
         }
         SubtitleLayer(

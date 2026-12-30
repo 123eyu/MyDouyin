@@ -1558,7 +1558,7 @@ data class TvSettings(
     val danmakuArea: Float = 0.35f,
     /** Most rows danmaku use inside [danmakuArea]; 0 fills the area (#748). */
     val danmakuLines: Int = 0,
-    /** The danmaku of a phone's 推荐 start at the top of the screen, behind its top tabs, rather than under them (#1639, #1700). */
+    /** Short videos' danmaku start at the top of the screen, behind the tabs or 返回 there, rather than under them (#1639, #1700, #1864). */
     val danmakuBehindHeader: Boolean = false,
     /** 抖音's notice that AI made a video shows under its caption (#1698). */
     val showAINotice: Boolean = false,

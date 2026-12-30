@@ -122,6 +122,7 @@ import dev.margbug.mydouyin.tv.player.SidewaysZone
 import dev.margbug.mydouyin.tv.player.SpeedBoostBadge
 import dev.margbug.mydouyin.tv.player.TouchLock
 import dev.margbug.mydouyin.tv.player.TouchPlayerHeader
+import dev.margbug.mydouyin.tv.player.TouchPlayerHeaderHeight
 import dev.margbug.mydouyin.tv.player.TouchPlayerOrientation
 import dev.margbug.mydouyin.tv.player.TouchPlayerSurface
 import dev.margbug.mydouyin.tv.player.VideoOrientationStore
@@ -491,7 +492,7 @@ private fun ShortFeedContent(vm: AppViewModel, host: ShortFeedHost, slots: Short
             WindowInsets.statusBars.union(WindowInsets.displayCutout).getTop(this).toDp()
         }
         // The embedded feed sits under the shell's floating header.
-        val topChrome = topSafeInset + if (host.embedded) EmbeddedHeaderHeight else 52.dp
+        val topChrome = topSafeInset + if (host.embedded) EmbeddedHeaderHeight else TouchPlayerHeaderHeight
         val stageHeight = maxHeight
         val orientation by VideoOrientationStore.remember()
         val layout = resolveTouchStageLayout(vm.playingVideoScale.forVideo(pb.isLandscapeVideo), maxWidth, maxHeight, orientation.shownAspect(pb.videoAspect), topSafeInset)
@@ -817,7 +818,7 @@ private fun ShortFeedContent(vm: AppViewModel, host: ShortFeedHost, slots: Short
                         card = card,
                         context = context,
                         toggleClean = { setClean(!clean) },
-                        underTabs = host.embedded && LocalTouchLayout.current == TouchLayout.Phone,
+                        underHeader = !host.embedded || LocalTouchLayout.current == TouchLayout.Phone,
                         onDouyinShare = { douyinShareOpen = true },
                         onLock = ::lockScreen,
                     ),
@@ -1627,8 +1628,8 @@ private fun moreActions(
     card: MediaCard?,
     context: Context,
     toggleClean: () -> Unit,
-    /** The feed has the tabs over it, which 弹幕位置 is about (#1744). */
-    underTabs: Boolean,
+    /** The feed has the tabs or 返回 over it, which 弹幕位置 is about (#1744, #1864). */
+    underHeader: Boolean,
     onDouyinShare: () -> Unit = {},
     onLock: () -> Unit,
 ) = ShortMoreActions(
@@ -1662,7 +1663,7 @@ private fun moreActions(
     onCast = vm::openCastModal,
     onSleepTimer = vm::openSleepTimerModal,
     sleepLabel = sleepTimerButtonLabel(vm.sleepTimer.state),
-    danmaku = if (session.danmaku.supported) ({ DanmakuSection(vm, underTabs) }) else null,
+    danmaku = if (session.danmaku.supported) ({ DanmakuSection(vm, underHeader) }) else null,
 )
 
 /** 下载当前集 goes through the same queue as 多选 (#1068). */
