@@ -1269,9 +1269,9 @@ func (a *app) ytSABRSource(svc yt.Service, ws *yt.WatchSession, vFmt, aFmt *yt.F
 			}, nil
 		},
 	}
-	// Seeking a live playlist is tried with AVPlayer only: Media Foundation
-	// and GStreamer keep the short one they play today (#1863).
-	if runtime.GOOS == "darwin" {
+	// AVPlayer and Media Foundation were seen to play the past of a broadcast;
+	// GStreamer, untried, keeps the short playlist it plays today (#1863).
+	if runtime.GOOS != "linux" {
 		src.DVR = ws.DVRSegment
 	}
 	if aFmt != nil {
@@ -1930,7 +1930,7 @@ func (a *app) ytControlsBar(c *ui.Context, yp *ytPlayer, at, dur time.Duration, 
 			at, dur = end-start-behind, end-start
 		}
 		if behind > 0 { // over the bar's end: the controls row is full in a narrow window
-			ui.Text(c, "-"+formatClock(behind)).Absolute().Right(14).Top(5).FontSize(12).TextColor(ui.RGBA(255, 255, 255, 0.9)).SingleLine()
+			rawText(c, "-"+formatClock(behind)).Absolute().Right(14).Top(5).FontSize(12).TextColor(ui.RGBA(255, 255, 255, 0.9)).SingleLine()
 		}
 		// Scrubber bar with chapter markers.
 		frac := float32(0)

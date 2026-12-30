@@ -32,7 +32,7 @@ func TestYTBroadcastRewinds(t *testing.T) {
 			return ws.ServerABRURL, nil, nil
 		},
 		openYTStream: func(_ context.Context, _ string, opts media.StreamOptions, _ bool) (players, error) {
-			if runtime.GOOS == "darwin" && opts.SABR.DVR != 5*time.Second {
+			if runtime.GOOS != "linux" && opts.SABR.DVR != 5*time.Second {
 				t.Errorf("stream opened with DVR %v", opts.SABR.DVR)
 			}
 			p := &fakeDVRPlayer{fakeHGVideoPlayer{volume: 1, speed: 1, pos: 61 * time.Minute}}
