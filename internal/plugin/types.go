@@ -96,6 +96,9 @@ type NetworkPolicy struct {
 	// sets: Cloudflare ties cf_clearance to the user agent that earned it.
 	// Streams and covers, which the app loads itself, keep their own.
 	UserAgent string `json:"userAgent,omitempty"`
+	// ForbidsRegions says the site answers 403 to some countries, so a 403
+	// through one route goes on to the next (pluginNetHost.routes).
+	ForbidsRegions bool `json:"forbidsRegions,omitempty"`
 }
 
 // UnmarshalJSON refuses a userAgent that is not printable ASCII, which could
