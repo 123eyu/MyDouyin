@@ -1793,6 +1793,7 @@ data class DiagnosticsSnapshot(
 // ------------------------------------------------------------------ comic (Plan C / Venera)
 
 /** Mode capability flags declared by comic & configurable plugins (`internal/plugin/types.go`). */
+const val CAP_READER = "reader"
 const val CAP_COMIC = "comic"
 const val CAP_COMIC_SOURCES = "comic_sources"
 const val CAP_SETTINGS = "settings"

@@ -242,7 +242,7 @@ internal fun buildContextMenu(vm: AppViewModel, returnTo: RemoteState, historyPi
                 val route = det.routes.firstOrNull { it.id == detailUi.routeId } ?: det.routes.firstOrNull()
                 val episodes = route?.episodes.orEmpty()
                 val resumeEp = episodes.firstOrNull { it.index == det.resumeEpisodeIndex }
-                val book = card.source == Mode.FANQIE
+                val book = card.source == Mode.FANQIE || vm.readsAsBook(card)
                 val canResume = resumeEp != null && if (book) det.resumeRouteId.isNotEmpty() else det.resumePositionSec > 0
                 add(
                     ContextMenuAction(
@@ -334,7 +334,7 @@ internal fun buildContextMenu(vm: AppViewModel, returnTo: RemoteState, historyPi
                 add(
                     ContextMenuAction(
                         id = "play",
-                        label = if (card.source == Mode.FANQIE) "立即阅读" else "立即播放",
+                        label = if (card.source == Mode.FANQIE || vm.readsAsBook(card)) "立即阅读" else "立即播放",
                         leading = Glyph.Play,
                         primary = true,
                     ) {
