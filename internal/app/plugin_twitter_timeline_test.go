@@ -2471,7 +2471,12 @@ func TestTimelinePostOpensWithoutAFlash(t *testing.T) {
 		return n
 	}
 	env.wait(t, "the list's pictures", func() bool {
-		return asked("blue-photo") == 1 && asked("blue-in-quote") == 1 && blueShown() > 100
+		fullKey, _ := timelinePictureKey(post.Media[0].URL, true)
+		gridKey, _ := timelinePictureKey(quoting.Quoted.PosterURL, false)
+		return asked("blue-photo") == 1 && asked("blue-in-quote") == 1 &&
+			p.img.m[fullKey] != nil && p.img.m[fullKey].bmp != nil &&
+			p.img.m[gridKey] != nil && p.img.m[gridKey].bmp != nil &&
+			blueShown() > 100
 	})
 	for range 40 {
 		env.tt.Advance(20 * time.Millisecond)
