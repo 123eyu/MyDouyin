@@ -1294,7 +1294,7 @@ func (a *app) seekBy() (seek func(time.Duration), canResume, finished bool) {
 	case modeYouTube:
 		if a.ytPlaying() && a.yt.player != nil {
 			yp := a.yt.player
-			return a.ytSeekRelative, yp.paused && yp.pl.vp != nil && !yp.isLive(), yp.finished
+			return a.ytSeekRelative, yp.paused && yp.pl.vp != nil && (!yp.isLive() || yp.rewinds()), yp.finished
 		}
 	case modeRenren:
 		if a.rrPlaying() && a.rr.player != nil {
@@ -1344,10 +1344,11 @@ func (a *app) seekStart() {
 		a.biliSeek(a.bili.player, 0)
 	case modeYouTube:
 		yp := a.yt.player
-		if yp.pl.vp == nil || yp.isLive() || yp.duration() <= 0 {
+		start, end := yp.span()
+		if yp.pl.vp == nil || end <= 0 {
 			return
 		}
-		yp.jump(0)
+		yp.jump(start)
 		a.ytCheckpoint()
 	case modeRenren:
 		if a.rr.player.pl.vp == nil {
