@@ -236,6 +236,7 @@ func SeedMarketItems() []MarketItem {
 			}
 		}
 	}
+	kj, _, _ := embeddedSeedPlugin("kanju", "")
 	return []MarketItem{
 		{
 			ID:            "dongpian",
@@ -254,6 +255,24 @@ func SeedMarketItems() []MarketItem {
 			DownloadURL:   "https://raw.githubusercontent.com/margbug01/mydouyin-plugins/main/dist/dongpian-" + dpVer + ".mdp",
 			Official:      true,
 			IconPNG:       dpPNG,
+		},
+		{
+			ID:            "kanju",
+			Name:          "MyKanju",
+			Label:         "看剧AI",
+			LabelEn:       "Kanju AI",
+			Version:       kj.Version,
+			Author:        "MyDouyin Official",
+			Description:   "看剧AI 的电影、剧集、动漫、综艺与短剧：每周追剧表、片库筛选与搜索、多线路播放、弹幕和链接直开，免登录，入口打不开时自动换线路域名",
+			DescriptionEn: "Movies, series, anime, variety and short dramas from Kanju AI: weekly release schedules, library filters and search, multi-line playback, danmaku and direct links, with no sign-in and automatic fallback to another domain",
+			Group:         GroupVODDrama,
+			AccentColor:   "#D97706",
+			Capabilities:  kj.Capabilities,
+			Tags:          []string{"官方精选", "追剧周表", "影视", "短剧", "多线路", "弹幕"},
+			TagsEn:        []string{"Official", "Schedule", "Movies & TV", "Short Dramas", "Multi-Line", "Danmaku"},
+			DownloadURL:   "https://raw.githubusercontent.com/margbug01/mydouyin-plugins/main/dist/kanju-" + kj.Version + ".mdp",
+			Official:      true,
+			IconPNG:       kj.PNGBytes,
 		},
 		{
 			ID:            "radio",
