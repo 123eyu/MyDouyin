@@ -281,6 +281,7 @@ func contractFixtures() map[string]any {
 			Title:             "标题",
 			Subtitle:          "第1集",
 			PubTime:           "2026-12-13",
+			PublishedAt:       1797159120,
 			IPLabel:           "广东",
 			AINotice:          "作者声明：内容由 AI 生成",
 			Author:            "UP主",

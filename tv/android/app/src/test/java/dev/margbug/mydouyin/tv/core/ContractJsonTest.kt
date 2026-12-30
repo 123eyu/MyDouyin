@@ -127,6 +127,7 @@ class ContractJsonTest {
         val session = fixture("playSession", PlaySession.serializer())
         assertEquals("12345", session.authorId)
         assertEquals("2026-12-13" to "广东", session.pubTime to session.ipLabel)
+        assertEquals(1797159120L, session.publishedAt)
         assertEquals("作者声明：内容由 AI 生成", session.aiNotice)
         assertEquals(req.audioQuality, session.audioQualities.single { it.active }.id)
         assertEquals(req.audioTrack, session.audioTracks.single { it.active }.id)

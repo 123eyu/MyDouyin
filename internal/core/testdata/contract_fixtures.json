@@ -1134,6 +1134,7 @@
     "authorAvatar": "http://127.0.0.1:43210/api/v1/image?url=https%3A%2F%2Fexample.com%2Fa.jpg\u0026source=bili",
     "cover": "http://127.0.0.1:43210/api/v1/image?url=https%3A%2F%2Fexample.com%2Fc.jpg\u0026source=bili",
     "pubTime": "2026-12-13",
+    "publishedAt": 1797159120,
     "ipLabel": "广东",
     "aiNotice": "作者声明：内容由 AI 生成",
     "isLive": false,

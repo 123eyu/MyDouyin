@@ -3032,6 +3032,9 @@ func shortSession(e *env, mode Mode, v dy.Video, signed bool) PlaySession {
 		Actions: shortActions(v, signed), Qualities: []Quality{}, Routes: []RouteRef{}, Episodes: []Episode{},
 		Subtitles: []Subtitle{}, PubTime: pubDay(v), IPLabel: v.Place, AINotice: v.AINotice,
 	}
+	if s.PubTime != "" {
+		s.PublishedAt = v.Created.Unix()
+	}
 	if v.W > 0 && v.H > 0 {
 		s.AspectRatio = float64(v.W) / float64(v.H)
 	}

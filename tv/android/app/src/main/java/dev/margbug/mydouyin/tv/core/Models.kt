@@ -560,6 +560,8 @@ data class PlaySession(
     val description: String = "",
     /** The day a short video was posted, as "2026-12-13" (#1467). */
     val pubTime: String = "",
+    /** When it was posted, in Unix seconds; 0 where the site gave no time (#1865). */
+    val publishedAt: Long = 0,
     /** The region it was posted from, as "广东"; empty where the site names none. */
     val ipLabel: String = "",
     /** 抖音's words that AI made it or may have, as "作者声明：内容由 AI 生成"; empty for none (#1685). */
