@@ -1,0 +1,508 @@
+{
+  "$comment": "由 internal/plugin/sdkgen.go 生成，请勿手改。更新命令：go test ./internal/plugin -run TestPluginSDKArtifactsInSync -update-sdk",
+  "$defs": {
+    "AuthSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "clearCookies": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "cookieDomains": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "loginUrl": {
+          "type": "string"
+        },
+        "popupHosts": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "preferWebQR": {
+          "type": "boolean"
+        },
+        "volatileCookies": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "warmupUrl": {
+          "type": "string"
+        },
+        "webSign": {
+          "description": "能力 auth.web_sign.v1，桌面 0.3.30 起，仅桌面端。其他端请同时声明 cookie_auth 或 qr_login 提供登录。",
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "ChannelSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "activeIcon": {
+          "description": "能力 ui_slots.v1，桌面 0.3.30 起，仅桌面端。其他端忽略频道的 view、viewOptions 和图标，按 kind 显示。",
+          "type": "string"
+        },
+        "cardAspect": {
+          "type": "string"
+        },
+        "filters": {
+          "items": {
+            "$ref": "#/$defs/FilterGroup"
+          },
+          "type": "array"
+        },
+        "icon": {
+          "description": "能力 ui_slots.v1，桌面 0.3.30 起，仅桌面端。其他端忽略频道的 view、viewOptions 和图标，按 kind 显示。",
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "shelves",
+            "grid",
+            "short_feed",
+            "calendar",
+            "live"
+          ],
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "view": {
+          "description": "能力 ui_slots.v1，桌面 0.3.30 起，仅桌面端。其他端忽略频道的 view、viewOptions 和图标，按 kind 显示。",
+          "enum": [
+            "shelves",
+            "grid",
+            "masonry",
+            "stream",
+            "split_reader",
+            "profile",
+            "short_feed"
+          ],
+          "type": "string"
+        },
+        "viewOptions": {
+          "$ref": "#/$defs/ChannelViewOptions",
+          "description": "能力 ui_slots.v1，桌面 0.3.30 起，仅桌面端。其他端忽略频道的 view、viewOptions 和图标，按 kind 显示。"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "kind"
+      ],
+      "type": "object"
+    },
+    "ChannelViewOptions": {
+      "additionalProperties": false,
+      "properties": {
+        "cardAspect": {
+          "type": "string"
+        },
+        "cardStyle": {
+          "type": "string"
+        },
+        "defaultAspect": {
+          "type": "number"
+        },
+        "maxAspect": {
+          "type": "number"
+        },
+        "maxCols": {
+          "type": "integer"
+        },
+        "minAspect": {
+          "type": "number"
+        },
+        "minColWidth": {
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "FilterGroup": {
+      "additionalProperties": false,
+      "properties": {
+        "key": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "options": {
+          "items": {
+            "$ref": "#/$defs/FilterOption"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "key",
+        "label",
+        "options"
+      ],
+      "type": "object"
+    },
+    "FilterOption": {
+      "additionalProperties": false,
+      "properties": {
+        "cardAspect": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "value": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "value",
+        "label"
+      ],
+      "type": "object"
+    },
+    "NetworkPolicy": {
+      "additionalProperties": false,
+      "properties": {
+        "allowConfiguredOrigins": {
+          "description": "允许访问用户自己填写的服务器地址。",
+          "type": "boolean"
+        },
+        "allowedHosts": {
+          "description": "脚本可以访问的域名，支持 *.example.com，不带协议和路径。",
+          "items": {
+            "pattern": "^[^/]*$",
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "baseUrl": {
+          "type": "string"
+        },
+        "imageReferer": {
+          "type": "string"
+        },
+        "loginUrl": {
+          "type": "string"
+        },
+        "proxyPolicy": {
+          "enum": [
+            "direct",
+            "proxy",
+            "system"
+          ],
+          "type": "string"
+        },
+        "userAgent": {
+          "description": "能力 network.user_agent.v1，桌面 0.3.38 起。",
+          "pattern": "^[ -~]*$",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "OpenMatcher": {
+      "additionalProperties": false,
+      "properties": {
+        "idPattern": {
+          "type": "string"
+        },
+        "idQueryParams": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "searchQueryParams": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "urlHosts": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "PlayerSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "fit": {
+          "enum": [
+            "contain",
+            "cover"
+          ],
+          "type": "string"
+        },
+        "flow": {
+          "enum": [
+            "vertical"
+          ],
+          "type": "string"
+        },
+        "title": {
+          "enum": [
+            "wrap",
+            "hidden"
+          ],
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "RouteSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "providerId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://raw.githubusercontent.com/margbug01/MyDouyin/main/sdk/manifest.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "description": "给编辑器用的 JSON Schema 地址，主程序不读。",
+      "type": "string"
+    },
+    "accentColor": {
+      "type": "string"
+    },
+    "aiExamplePrompts": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "aliases": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "apiVersion": {
+      "description": "编写时依据的接口版本，不写按 1 处理。",
+      "maximum": 2,
+      "minimum": 1,
+      "type": "integer"
+    },
+    "auth": {
+      "$ref": "#/$defs/AuthSpec"
+    },
+    "builtin": {
+      "description": "由主程序设置，插件写了不起作用。",
+      "type": "boolean"
+    },
+    "calendarKinds": {
+      "items": {
+        "$ref": "#/$defs/FilterOption"
+      },
+      "type": "array"
+    },
+    "capabilities": {
+      "items": {
+        "enum": [
+          "reader",
+          "qr_login",
+          "comments",
+          "comment_post",
+          "interact",
+          "chapter_notes",
+          "settings",
+          "comic",
+          "home",
+          "catalog",
+          "search",
+          "detail",
+          "short_drama",
+          "calendar",
+          "suggest",
+          "danmaku",
+          "ai_search",
+          "play_progress",
+          "cookie_auth",
+          "web_login",
+          "audio",
+          "comic_sources"
+        ],
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "cardAspect": {
+      "description": "封面宽高比，如 16:9、3:4、portrait。",
+      "type": "string"
+    },
+    "catalogFilters": {
+      "items": {
+        "$ref": "#/$defs/FilterGroup"
+      },
+      "type": "array"
+    },
+    "channels": {
+      "items": {
+        "$ref": "#/$defs/ChannelSpec"
+      },
+      "type": "array"
+    },
+    "entry": {
+      "description": "入口脚本，默认依次找 plugin.ts、plugin.js、index.ts、index.js。",
+      "type": "string"
+    },
+    "group": {
+      "enum": [
+        "short_video",
+        "hongguo",
+        "video_community",
+        "vod_drama",
+        "live_hub",
+        "read_listen"
+      ],
+      "type": "string"
+    },
+    "homePreload": {
+      "description": "能力 home_preload.v1，桌面 0.3.22 起，仅桌面端。其他端滚动到页尾才加载下一页，homeFeed 仍要正常分页。",
+      "type": "boolean"
+    },
+    "icon": {
+      "type": "string"
+    },
+    "iconPng": {
+      "description": "128×128、圆角外透明的 PNG。",
+      "type": "string"
+    },
+    "id": {
+      "description": "唯一标识，也是安装目录名。",
+      "pattern": "^[^./\\\\][^/\\\\]*$",
+      "type": "string"
+    },
+    "isVertical": {
+      "type": "boolean"
+    },
+    "label": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "layout": {
+      "enum": [
+        "waterfall",
+        "feed",
+        "timeline",
+        "video"
+      ],
+      "type": "string"
+    },
+    "name": {
+      "type": "string"
+    },
+    "network": {
+      "$ref": "#/$defs/NetworkPolicy"
+    },
+    "open": {
+      "$ref": "#/$defs/OpenMatcher"
+    },
+    "optionalFeatures": {
+      "description": "有更好、没有也能运行的能力，运行时用 host.supports() 判断。",
+      "items": {
+        "enum": [
+          "player.v2",
+          "work.related.v1",
+          "media_transform.v1",
+          "poster_transform.v1",
+          "to_simplified.v1",
+          "chapter_markdown.v1",
+          "episode_locked.v1",
+          "chapter_notes.v1",
+          "auth.web_sign.v1",
+          "network.user_agent.v1",
+          "home_preload.v1",
+          "ui_slots.v1",
+          "media.h5e"
+        ],
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "player": {
+      "$ref": "#/$defs/PlayerSpec",
+      "description": "能力 player.v2，桌面 0.3.40 起，仅桌面端、安卓手机、安卓电视。iOS 和网页版按普通方式播放。"
+    },
+    "requires": {
+      "description": "缺了就不能运行的能力，不支持的端会拒绝安装。",
+      "items": {
+        "enum": [
+          "player.v2",
+          "work.related.v1",
+          "media_transform.v1",
+          "poster_transform.v1",
+          "to_simplified.v1",
+          "chapter_markdown.v1",
+          "episode_locked.v1",
+          "chapter_notes.v1",
+          "auth.web_sign.v1",
+          "network.user_agent.v1",
+          "home_preload.v1",
+          "ui_slots.v1",
+          "media.h5e"
+        ],
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "routes": {
+      "items": {
+        "$ref": "#/$defs/RouteSpec"
+      },
+      "type": "array"
+    },
+    "searchHint": {
+      "type": "string"
+    },
+    "shortSortOptions": {
+      "items": {
+        "$ref": "#/$defs/FilterOption"
+      },
+      "type": "array"
+    },
+    "version": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "id",
+    "name",
+    "label"
+  ],
+  "title": "MyDouyin 插件 manifest.json",
+  "type": "object"
+}

@@ -154,6 +154,8 @@ type OpenMatcher struct {
 }
 
 type Manifest struct {
+	// Schema points an editor at sdk/manifest.schema.json; the host ignores it.
+	Schema  string `json:"$schema,omitempty"`
 	ID      string `json:"id"`
 	Version string `json:"version,omitempty"`
 	// APIVersion is the plugin interface the plugin was written for, 0 for 1.
