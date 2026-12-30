@@ -4717,6 +4717,10 @@ class AppViewModel internal constructor(
         if (sleepTimer.onMediaEnded()) return
         val s = playback.session ?: return
         undecodableRun = 0
+        if (touchRouting && settings.douyinPauseAtEnd && s.source == Mode.DOUYIN && !s.isLive) {
+            playback.playWhenReady(false)
+            return
+        }
         val inShortFeed = inShortFeed
         // With 自动连播 off, a phone short loops, as the apps it comes from (iOS), and so does every page of the
         // embedded feed, the next drama a swipe away (iOS `playbackEnded`). With it on, the feed moves on (#1144).
@@ -6484,6 +6488,7 @@ class AppViewModel internal constructor(
     private fun applySavedSettings(prev: TvSettings, saved: TvSettings) {
         settings = saved
         if (prev.backgroundPlayback != saved.backgroundPlayback) playback.followBackgroundSetting()
+        if (prev.autoplayNext != saved.autoplayNext || prev.douyinPauseAtEnd != saved.douyinPauseAtEnd) playback.stopLooping()
         if (prev.skipAds != saved.skipAds || prev.douyinFilter != saved.douyinFilter) {
             if (touchRouting) refilterDouyinRecommend() else reloadDouyinRecommend()
         }
