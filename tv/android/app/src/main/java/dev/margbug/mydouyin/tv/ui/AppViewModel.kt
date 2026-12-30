@@ -6580,6 +6580,9 @@ class AppViewModel internal constructor(
         }
     }
 
+    /** Replaces the plugin-market subscriptions; [then] runs once the core reads them (#1828). */
+    internal fun setPluginMarketUrls(urls: List<String>, then: () -> Unit) = saveSettings({ it.copy(pluginMarketURLs = urls) }, then)
+
     /** One tap from a type-3 error to the device's own DEX engine, then [retry] what failed (#747). */
     fun enableLocalT3(retry: () -> Unit) = saveSettings({ it.copy(tvboxLocalT3 = true) }, retry)
 

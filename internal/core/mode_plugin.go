@@ -483,12 +483,16 @@ func (p *pluginMode) homeFeed(ctx context.Context, cursor string) (FeedPage, err
 			continue
 		}
 		shelfAspect := p.cardAspect(sec.Cards[0].ContentKind)
-		out.Shelves = append(out.Shelves, Shelf{
+		shelf := Shelf{
 			ID:     adaptFirst(sec.ID, sec.Title),
 			Title:  adaptFirst(sec.Title, sec.ID),
 			Aspect: shelfAspect,
 			Items:  p.catalogCards(sec.Cards),
-		})
+		}
+		if sec.Type == ShelfHero || sec.Type == ShelfTop10 {
+			shelf.Type = sec.Type
+		}
+		out.Shelves = append(out.Shelves, shelf)
 	}
 	// A cursor that leads to itself is the end: the same page would come again.
 	if hf.HasMore && hf.NextCursor != "" && hf.NextCursor != cursor {

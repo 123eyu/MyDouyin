@@ -68,6 +68,8 @@ import dev.margbug.mydouyin.tv.core.ChannelTab
 import dev.margbug.mydouyin.tv.core.FeedPage
 import dev.margbug.mydouyin.tv.core.MediaCard
 import dev.margbug.mydouyin.tv.core.Mode
+import dev.margbug.mydouyin.tv.core.SHELF_HERO
+import dev.margbug.mydouyin.tv.core.SHELF_TOP10
 import dev.margbug.mydouyin.tv.core.Shelf
 import dev.margbug.mydouyin.tv.core.WebLoginSite
 import dev.margbug.mydouyin.tv.core.authorAvatarUrl
@@ -139,6 +141,8 @@ internal sealed interface PhoneBrowseSection {
  * grid so nothing shows twice. [firstPageCount] is how many cards the first page brought: the
  * Top 10 rail is decided on it, so later pages never reshuffle the rail.
  */
+private const val HERO_NAMED_MAX = 8
+
 internal fun phoneBrowseSections(
     mode: Mode,
     tab: ChannelTab,
@@ -157,7 +161,9 @@ internal fun phoneBrowseSections(
         // The banner is for discovery: never over a personal list.
         if (!primary || tab.kind == ChannelKind.MINE || tab.id == "track" || tab.id == "mine") return
         val seen = HashSet<String>()
-        val picked = (listOfNotNull(page.hero) + items).filter { seen.add("${it.source.id}-${it.id}") }.take(limit)
+        // A plugin names its banner's cards; else the first of the channel's.
+        val named = page.shelves.filter { it.type == SHELF_HERO }.flatMap { it.items }
+        val picked = (listOfNotNull(page.hero) + named.ifEmpty { items }).filter { seen.add("${it.source.id}-${it.id}") }.take(if (named.isEmpty()) limit else HERO_NAMED_MAX)
         if (picked.isEmpty()) return
         result += PhoneBrowseSection.Hero(picked)
         val shown = picked.mapTo(HashSet()) { it.id }
@@ -167,7 +173,10 @@ internal fun phoneBrowseSections(
         if (primary && tab.kind != ChannelKind.LIVE && tab.id != "rank" && tab.id != "track") result += PhoneBrowseSection.Resume
     }
     fun shelves() {
-        page.shelves.filter { it.items.isNotEmpty() }.forEach { result += PhoneBrowseSection.Rail(it) }
+        val banner = result.any { it is PhoneBrowseSection.Hero }
+        page.shelves.filter { it.items.isNotEmpty() && !(banner && it.type == SHELF_HERO) }.forEach {
+            result += if (it.type == SHELF_TOP10) PhoneBrowseSection.Top10(it.title, it.items.take(10)) else PhoneBrowseSection.Rail(it)
+        }
     }
     fun top10(title: String, byScore: Boolean = false) {
         val firstPage = firstPageCount - (page.items.size - items.size)
@@ -456,7 +465,7 @@ private fun EditorialFeed(vm: AppViewModel, tab: ChannelTab) {
                     PhoneBrowseSection.Resume -> item(key = "resume") {
                         PhoneContinueResumeStrip(vm, Modifier.padding(horizontal = 16.dp))
                     }
-                    is PhoneBrowseSection.Top10 -> item(key = "top10") {
+                    is PhoneBrowseSection.Top10 -> item(key = "top10:$index") {
                         RankedPosterRail(vm, section.title, section.items, onClick = open, onLongClick = longPress)
                     }
                     is PhoneBrowseSection.Rail -> item(key = "rail:${section.shelf.id}:$index") {

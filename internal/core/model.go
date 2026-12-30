@@ -119,9 +119,18 @@ type FilterGroup struct {
 	Options []FilterOption `json:"options"`
 }
 
+const (
+	ShelfHero  = "hero"
+	ShelfTop10 = "top10"
+)
+
 type Shelf struct {
-	ID      string      `json:"id"`
-	Title   string      `json:"title"`
+	ID    string `json:"id"`
+	Title string `json:"title"`
+	// Type is how a plugin's home asks for the section to show: ShelfHero
+	// for the banner on top, ShelfTop10 for a ranked rail (#1828). A client
+	// that does not know it shows a plain shelf.
+	Type    string      `json:"type,omitempty"`
 	Aspect  string      `json:"aspect"`
 	Items   []MediaCard `json:"items"`
 	HasMore bool        `json:"hasMore"`

@@ -344,7 +344,12 @@ data class Shelf(
     val items: List<MediaCard> = emptyList(),
     val hasMore: Boolean = false,
     val cursor: String = "",
+    /** How a plugin's home asks for it to show: [SHELF_HERO], [SHELF_TOP10] or, "", a plain rail (#1828). */
+    val type: String = "",
 )
+
+const val SHELF_HERO = "hero"
+const val SHELF_TOP10 = "top10"
 
 @Serializable
 data class FeedPage(
@@ -844,10 +849,18 @@ data class PluginMarketItem(
     val tags: List<String> = emptyList(),
     val official: Boolean = false,
     val iconUrl: String = "",
+    /** The subscription ([TvSettings.pluginMarketURLs]) that carries it, "" for the official market. */
+    val source: String = "",
+    /** Installing it puts the subscription's plugin in the place of an official one. */
+    val replacesOfficial: Boolean = false,
 )
 
 @Serializable
-data class PluginMarketResponse(val plugins: List<PluginMarketItem> = emptyList())
+data class PluginMarketResponse(
+    val plugins: List<PluginMarketItem> = emptyList(),
+    /** Why a source could not be read. */
+    val warning: String = "",
+)
 
 @Serializable
 data class InstalledPlugin(val id: String, val label: String = "", val version: String = "")
@@ -1550,7 +1563,7 @@ data class TvSettings(
     val releaseSource: String = "",
     /** The hosts [releaseSource] may be, from the core. */
     val releaseSources: List<String> = emptyList(),
-    /** Plugin-market indexes besides the official one, brought by the companion sync (#1552); kept here so a save sends them back. */
+    /** Plugin-market indexes besides the official one, brought by the companion sync (#1552) or added in 插件市场 (#1828). */
     val pluginMarketURLs: List<String> = emptyList(),
     /** 抖音, 红果短剧 and TikTok load anew each time one is switched to, not where they were left (#1154). */
     val refreshOnEnter: Boolean = false,
