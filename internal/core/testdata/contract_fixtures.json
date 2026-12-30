@@ -1731,6 +1731,14 @@
   },
   "tvboxSources": {
     "activeSubId": "sub-1",
+    "depots": [
+      {
+        "id": "https://example.com/a.json",
+        "name": "一号仓",
+        "url": "https://example.com/a.json",
+        "active": true
+      }
+    ],
     "disks": [
       {
         "id": "d1",

@@ -508,6 +508,7 @@ func contractFixtures() map[string]any {
 			"lives":         []tvboxLiveView{},
 			"activeSubId":   "sub-1",
 			"tmdbKey":       "",
+			"depots":        []tvboxSubView{{ID: "https://example.com/a.json", Name: "一号仓", URL: "https://example.com/a.json", Active: true}},
 			"sites":         []tvboxSiteView{{Key: "csp_Douban", Name: "豆瓣", Type: "3", Searchable: true, Active: true}},
 			"skippedType3":  []string{},
 			"localType3":    []string{"本机站"},

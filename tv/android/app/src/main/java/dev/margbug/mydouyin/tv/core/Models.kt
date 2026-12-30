@@ -1222,6 +1222,8 @@ data class TvboxSources(
     val subscriptions: List<SourceEntry> = emptyList(),
     val disks: List<SourceEntry> = emptyList(),
     val lives: List<SourceEntry> = emptyList(),
+    /** The 仓 (and their 线路) of an active subscription that lists several (#1849). */
+    val depots: List<SourceEntry> = emptyList(),
     val activeSubId: String = "",
     val tmdbKey: String = "",
     val skippedType3: List<String> = emptyList(),

@@ -8435,10 +8435,15 @@ class AppViewModel internal constructor(
         if (message.isNotEmpty()) showToast(message, ToastLevel.ERROR)
     }
 
-    fun activateSource(id: String) {
+    fun activateSource(id: String) = switchSource { it.activateSource(id) }
+
+    /** Switches to one of the active subscription's 仓 (#1849). */
+    fun activateDepot(id: String) = switchSource { it.activateDepot(id) }
+
+    private fun switchSource(activate: suspend (CoreClient) -> Unit) {
         val c = client ?: return
         viewModelScope.launch {
-            runCatching { c.activateSource(id) }.onSuccess {
+            runCatching { activate(c) }.onSuccess {
                 showToast("已切换片源")
                 refreshSources()
                 invalidateMode(Mode.TVBOX)

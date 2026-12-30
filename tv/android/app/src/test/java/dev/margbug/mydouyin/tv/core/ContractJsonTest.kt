@@ -262,6 +262,7 @@ class ContractJsonTest {
         val sources = fixture("tvboxSources", TvboxSources.serializer())
         assertEquals(listOf("本机站"), sources.localType3)
         assertTrue(CoreJson.decodeFromString(TvboxSources.serializer(), "{}").localType3.isEmpty())
+        assertEquals(listOf("一号仓" to true), sources.depots.map { it.name to it.active })
         assertEquals("sub-1", sources.activeSubId)
         assertEquals("sub-1", sources.subscriptions.single().id)
         assertEquals("admin" to "/影视", sources.disks.single().let { it.username to it.rootPath })
