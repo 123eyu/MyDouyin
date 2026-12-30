@@ -61,3 +61,27 @@ func TestPluginWebLoginFromItsManifest(t *testing.T) {
 		t.Fatalf("plain http: %+v", got)
 	}
 }
+
+// On a new device no mode has been opened; the ways to sign in must not wait for that.
+func TestSignInWaysShowBeforeModeIsOpened(t *testing.T) {
+	c := startCore(t, Config{})
+	status := func() map[Mode]AuthState {
+		var auth struct{ Modes map[Mode]AuthState }
+		call(t, c, "GET", "/api/v1/auth/status", nil, &auth)
+		return auth.Modes
+	}
+	before := status()
+	if !before[ModeHongguo].CanQR || !before[ModeWeread].CanQR {
+		t.Fatalf("no QR login before opening: %+v", before)
+	}
+	for _, m := range c.allModes() {
+		if _, err := c.mode(m); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for m, opened := range status() {
+		if before[m] != opened {
+			t.Errorf("%s: %+v before it is opened, %+v after", m, before[m], opened)
+		}
+	}
+}

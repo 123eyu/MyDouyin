@@ -84,6 +84,35 @@ var webLogins = map[Mode][]WebLogin{
 	}},
 }
 
+// signInWays are the built-in modes' ways to sign in, as their Auth reports them.
+var signInWays = map[Mode]AuthState{
+	ModeDouyin:   {CanImport: true, MultiAccount: true}, // and by QR code while the client's web view answers
+	ModeTikTok:   {CanImport: true},
+	ModeHongguo:  {CanQR: true},
+	ModeBili:     {CanQR: true, CanImport: true, MultiAccount: true},
+	ModeYouTube:  {CanQR: true, MultiAccount: true},
+	ModeRenren:   {CanQR: true, CanImport: true},
+	ModeLive:     {CanImport: true},
+	ModeFanqie:   {CanImport: true},
+	ModeXimalaya: {CanQR: true, CanImport: true},
+}
+
+// signedOutState is what Auth would answer for a mode with no login that has not
+// been built. Without it a mode never opened seemed to have no way to sign in.
+func (c *Core) signedOutState(m Mode) AuthState {
+	if pm, ok := c.pluginManifest(m); ok {
+		return AuthState{
+			CanQR:     pm.HasCapability(plugin.CapQRLogin),
+			CanImport: len(pm.Capabilities) == 0 || pm.HasCapability(plugin.CapCookieAuth),
+		}
+	}
+	st := signInWays[m]
+	if m == ModeDouyin {
+		st.CanQR = c.env.bridge != nil && c.env.bridge.Connected()
+	}
+	return st
+}
+
 // pluginWebLogins is the login page m's manifest gives. A plugin that also signs
 // in by QR code gets one only when it names the cookies a login leaves: the
 // loginUrl of such a plugin may be an API (微信读书).

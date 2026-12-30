@@ -1383,6 +1383,8 @@ func (c *Core) authStatus(r *http.Request) (any, error) {
 			defer wg.Done()
 			if a := c.signInMode(m); a != nil {
 				states[i] = a.Auth(ctx)
+			} else {
+				states[i] = c.signedOutState(m)
 			}
 		}(i, m)
 	}
