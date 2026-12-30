@@ -181,6 +181,8 @@ type Manifest struct {
 	// the sidebar, as bilibili.com does.
 	Layout           string         `json:"layout,omitempty"`
 	Player           PlayerSpec     `json:"player,omitzero"`
+	Timeline         *TimelineSpec  `json:"timeline,omitempty"`
+	Profile          ProfileSpec    `json:"profile,omitzero"`
 	CardAspect       string         `json:"cardAspect,omitempty"`
 	Entry            string         `json:"entry,omitempty"`
 	Icon             string         `json:"icon,omitempty"`

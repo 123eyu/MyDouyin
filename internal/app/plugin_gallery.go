@@ -289,7 +289,7 @@ func (a *app) pluginGalleryPicture(c *ui.Context, p *pluginApp, g *pluginGallery
 	ui.Box(c).Absolute().Bottom(12).Right(12).Radius(14).Padding(5, 11).Background(ui.RGBA(0, 0, 0, 0.58)).PassThrough().Children(func() {
 		rawText(c, fmt.Sprintf("%d / %d", g.index+1, n)).FontSize(12).FontWeight(boldWeight(600)).TextColor(white)
 	})
-	if isInsPlugin(p) {
+	if p.socialStyle() {
 		dots := min(n, 10)
 		start := 0
 		if n > dots {

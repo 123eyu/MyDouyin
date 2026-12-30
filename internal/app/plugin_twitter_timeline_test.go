@@ -42,6 +42,7 @@ func newFakeTimelineManifest() plugin.Manifest {
 		Version:     "0.1.0",
 		AccentColor: "#1D9BF0",
 		Layout:      plugin.LayoutTimeline,
+		Timeline:    builtinManifest("twitter").Timeline,
 		Capabilities: []string{
 			plugin.CapHome,
 			plugin.CapCatalog,
@@ -1824,10 +1825,11 @@ func TestTwitterPostURL(t *testing.T) {
 			want: "",
 		},
 	}
+	p := &pluginApp{id: "twitter", manifest: builtinManifest("twitter")}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := timelinePostURL(tc.card, tc.social); got != tc.want {
-				t.Fatalf("timelinePostURL() = %q, want %q", got, tc.want)
+			if got := timelinePostURLFor(p, tc.card, tc.social); got != tc.want {
+				t.Fatalf("timelinePostURLFor() = %q, want %q", got, tc.want)
 			}
 		})
 	}

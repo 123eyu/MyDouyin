@@ -317,7 +317,7 @@ func embedOfDetail(m plugin.Manifest, item, raw string, d plugin.WorkDetail) (*p
 	if strings.HasPrefix(card.Area, "r/") {
 		post.AuthorName = card.Area
 	}
-	if m.ID != "twitter" && timelineHasDistinctTitle(title, text) {
+	if m.EffectiveTimeline().ShowsDistinctTitle() && timelineHasDistinctTitle(title, text) {
 		post.Text = title + "\n" + text
 	} else if text == "" {
 		post.Text = title

@@ -34,6 +34,10 @@ export interface Manifest {
   layout?: "waterfall" | "feed" | "timeline" | "video";
   /** 能力 player.v2，桌面 0.3.40 起，仅桌面端、安卓手机、安卓电视、iOS。网页版按普通方式播放。 */
   player?: PlayerSpec;
+  /** layout 为 timeline 时的界面选项，不写就是微博客的样子。 */
+  timeline?: TimelineSpec;
+  /** layout 为 waterfall 时用户主页的文字。 */
+  profile?: ProfileSpec;
   /** 封面宽高比，如 16:9、3:4、portrait。 */
   cardAspect?: string;
   /** 入口脚本，默认依次找 plugin.ts、plugin.js、index.ts、index.js。 */
@@ -436,6 +440,48 @@ export interface PlayerSpec {
   title?: "wrap" | "hidden";
 }
 
+export interface TimelineSpec {
+  /** 用户名前缀，默认 @，论坛可写 u/。 */
+  handlePrefix?: string;
+  /** 正文没有重复标题时单独显示标题，默认 true。帖子没有标题的站点写 false。 */
+  showDistinctTitle?: boolean;
+  /** 登录后在 id 为 home 的频道显示发帖框，默认 true，需要 comment_post。 */
+  composer?: boolean;
+  /** 探索频道的图标，search 是放大镜，默认指南针。 */
+  exploreIcon?: string;
+  /** 右侧话题栏的标题，默认「探索频道」。 */
+  exploreHeading?: string;
+  /** 右侧话题栏的条目，value 是探索频道的筛选值。默认用探索频道自己的筛选项。 */
+  exploreTiles?: FilterOption[];
+  /** 深色主题下文字和图标用的强调色，如 #FF7849。 */
+  darkAccentColor?: string;
+  /** 帖子属于社区（卡片的 area）时写它的前缀，如 r/。社区可以加入。 */
+  communityPrefix?: string;
+  /** 帖子网址，可用 {id}、{handle}、{community}，取第一个能填全的。不写就没有「复制帖子链接」。 */
+  postUrls?: string[];
+  /** 填 {id} 前要去掉的前缀。 */
+  postIdPrefixes?: string[];
+  /** 帖子下面用赞同票，不用点赞和转发。 */
+  voteBar?: boolean;
+  /** 回复可以收起，点开不当作帖子。 */
+  threadReplies?: boolean;
+  /** 评论排序，value 是 comments() 首次收到的 cursor，默认排序写空字符串。 */
+  commentSorts?: FilterOption[];
+  /** 展开正文里的链接。 */
+  embedLinks?: boolean;
+  /** 用户主页的数字，value 是 fans、follows、posts、liked，第一项也显示在标题栏。 */
+  profileStats?: FilterOption[];
+  /** 站点没有自己的翻译，由主程序翻译。 */
+  hostTranslate?: boolean;
+}
+
+export interface ProfileSpec {
+  /** 账号前面的文字，默认「账号：」。以 @ 开头的账号不加。 */
+  idLabel?: string;
+  /** 地点前面的文字，默认没有。 */
+  locationLabel?: string;
+}
+
 export interface NetworkPolicy {
   loginUrl?: string;
   baseUrl?: string;
@@ -493,6 +539,7 @@ export interface ChannelViewOptions {
   maxAspect?: number;
   defaultAspect?: number;
   cardAspect?: string;
+  /** 如 social、social_home、note、poster、reels。有频道写 social_home 时，搜索、用户主页和帖子详情也用图片社区的样式。 */
   cardStyle?: string;
 }
 

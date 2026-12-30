@@ -3486,14 +3486,10 @@ func pluginStagePosterBitmap(p *pluginApp, pl *pluginPlayer, posterURL string) *
 	if p == nil || p.img == nil || pl == nil {
 		return nil
 	}
-	if isInsPlugin(p) {
-		if pl.card.PosterURL != "" {
-			if bmp := p.img.getKeyed(insCoverCacheKey(pl.card.PosterURL), pl.card.PosterURL, insGridCoverEdge); bmp != nil {
-				return bmp
-			}
-		}
-		if posterURL != "" && posterURL != pl.card.PosterURL {
-			if bmp := p.img.getKeyed(insCoverCacheKey(posterURL), posterURL, insGridCoverEdge); bmp != nil {
+	// The covers the waterfall keeps by another key than their address.
+	for _, u := range []string{pl.card.PosterURL, posterURL} {
+		if key := insCoverCacheKey(u); key != u {
+			if bmp := p.img.getKeyed(key, u, insGridCoverEdge); bmp != nil {
 				return bmp
 			}
 		}
