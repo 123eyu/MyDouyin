@@ -103,11 +103,12 @@ type Series struct {
 	// Producer is the 出品方. Detail gives its account, ProducerID, and the
 	// account's name (#1707); search results have only the company that holds
 	// the copyright (#1651).
-	Producer    string
-	ProducerID  string
-	Actors      []string
-	Tags        []string
-	ContentType int
+	Producer       string
+	ProducerID     string
+	ProducerAvatar string // with ProducerID
+	Actors         []string
+	Tags           []string
+	ContentType    int
 	// FollowCount is how many people 追剧 the series (video_detail's
 	// followed_cnt); only series detail carries it, zero elsewhere.
 	FollowCount int64

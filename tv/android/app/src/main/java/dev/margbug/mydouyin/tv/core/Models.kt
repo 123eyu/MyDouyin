@@ -623,7 +623,13 @@ data class SessionPhoto(val url: String, val width: Int = 0, val height: Int = 0
 
 /** A drama's place among its seasons, [seasonCount] 0 for a single season, and its score (internal/core DramaInfo). */
 @Serializable
-data class DramaInfo(val seasonNumber: Int = 0, val seasonCount: Int = 0, val score: String = "")
+data class DramaInfo(
+    val seasonNumber: Int = 0,
+    val seasonCount: Int = 0,
+    val score: String = "",
+    /** The drama's 出品方 when it has an account (#1826). */
+    val producer: CastPerson? = null,
+)
 
 /**
  * Body of `POST /api/v1/play/progress` (internal/core ProgressReport). [card] is what the hub

@@ -172,7 +172,7 @@ internal fun shortRailMetrics(heightDp: Int): ShortRailMetrics = when {
 }
 
 /**
- * The short feed's right rail: the creator's avatar with a follow dot, then like, comment,
+ * The short feed's right rail: the creator's avatar with a follow dot (a drama's 出品方 where it is known, #1826), then like, comment,
  * collect (or 追剧, 选集 for dramas), share, and the listen badge.
  */
 @Composable
@@ -196,17 +196,17 @@ internal fun PhoneShortRail(
     val m = shortRailMetrics(LocalConfiguration.current.screenHeightDp)
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(m.spacing)) {
         val drama = mode == ShortCellMode.DRAMA_BINGE || mode == ShortCellMode.DRAMA_RECOMMEND
-        if (!drama) {
+        if (!drama || onAvatar != null) {
             Box(Modifier.padding(bottom = 6.dp), contentAlignment = Alignment.BottomCenter) {
                 AvatarBadgeView(
                     authorName,
                     Modifier.border(1.5.dp, Color.White, CircleShape)
-                        .semantics { contentDescription = "作者主页" }
+                        .semantics { contentDescription = if (drama) "出品方主页" else "作者主页" }
                         .then(if (onAvatar != null) Modifier.clickable(role = Role.Button, onClick = onAvatar) else Modifier),
                     url = avatarUrl,
                     size = m.avatar,
                 )
-                if (a.canFollow || session.source == Mode.DOUYIN && session.authorId.isNotEmpty()) {
+                if (!drama && a.canFollow || session.source == Mode.DOUYIN && session.authorId.isNotEmpty()) {
                     Box(
                         Modifier.offset(y = 10.dp).size(20.dp).clip(CircleShape)
                             .background(if (a.followed) FollowGreen else ShortLikeRed)
@@ -261,7 +261,7 @@ internal fun PhoneShortRail(
                 onClick = onCollect,
             )
         }
-        RailButton(PhoneIcons.ShareFilled, if (a.shareCount > 0) compactCount(a.shareCount) else "分享", "分享和更多", m, onClick = onShare)
+        RailButton(PhoneIcons.ShareFilled, if (a.shareCount > 0) compactCount(a.shareCount) else "分享", if (drama) "分享" else "分享和更多", m, onClick = onShare)
         if (onListen != null && !drama) {
             val label = if (session.source == Mode.TIKTOK) "听音频" else "听抖音"
             Box(

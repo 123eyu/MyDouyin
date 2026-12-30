@@ -1056,6 +1056,8 @@ private fun ShortBottomChrome(
     val author = session.author.ifBlank { card?.author.orEmpty() }
     val canOpenCreator = canOpenCreatorPage(session, card)
     val openPage = playerCreatorOpener(vm)
+    val producer = session.drama?.producer
+    val context = LocalContext.current
     val verticalLive = mode == ShortCellMode.LIVE && (session.source == Mode.DOUYIN || session.source == Mode.TIKTOK)
     var chatOn by rememberSaveable(session.sessionId) { mutableStateOf(true) }
     val chat = remember(session.sessionId) { ShortLiveChat() }
@@ -1148,15 +1150,20 @@ private fun ShortBottomChrome(
                 mode = mode,
                 commentCount = episode?.let { vm.commentTotals[it] } ?: session.actions.commentCount,
                 session = session,
-                authorName = author,
-                avatarUrl = avatarFor(vm, session, card),
-                onAvatar = if (canOpenCreator) openPage else null,
+                authorName = producer?.name ?: author,
+                avatarUrl = producer?.avatar ?: avatarFor(vm, session, card),
+                onAvatar = when {
+                    producer != null -> ({ vm.openCreator(session.source, producer.id, producer.name, producer.avatar) })
+                    canOpenCreator && !drama -> openPage
+                    else -> null
+                },
                 onFollow = { vm.interact(InteractAction.FOLLOW) },
                 onLike = { vm.interact(InteractAction.LIKE) },
                 onComments = { host.openDrawer(ShortDrawerTab.COMMENTS) },
                 onCollect = vm::collectFromPlayer,
                 onEpisodes = { host.openDrawer(ShortDrawerTab.EPISODES) },
-                onShare = host.openOptions,
+                // A drama's 更多 has a key of its own in the bar below (#1826).
+                onShare = if (drama) ({ share(context, session, card) }) else host.openOptions,
                 onListen = if (slides == null && card != null && card.photoCount == 0 && listenTitleFor(card) != null) vm::startFeedListening else null,
                 // The rail is the side of the picture: a hold on it, on a button or between them, is 2× too (#1070).
                 modifier = swipes.padding(bottom = 8.dp).testTag(SHORT_RAIL_TAG).alpha(look.railAlpha).holdOverButtons(
@@ -1656,6 +1663,7 @@ private fun share(context: Context, session: PlaySession, card: MediaCard?) {
     val link = when (session.source) {
         Mode.DOUYIN -> douyinShareUrl(douyinShareVideoId(session, card)).orEmpty()
         Mode.BILI -> "https://www.bilibili.com/video/${card?.id ?: session.id}"
+        Mode.HONGGUO -> "https://www.hongguoduanju.com/detail?series_id=${session.id}"
         else -> ""
     }
     val text = listOf(title, link).filter { it.isNotBlank() }.joinToString("\n")

@@ -2105,6 +2105,11 @@ func (h *hongguoMode) Play(ctx context.Context, scope *PlayScope, req PlayReques
 		out.SeekPreviewEndpoint = hgSeekPreviewEndpoint(s.ID, idx)
 	}
 	out.Drama = &DramaInfo{Score: s.Score}
+	if s.ProducerID != "" {
+		out.Drama.Producer = &CastPerson{
+			ID: hgProducerID(hg.Producer{UserID: s.ProducerID, Name: s.Producer}), Name: s.Producer, Avatar: h.imageURL(s.ProducerAvatar),
+		}
+	}
 	rawQuality := strings.TrimSpace(req.Quality)
 	prefRes := h.e.settings.Get().HongguoResolution
 	legacyHEVC, _ := req.Extra["legacyHevc"].(bool)

@@ -462,6 +462,8 @@ type DramaInfo struct {
 	SeasonNumber int    `json:"seasonNumber,omitempty"`
 	SeasonCount  int    `json:"seasonCount,omitempty"`
 	Score        string `json:"score,omitempty"`
+	// Producer is the drama's 出品方 when it has an account (#1826).
+	Producer *CastPerson `json:"producer,omitempty"`
 }
 
 // SkipSegment is a stretch of a video: Action is skip or mute over
