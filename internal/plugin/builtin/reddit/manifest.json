@@ -1,6 +1,6 @@
 {
   "id": "reddit",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "name": "MyReddit",
   "label": "Reddit",
   "aliases": [
@@ -63,6 +63,17 @@
       "external-preview.redd.it",
       "*.redditmedia.com",
       "*.redditstatic.com"
+    ]
+  },
+  "auth": {
+    "sessionCookies": ["reddit_session", "token_v2"],
+    "visitorsHaveSession": true,
+    "oauthHosts": [
+      "google.com",
+      "googleusercontent.com",
+      "gstatic.com",
+      "apple.com",
+      "icloud.com"
     ]
   },
   "capabilities": [

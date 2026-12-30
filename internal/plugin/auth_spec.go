@@ -1,10 +1,13 @@
 package plugin
 
 import (
+	"encoding/json"
 	"net"
 	"net/url"
+	"path"
 	"slices"
 	"strings"
+	"sync"
 
 	"golang.org/x/net/idna"
 	"golang.org/x/net/publicsuffix"
@@ -52,44 +55,68 @@ type WebLoginSpec struct {
 	ClearCookies []string `json:"clearCookies,omitempty"`
 }
 
-// builtinAuth fills in what the manifests of the plugins older than
-// AuthSpec.SessionCookies leave out.
-var builtinAuth = map[string]AuthSpec{
-	"twitter": {
-		CookieDomains:   []string{"twitter.com"},
-		SessionCookies:  []string{"auth_token"},
-		RequiredCookies: []string{"auth_token", "ct0"},
-	},
-	"ins":    {SessionCookies: []string{"sessionid"}},
-	"xhs":    {SessionCookies: []string{"web_session"}, VisitorsHaveSession: true},
-	"zhihu":  {SessionCookies: []string{"z_c0"}},
-	"reddit": {SessionCookies: []string{"reddit_session", "token_v2"}},
+// shippedManifests are the manifest.json files built into the app, by plugin ID.
+var shippedManifests = sync.OnceValue(func() map[string]Manifest {
+	out := map[string]Manifest{}
+	entries, _ := builtinFS.ReadDir("builtin")
+	for _, e := range entries {
+		raw, err := builtinFS.ReadFile(path.Join("builtin", e.Name(), "manifest.json"))
+		if err != nil {
+			continue
+		}
+		var m Manifest
+		if json.Unmarshal(raw, &m) == nil {
+			out[m.ID] = m
+		}
+	}
+	return out
+})
+
+// ShippedManifest is the manifest.json the app ships for an official plugin,
+// installed or not. It carries no icons, and is not to be changed.
+func ShippedManifest(id string) (Manifest, bool) {
+	m, ok := shippedManifests()[strings.ToLower(strings.TrimSpace(id))]
+	return m, ok
+}
+
+// EffectiveAuth is the auth m declares. An official plugin installed before
+// its manifest named the login cookies gets what is missing from the manifest
+// the app ships. Nil when neither declares any.
+func (m Manifest) EffectiveAuth() *AuthSpec {
+	if m.Auth != nil && m.Auth.declaresSession() && len(m.Auth.CookieDomains) > 0 {
+		return m.Auth
+	}
+	shipped, ok := ShippedManifest(m.ID)
+	if !ok || shipped.Auth == nil {
+		return m.Auth
+	}
+	if m.Auth == nil {
+		return shipped.Auth
+	}
+	auth := *m.Auth
+	if !auth.declaresSession() {
+		auth.SessionCookies = shipped.Auth.SessionCookies
+		auth.RequiredCookies = shipped.Auth.RequiredCookies
+		auth.VisitorsHaveSession = auth.VisitorsHaveSession || shipped.Auth.VisitorsHaveSession
+	}
+	if len(auth.CookieDomains) == 0 {
+		auth.CookieDomains = shipped.Auth.CookieDomains
+	}
+	return &auth
 }
 
 // EffectiveWebLoginSpec is the web sign-in the plugin declares, and whether an
 // app may offer it: the plugin takes cookies, and its login page is a plain
 // https page of the site its baseUrl is on.
 func (m Manifest) EffectiveWebLoginSpec() (WebLoginSpec, bool) {
-	fallback, builtin := builtinAuth[strings.ToLower(strings.TrimSpace(m.ID))]
-	if !m.HasCapability(CapCookieAuth) || m.Auth == nil && !builtin {
+	auth := m.EffectiveAuth()
+	if !m.HasCapability(CapCookieAuth) || auth == nil {
 		return WebLoginSpec{}, false
 	}
 	loginURL := m.EffectiveLoginURL()
 	domain, ok := webLoginDomain(m.Network.BaseURL, loginURL)
 	if !ok {
 		return WebLoginSpec{}, false
-	}
-	auth := fallback
-	if m.Auth != nil {
-		auth = *m.Auth
-		if !auth.declaresSession() {
-			auth.SessionCookies = fallback.SessionCookies
-			auth.RequiredCookies = fallback.RequiredCookies
-			auth.VisitorsHaveSession = auth.VisitorsHaveSession || fallback.VisitorsHaveSession
-		}
-		if len(auth.CookieDomains) == 0 {
-			auth.CookieDomains = fallback.CookieDomains
-		}
 	}
 	return WebLoginSpec{
 		LoginURL:            loginURL,
@@ -187,8 +214,8 @@ func registrableDomain(host string) (string, bool) {
 
 // EffectiveLoginURL returns Auth.LoginURL when set, falling back to Network.LoginURL.
 func (m Manifest) EffectiveLoginURL() string {
-	if m.Auth != nil {
-		if u := strings.TrimSpace(m.Auth.LoginURL); u != "" {
+	if auth := m.EffectiveAuth(); auth != nil {
+		if u := strings.TrimSpace(auth.LoginURL); u != "" {
 			return u
 		}
 	}
@@ -196,94 +223,65 @@ func (m Manifest) EffectiveLoginURL() string {
 }
 
 // WebSignEnabled reports whether the plugin opts into built-in WebView sign-in
-// cookie harvesting. When Auth is nil, preserves legacy fallback for synthetic
-// "ins" manifests constructed without manifest.json.
+// cookie harvesting.
 func (m Manifest) WebSignEnabled() bool {
-	if m.Auth != nil {
-		return m.Auth.WebSign
-	}
-	return strings.EqualFold(strings.TrimSpace(m.ID), "ins")
+	auth := m.EffectiveAuth()
+	return auth != nil && auth.WebSign
 }
 
 // PreferWebQROnly reports whether a QR-capable plugin should default to and
 // show only embedded WebView sign-in plus cookie import when WebView is
-// available. When Auth is nil, preserves legacy fallback for LayoutFeed.
+// available. Without an auth, a LayoutFeed plugin does.
 func (m Manifest) PreferWebQROnly() bool {
-	if m.Auth != nil {
-		return m.Auth.PreferWebQR
+	if auth := m.EffectiveAuth(); auth != nil {
+		return auth.PreferWebQR
 	}
 	return strings.EqualFold(strings.TrimSpace(m.Layout), LayoutFeed)
 }
 
 // WebQRWarmupURL returns an optional warmup URL to load before navigating to
-// the login URL in embedded WebView sign-in. When Auth is nil, preserves legacy
-// fallback for zhihu.com / "zhihu" manifests.
-func (m Manifest) WebQRWarmupURL(domain string) string {
-	if m.Auth != nil {
-		raw := strings.TrimSpace(m.Auth.WarmupURL)
-		if raw == "" {
-			return ""
-		}
-		u, err := url.Parse(raw)
-		if err != nil || u.Host == "" || (u.Scheme != "https" && u.Scheme != "http") {
-			return ""
-		}
-		return raw
+// the login URL in embedded WebView sign-in.
+func (m Manifest) WebQRWarmupURL(string) string {
+	auth := m.EffectiveAuth()
+	if auth == nil {
+		return ""
 	}
-	d := strings.TrimPrefix(strings.ToLower(strings.TrimSpace(domain)), ".")
-	if d == "zhihu.com" || strings.EqualFold(strings.TrimSpace(m.ID), "zhihu") {
-		login := strings.ToLower(m.EffectiveLoginURL())
-		if login == "" || strings.Contains(login, "/signin") {
-			return "https://www.zhihu.com/explore"
-		}
+	raw := strings.TrimSpace(auth.WarmupURL)
+	if u, err := url.Parse(raw); err != nil || u.Host == "" || (u.Scheme != "https" && u.Scheme != "http") {
+		return ""
 	}
-	return ""
+	return raw
 }
 
 // ShouldClearWebQRCookie reports whether a browser cookie should be deleted
-// when clearing auth state on logout/relogin. When Auth is present and
-// ClearCookies is non-empty, only listed cookies on the target domain are
-// cleared; when ClearCookies is empty, all cookies on the target domain are
-// cleared. When Auth is nil, preserves legacy zhihu device-trust preservation.
+// when clearing auth state on logout/relogin: the cookies ClearCookies lists on
+// the target domain, or all of that domain's when it lists none.
 func (m Manifest) ShouldClearWebQRCookie(domain, cookieName, cookieDomain string) bool {
 	domain = strings.TrimPrefix(strings.ToLower(strings.TrimSpace(domain)), ".")
 	host := strings.TrimPrefix(strings.ToLower(strings.TrimSpace(cookieDomain)), ".")
 	if domain != "" && host != "" && host != domain && !strings.HasSuffix(host, "."+domain) {
 		return false
 	}
+	auth := m.EffectiveAuth()
+	if auth == nil || len(auth.ClearCookies) == 0 {
+		return true
+	}
 	name := strings.ToLower(strings.TrimSpace(cookieName))
-	if m.Auth != nil {
-		if len(m.Auth.ClearCookies) == 0 {
-			return true
-		}
-		if name == "" {
-			return false
-		}
-		return slices.ContainsFunc(m.Auth.ClearCookies, func(c string) bool {
-			return strings.ToLower(strings.TrimSpace(c)) == name
-		})
-	}
-	if domain == "zhihu.com" || strings.EqualFold(strings.TrimSpace(m.ID), "zhihu") {
-		switch name {
-		case "z_c0", "q_c1", "unlock_ticket", "gt_captcha_session":
-			return true
-		default:
-			return false
-		}
-	}
-	return true
+	return name != "" && slices.ContainsFunc(auth.ClearCookies, func(c string) bool {
+		return strings.ToLower(strings.TrimSpace(c)) == name
+	})
 }
 
 // IsVolatileAuthCookie reports whether cookie name changes frequently without
 // indicating a sign-in state change and should be excluded from WebSign cookie
-// fingerprints. When Auth is nil, defaults to wd, dpr, rur.
+// fingerprints. Without an auth, wd, dpr and rur are.
 func (m Manifest) IsVolatileAuthCookie(name string) bool {
 	want := strings.ToLower(strings.TrimSpace(name))
 	if want == "" {
 		return false
 	}
-	if m.Auth != nil {
-		return slices.ContainsFunc(m.Auth.VolatileCookies, func(c string) bool {
+	if auth := m.EffectiveAuth(); auth != nil {
+		return slices.ContainsFunc(auth.VolatileCookies, func(c string) bool {
 			return strings.ToLower(strings.TrimSpace(c)) == want
 		})
 	}
@@ -296,12 +294,12 @@ func (m Manifest) IsVolatileAuthCookie(name string) bool {
 }
 
 // ExtraPopupHosts returns normalized third-party OAuth popup host suffixes
-// permitted during built-in WebSign. When Auth is nil, preserves the default
-// OAuth provider hosts.
+// permitted during built-in WebSign. Without an auth, the usual OAuth
+// providers are.
 func (m Manifest) ExtraPopupHosts() []string {
-	if m.Auth != nil {
+	if auth := m.EffectiveAuth(); auth != nil {
 		var out []string
-		for _, h := range slices.Concat(m.Auth.PopupHosts, m.Auth.OAuthHosts) {
+		for _, h := range slices.Concat(auth.PopupHosts, auth.OAuthHosts) {
 			h = strings.TrimPrefix(strings.ToLower(strings.TrimSpace(h)), ".")
 			if h != "" && !slices.Contains(out, h) {
 				out = append(out, h)

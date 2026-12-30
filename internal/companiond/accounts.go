@@ -18,12 +18,14 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
 	qrcode "github.com/skip2/go-qrcode"
+	"golang.org/x/net/publicsuffix"
 
 	"douyin/internal/bili"
 	"douyin/internal/companion"
@@ -102,78 +104,74 @@ type pluginCookieRule struct {
 	cookieHint      string
 }
 
-var builtinPluginCookieRules = map[string]pluginCookieRule{
-	"twitter": {
-		matchDomains:   []string{"x.com", "twitter.com"},
-		persistDomains: []string{"x.com", "twitter.com"},
-		requiredKeys:   []string{"auth_token", "ct0"},
-		missingHint:    "未检测到推特登录凭据（需包含 auth_token 和 ct0，请在已登录的 x.com 页面复制完整 Cookie）",
-		cookieHint:     "请在已登录的 x.com 页面复制完整 Cookie（需包含 auth_token 与 ct0），支持请求头 Cookie、Copy as cURL、Cookie-Editor JSON、Netscape cookies.txt 或 twitter-session.json。",
-	},
-	"ins": {
-		matchDomains:   []string{"instagram.com"},
-		persistDomains: []string{"instagram.com"},
-		requiredKeys:   []string{"sessionid"},
-		missingHint:    "未检测到 Instagram 登录凭据（缺少 sessionid，请在已登录的 instagram.com 页面复制完整 Cookie）",
-		cookieHint:     "请在已登录的 instagram.com 页面复制完整 Cookie（需包含 sessionid），支持请求头 Cookie、Copy as cURL、Cookie-Editor JSON 或 Netscape cookies.txt。",
-	},
-	"xhs": {
-		matchDomains:   []string{"xiaohongshu.com"},
-		persistDomains: []string{"xiaohongshu.com"},
-		requiredKeys:   []string{"web_session"},
-		missingHint:    "未检测到小红书登录凭据（缺少 web_session，请在已登录的小红书网页复制 Cookie 或 cURL）",
-		cookieHint:     "请在已登录的小红书网页复制完整 Cookie 或 Copy as cURL（需包含 web_session）。",
-	},
-	"zhihu": {
-		matchDomains:   []string{"zhihu.com"},
-		persistDomains: []string{"zhihu.com"},
-		requiredKeys:   []string{"z_c0"},
-		missingHint:    "未检测到知乎登录凭据（缺少 z_c0，请在已登录的 zhihu.com 页面复制完整 Cookie）",
-		cookieHint:     "请在已登录的 zhihu.com 页面复制完整 Cookie（需包含 z_c0）。",
-	},
-	"weread": {
-		matchDomains:   []string{"weread.qq.com", "qq.com"},
-		persistDomains: []string{"weread.qq.com"},
-		requiredKeys:   []string{"wr_skey", "wr_vid"},
-		missingHint:    "未检测到微信读书登录凭据（需包含 wr_skey 和 wr_vid，请在已登录的 weread.qq.com 页面复制完整 Cookie）",
-		cookieHint:     "请在已登录的 weread.qq.com 页面复制完整 Cookie（需包含 wr_skey 与 wr_vid）。",
-	},
-	"dongpian": {
-		matchDomains:   []string{"dongpian.ai"},
-		persistDomains: []string{"www.dongpian.ai"},
-	},
-	"reddit": {
-		matchDomains:    []string{"reddit.com"},
-		persistDomains:  []string{"reddit.com"},
-		anyRequiredKeys: []string{"reddit_session", "token_v2"},
-		missingHint:     "未检测到 Reddit 登录凭据（需包含 reddit_session 或 token_v2，请在已登录的 reddit.com 页面复制完整 Cookie）",
-		cookieHint:      "请在已登录的 reddit.com 页面复制完整 Cookie（需包含 reddit_session 或 token_v2），支持请求头 Cookie、Copy as cURL、Cookie-Editor JSON、Netscape cookies.txt 或 reddit-session.json。",
-	},
-}
-
-// declaredCookieRule is the rule a plugin without a built-in one declares in
-// its manifest's auth. Its cookies are saved by the plugin, not by the rule.
-func declaredCookieRule(m plugin.Manifest) pluginCookieRule {
-	spec, ok := m.EffectiveWebLoginSpec()
-	if !ok || len(spec.SessionCookies) == 0 && len(spec.RequiredCookies) == 0 {
+// pluginCookieRuleOf is the rule for the login m's auth declares: which cookies
+// of a paste are its site's, and which of them have to be there. Zero when it
+// names no login cookies.
+func pluginCookieRuleOf(m plugin.Manifest) pluginCookieRule {
+	auth := m.EffectiveAuth()
+	site := pluginLoginSite(m)
+	if auth == nil || site == "" || len(auth.SessionCookies) == 0 && len(auth.RequiredCookies) == 0 {
 		return pluginCookieRule{}
 	}
-	var need []string
-	if len(spec.RequiredCookies) > 0 {
-		need = append(need, strings.Join(spec.RequiredCookies, " 与 "))
+	_, official := plugin.ShippedManifest(m.ID)
+	if _, ok := m.EffectiveWebLoginSpec(); !ok && !official {
+		return pluginCookieRule{} // nothing tells whose cookies these are
 	}
-	if len(spec.SessionCookies) > 0 {
-		need = append(need, strings.Join(spec.SessionCookies, " / ")+" 其一")
+	root := site
+	if d, err := publicsuffix.EffectiveTLDPlusOne(site); err == nil {
+		root = d
+	}
+	rule := pluginCookieRule{
+		matchDomains:    []string{root},
+		persistDomains:  []string{site},
+		requiredKeys:    auth.RequiredCookies,
+		anyRequiredKeys: auth.SessionCookies,
+	}
+	// Another domain whose links an official plugin opens too is the same site
+	// under another name (twitter.com). One it does not keeps logins of its own
+	// (rednote.com), which a session file written here could not tell apart.
+	for _, d := range auth.CookieDomains {
+		if d = strings.TrimPrefix(strings.ToLower(strings.TrimSpace(d)), "."); !official || slices.Contains(m.Open.URLHosts, d) {
+			rule.matchDomains = append(rule.matchDomains, d)
+			rule.persistDomains = append(rule.persistDomains, d)
+		}
+	}
+	var need []string
+	if len(auth.RequiredCookies) > 0 {
+		need = append(need, strings.Join(auth.RequiredCookies, " 与 "))
+	}
+	if len(auth.SessionCookies) > 0 && !slices.ContainsFunc(auth.SessionCookies, func(n string) bool { return slices.Contains(auth.RequiredCookies, n) }) {
+		need = append(need, strings.Join(auth.SessionCookies, " 或 "))
 	}
 	needs := strings.Join(need, "，以及 ")
 	label := pluginAccountDisplayLabel(m.ID, m.Label, m.Name)
-	return pluginCookieRule{
-		matchDomains:    append([]string{spec.Domain}, spec.ExtraDomains...),
-		requiredKeys:    spec.RequiredCookies,
-		anyRequiredKeys: spec.SessionCookies,
-		missingHint:     fmt.Sprintf("未检测到%s登录凭据（需包含 %s，请在已登录的 %s 页面复制完整 Cookie）", label, needs, spec.Domain),
-		cookieHint:      fmt.Sprintf("请在已登录的 %s 页面复制完整 Cookie（需包含 %s），支持请求头 Cookie、Copy as cURL、Cookie-Editor JSON 或 Netscape cookies.txt。", spec.Domain, needs),
+	rule.missingHint = fmt.Sprintf("未检测到%s登录凭据（需包含 %s，请在已登录的 %s 页面复制完整 Cookie）", label, needs, site)
+	rule.cookieHint = fmt.Sprintf("请在已登录的 %s 页面复制完整 Cookie（需包含 %s），支持请求头 Cookie、Copy as cURL、Cookie-Editor JSON 或 Netscape cookies.txt。", site, needs)
+	return rule
+}
+
+// pluginLoginSite is the narrowest domain m's API and its login page are both
+// on, without www: the plugin's requests get the cookies saved there.
+func pluginLoginSite(m plugin.Manifest) string {
+	host := func(raw string) string {
+		u, err := url.Parse(strings.TrimSpace(raw))
+		if err != nil {
+			return ""
+		}
+		return strings.TrimPrefix(strings.ToLower(u.Hostname()), "www.")
 	}
+	base, login := host(m.Network.BaseURL), host(m.EffectiveLoginURL())
+	switch {
+	case base == "" || login == "" || base == login || strings.HasSuffix(login, "."+base):
+		return base
+	case strings.HasSuffix(base, "."+login):
+		return login
+	}
+	site, err := publicsuffix.EffectiveTLDPlusOne(base)
+	if err != nil {
+		return base
+	}
+	return site
 }
 
 func pluginAccountDisplayLabel(id, label, name string) string {
@@ -289,16 +287,12 @@ func (m *accountManager) allPlatformSpecs() []platformSpec {
 				continue
 			}
 			seen[id] = true
-			rule, ok := builtinPluginCookieRules[id]
-			if !ok {
-				rule = declaredCookieRule(pm)
-			}
 			out = append(out, platformSpec{
 				id:             pm.ID,
 				label:          pluginAccountDisplayLabel(pm.ID, pm.Label, pm.Name),
 				supportsQR:     false,
 				supportsCookie: true,
-				cookieHint:     rule.cookieHint,
+				cookieHint:     pluginCookieRuleOf(pm).cookieHint,
 				relSessionPath: "Douyin/" + pm.SessionFileName(),
 				isPlugin:       true,
 			})
@@ -310,12 +304,13 @@ func (m *accountManager) allPlatformSpecs() []platformSpec {
 			continue
 		}
 		seen[id] = true
+		pm, _ := plugin.ShippedManifest(id)
 		out = append(out, platformSpec{
 			id:             strings.TrimSpace(item.ID),
 			label:          pluginAccountDisplayLabel(item.ID, item.Label, item.Name),
 			supportsQR:     false,
 			supportsCookie: true,
-			cookieHint:     builtinPluginCookieRules[id].cookieHint,
+			cookieHint:     pluginCookieRuleOf(pm).cookieHint,
 			relSessionPath: "Douyin/" + strings.TrimSpace(item.ID) + "-session.json",
 			isPlugin:       true,
 		})
@@ -1192,12 +1187,15 @@ type persistedPluginSession struct {
 
 func (m *accountManager) importPluginCookie(spec platformSpec, trimmed string) error {
 	id := strings.ToLower(strings.TrimSpace(spec.id))
-	rule, hasRule := builtinPluginCookieRules[id]
-	if !hasRule && m.plugins != nil {
-		if pm, ok := m.plugins.Manifest(spec.id); ok {
-			rule = declaredCookieRule(pm)
+	// An official plugin's login is written to its session file here, installed
+	// or not. Any other plugin saves its own.
+	pm, official := plugin.ShippedManifest(id)
+	if m.plugins != nil {
+		if installed, ok := m.plugins.Manifest(spec.id); ok {
+			pm = installed
 		}
 	}
+	rule := pluginCookieRuleOf(pm)
 
 	cs, err := parseDomainCookiesFor(trimmed, rule.matchDomains, "")
 	if err != nil {
@@ -1249,11 +1247,8 @@ func (m *accountManager) importPluginCookie(spec platformSpec, trimmed string) e
 		_ = json.Unmarshal([]byte(trimmed), &pastedMeta)
 	}
 
-	if hasRule {
+	if official && len(rule.persistDomains) > 0 {
 		domains := rule.persistDomains
-		if len(domains) == 0 {
-			domains = []string{""}
-		}
 		persisted := make([]persistedPluginCookie, 0, len(cs)*len(domains))
 		for _, dom := range domains {
 			for _, ck := range cs {
@@ -1278,6 +1273,8 @@ func (m *accountManager) importPluginCookie(spec platformSpec, trimmed string) e
 			Nickname:        strings.TrimSpace(pastedMeta.Nickname),
 			Cookies:         persisted,
 		}
+		// Its session file had only this field before the cookies list, and
+		// sessionStore still writes it for older versions to read.
 		if id == "dongpian" {
 			doc.Cookie = firstNonEmpty(cookieVal(cs, "ai_movie_session"), cookieHeader)
 		}

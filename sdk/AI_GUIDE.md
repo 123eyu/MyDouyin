@@ -58,6 +58,13 @@
 | `chapter_notes` | `chapterNotes` `addChapterNote` `removeChapterNote` |
 | 不需要能力 | `channels` `allEpisodes` `resolveEpisode` `resolveLine` `userProfile` `emojis` `translate` `collectionBoards` `collectToBoard` |
 
+Cookie 登录要写的 `auth`：
+
+- 写上 `sessionCookies`、`requiredCookies` 和真正的登录网页 `loginUrl`。Android 和 iOS 据此提供「网页登录」并自动导入，桌面伴侣和 NAS 据此检查粘贴的 Cookie、判断会话是否有效。这些不需要 `webSign`，它只开启桌面的内置网页登录。
+- `baseUrl` 和登录页都要是不带端口的 HTTPS，主域名相同，登录页路径不以 `/api/` 开头，否则手机上没有「网页登录」。
+- 访客也有同名 Cookie 时写 `visitorsHaveSession: true`。支持 Google、Apple 等登录时，把它们的域名列进 `oauthHosts`。
+- Cookie 名从真实登录后的浏览器里核对，不要猜。
+
 进度保存：`saveChapterProgress(bookId, itemId, paragraph, offset)`、`saveComicProgress(progress)`。
 
 ## 3. 类型速查
@@ -83,15 +90,30 @@ interface Manifest {
   };
   auth?: {
     webSign?: boolean; preferWebQR?: boolean; loginUrl?: string; warmupUrl?: string;
-    cookieDomains?: string[]; clearCookies?: string[]; volatileCookies?: string[]; popupHosts?: string[];
+    cookieDomains?: string[]; clearCookies?: string[]; volatileCookies?: string[];
+    sessionCookies?: string[];       // 有其中一个就算已登录
+    requiredCookies?: string[];      // 必须全部都有
+    visitorsHaveSession?: boolean;   // 访客也会拿到 sessionCookies
+    popupHosts?: string[]; oauthHosts?: string[]; // 第三方登录域名，两者合并生效
   };
+  timeline?: {                       // 只配合 layout: "timeline"，桌面端使用，全部可省略
+    handlePrefix?: string; communityPrefix?: string; // "u/"、"r/"，默认 "@"、没有社区
+    showDistinctTitle?: boolean; composer?: boolean; // 默认都是 true
+    exploreIcon?: "search" | "compass"; exploreHeading?: string; exploreTiles?: { value: string; label: string }[];
+    darkAccentColor?: string; postUrls?: string[]; postIdPrefixes?: string[]; // 网址可用 {id} {handle} {community}
+    voteBar?: boolean; threadReplies?: boolean; embedLinks?: boolean; hostTranslate?: boolean;
+    commentSorts?: { value: string; label: string }[];   // value 是 comments() 的首个 cursor
+    profileStats?: { value: "fans" | "follows" | "posts" | "liked"; label: string }[];
+  };
+  profile?: { idLabel?: string; locationLabel?: string }; // 瀑布流用户主页的文字，桌面端使用
   player?: { flow?: "vertical"; fit?: "contain" | "cover"; title?: "wrap" | "hidden" };
   capabilities?: string[];
   channels?: {
     id: string; title: string; kind: "shelves" | "grid" | "short_feed" | "calendar" | "live";
     icon?: string; activeIcon?: string; view?: string; cardAspect?: string;
     viewOptions?: { minColWidth?: number; maxCols?: number; minAspect?: number; maxAspect?: number;
-      defaultAspect?: number; cardAspect?: string; cardStyle?: string };
+      defaultAspect?: number; cardAspect?: string;
+      cardStyle?: string };          // social note poster reels；图片社区的首页频道写 social_home
     filters?: { key: string; label: string; options: { value: string; label: string }[] }[];
   }[];
   open?: { urlHosts?: string[]; idPattern?: string; idQueryParams?: string[]; searchQueryParams?: string[] };

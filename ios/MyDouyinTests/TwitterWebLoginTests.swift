@@ -74,6 +74,26 @@ final class TwitterWebLoginTests: XCTestCase {
         XCTAssertNil(WebLoginSiteSpec.forMode("forum"))
     }
 
+    /// 小红书's page comes from its manifest: its two sites keep a login each, and the one on screen is taken.
+    func testXHSSiteComesFromItsManifest() throws {
+        ModeRegistry.shared.reset()
+        XCTAssertNil(WebLoginSiteSpec.forMode(.xhs))
+        var auth = CorePluginWebAuth()
+        auth.loginUrl = "https://www.xiaohongshu.com/login"
+        auth.domain = "xiaohongshu.com"
+        auth.extraDomains = ["rednote.com"]
+        auth.sessionCookies = ["web_session"]
+        auth.visitorsHaveSession = true
+        ModeRegistry.shared.update(plugins: [CoreModeInfo(id: .xhs, capabilities: ["cookie_auth"], isPlugin: true, auth: auth)]) { _ in nil }
+        let site = try XCTUnwrap(WebLoginSiteSpec.forMode(.xhs))
+        XCTAssertTrue(site.visitorsHaveSession)
+        let jar = try [".xiaohongshu.com", ".rednote.com"].map {
+            try XCTUnwrap(HTTPCookie(properties: [.name: "web_session", .value: "v", .domain: $0, .path: "/"]))
+        }
+        XCTAssertEqual(site.loginCookies(jar, pageHost: "www.xiaohongshu.com").map(\.domain), [".xiaohongshu.com"])
+        XCTAssertEqual(site.loginCookies(jar, pageHost: "www.rednote.com").map(\.domain), [".rednote.com"])
+    }
+
     func testTwitterSiteSpecOwnsXAndTwitterHostsOnly() throws {
         let spec = try XCTUnwrap(WebLoginSiteSpec.forMode(.twitter))
         XCTAssertTrue(spec.owns(host: "x.com"))

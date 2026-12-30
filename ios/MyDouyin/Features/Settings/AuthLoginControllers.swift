@@ -257,7 +257,7 @@ struct WebLoginSiteSpec: Sendable {
             return WebLoginSiteSpec(domain: "ximalaya.com", loginURL: URL(string: "https://passport.ximalaya.com/page/web/login")!, sessionCookies: ["1&_token", "1%26_token", "_token"])
         case .bili:
             return WebLoginSiteSpec(domain: "bilibili.com", loginURL: URL(string: "https://passport.bilibili.com/login")!, sessionCookies: ["SESSDATA"])
-        case .twitter:
+        case .twitter: // shown before the core has listed the plugins; the others wait for their manifest's auth
             return WebLoginSiteSpec(
                 domain: "x.com",
                 extraDomains: ["twitter.com"],
@@ -265,30 +265,6 @@ struct WebLoginSiteSpec: Sendable {
                 loginURL: URL(string: "https://x.com/i/flow/login?redirect_after_login=%2F")!,
                 sessionCookies: ["auth_token"],
                 requiredCookies: ["auth_token", "ct0"]
-            )
-        case .ins:
-            return WebLoginSiteSpec(
-                domain: "instagram.com",
-                oauthDomains: ["facebook.com"],
-                loginURL: URL(string: "https://www.instagram.com/accounts/login/")!,
-                sessionCookies: ["sessionid"]
-            )
-        case .xhs:
-            var site = WebLoginSiteSpec(
-                domain: "xiaohongshu.com", extraDomains: ["rednote.com"],
-                loginURL: URL(string: "https://www.xiaohongshu.com/login")!, sessionCookies: ["web_session"]
-            )
-            site.visitorsHaveSession = true
-            return site
-        case "zhihu":
-            return WebLoginSiteSpec(
-                domain: "zhihu.com", oauthDomains: qqAndWeibo, loginURL: URL(string: "https://www.zhihu.com/signin")!,
-                sessionCookies: ["z_c0"]
-            )
-        case "reddit":
-            return WebLoginSiteSpec(
-                domain: "reddit.com", oauthDomains: googleAndApple, loginURL: URL(string: "https://www.reddit.com/login/")!,
-                sessionCookies: ["reddit_session"]
             )
         case .renren:
             var site = WebLoginSiteSpec(domain: "yichengwlkj.com", loginURL: URL(string: "https://mh.yichengwlkj.com/pc")!, sessionCookies: [])
@@ -758,13 +734,10 @@ final class WebLoginViewController: UIViewController, WKNavigationDelegate, WKUI
         return ["token": token]
     }
 
-    /// The site's cookies. 小红书 and its international edition keep a login each: those of the one on screen.
+    /// The site's cookies: 小红书 and its international edition keep a login each, and those of the one on screen count.
     private func ownedCookies() async -> [HTTPCookie] {
         let all = await webView.configuration.websiteDataStore.httpCookieStore.allCookies()
-        let owned = site.loginCookies(all, pageHost: webView.url?.host ?? "")
-        guard mode == .xhs else { return owned }
-        let page = ComicWebAuthHelper.rootDomain(for: webView.url?.host ?? "")
-        return owned.filter { ComicWebAuthHelper.rootDomain(for: $0.domain) == page }
+        return site.loginCookies(all, pageHost: webView.url?.host ?? "")
     }
 
     /// Keeps the page on the site and its OAuth providers (e.g. Google/Apple for X); subframes such as a captcha may load from anywhere.

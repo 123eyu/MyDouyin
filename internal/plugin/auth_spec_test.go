@@ -370,8 +370,8 @@ func TestEffectiveWebLoginSpec(t *testing.T) {
 	}
 }
 
-// The built-in manifests do not name their session cookies yet; what one does
-// declare wins over the fallback.
+// An official plugin installed before its manifest named the login cookies gets
+// them from the manifest the app ships; what it does declare wins.
 func TestEffectiveWebLoginSpecOfBuiltins(t *testing.T) {
 	twitter := Manifest{ID: "twitter", Capabilities: []string{CapCookieAuth}, Network: NetworkPolicy{BaseURL: "https://x.com", LoginURL: "https://x.com/i/flow/login"}}
 	spec, ok := twitter.EffectiveWebLoginSpec()
@@ -386,5 +386,65 @@ func TestEffectiveWebLoginSpecOfBuiltins(t *testing.T) {
 		Network: NetworkPolicy{BaseURL: "https://edith.xiaohongshu.com", LoginURL: "https://www.xiaohongshu.com/login"}}
 	if spec, ok = xhs.EffectiveWebLoginSpec(); !ok || !spec.VisitorsHaveSession || !slices.Equal(spec.SessionCookies, []string{"web_session"}) {
 		t.Fatalf("xhs = %+v, %v", spec, ok)
+	}
+}
+
+// Every official plugin that signs in by cookie names its login in its own
+// manifest, which is all the apps and the companions go by.
+func TestShippedManifestsDeclareTheirLogin(t *testing.T) {
+	google := []string{"google.com", "googleusercontent.com", "gstatic.com", "apple.com", "icloud.com"}
+	want := map[string]WebLoginSpec{
+		"twitter": {
+			LoginURL: "https://x.com/i/flow/login?redirect_after_login=%2F", Domain: "x.com", ExtraDomains: []string{"twitter.com"},
+			OAuthDomains: google, SessionCookies: []string{"auth_token"}, RequiredCookies: []string{"auth_token", "ct0"},
+		},
+		"reddit": {
+			LoginURL: "https://www.reddit.com/login/", Domain: "reddit.com", OAuthDomains: google,
+			SessionCookies: []string{"reddit_session", "token_v2"}, VisitorsHaveSession: true,
+		},
+		"ins": {
+			LoginURL: "https://www.instagram.com/accounts/login/", Domain: "instagram.com",
+			OAuthDomains: []string{"facebook.com", "google.com", "googleusercontent.com", "apple.com"}, SessionCookies: []string{"sessionid"},
+		},
+		"xhs": {
+			LoginURL: "https://www.xiaohongshu.com/login", Domain: "xiaohongshu.com", ExtraDomains: []string{"rednote.com"},
+			SessionCookies: []string{"web_session"}, VisitorsHaveSession: true,
+			ClearCookies: []string{"web_session", "web_session_sec", "id_token", "customer-sso-sid", "access-token-creator.xiaohongshu.com", "galaxy_creator_session_id"},
+		},
+		"zhihu": {
+			LoginURL: "https://www.zhihu.com/signin", Domain: "zhihu.com", OAuthDomains: []string{"qq.com", "weibo.com"},
+			SessionCookies: []string{"z_c0"}, ClearCookies: []string{"z_c0", "q_c1", "unlock_ticket", "gt_captcha_session"},
+		},
+		"weread": {
+			LoginURL: "https://weread.qq.com/", Domain: "qq.com",
+			SessionCookies: []string{"wr_skey", "wr_rt"}, RequiredCookies: []string{"wr_vid"},
+			ClearCookies: []string{"wr_skey", "wr_vid", "wr_rt", "wr_ql", "wr_name", "wr_avatar", "wr_gender", "wr_localvid"},
+		},
+		"dongpian": {}, // has no login page to show, only a cookie to paste
+	}
+	for _, item := range SeedMarketItems() {
+		m, ok := ShippedManifest(item.ID)
+		if !ok {
+			t.Errorf("%s has no shipped manifest", item.ID)
+			continue
+		}
+		if !m.HasCapability(CapCookieAuth) {
+			continue
+		}
+		spec, known := want[m.ID]
+		if !known {
+			t.Errorf("%s signs in by cookie: add the login it declares here", m.ID)
+			continue
+		}
+		delete(want, m.ID)
+		if m.Auth == nil || !m.Auth.declaresSession() {
+			t.Errorf("%s does not name its login cookies in manifest.json", m.ID)
+		}
+		if got, _ := m.EffectiveWebLoginSpec(); !reflect.DeepEqual(got, spec) {
+			t.Errorf("%s = %+v\nwant %+v", m.ID, got, spec)
+		}
+	}
+	for id := range want {
+		t.Errorf("%s is no longer an official cookie_auth plugin", id)
 	}
 }

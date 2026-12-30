@@ -141,6 +141,25 @@ func TestInspectPluginSession(t *testing.T) {
 			wantIn:   true,
 		},
 		{
+			name:     "dongpian visitor",
+			pluginID: "dongpian",
+			raw:      `{"anonymous_id":"anon1","cookies":[{"name":"ai_movie_session","value":"guest"}]}`,
+			wantIn:   false,
+		},
+		{
+			name:     "weread short token expired, renewable",
+			pluginID: "weread",
+			raw:      `{"is_authenticated":true,"cookies":[{"name":"wr_rt","value":"rt"},{"name":"wr_vid","value":"12345"},{"name":"wr_name","value":"%E5%B0%8F%E6%98%8E"}]}`,
+			wantIn:   true,
+			wantUser: "小明",
+		},
+		{
+			name:     "reddit guest cookies only",
+			pluginID: "reddit",
+			raw:      `{"cookies":[{"name":"loid","value":"guest"}]}`,
+			wantIn:   false,
+		},
+		{
 			name:     "external plugin custom token json",
 			pluginID: "myplug",
 			raw:      `{"token":"plug-secret"}`,

@@ -1,6 +1,6 @@
 {
   "id": "twitter",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "name": "MyTwitter",
   "label": "推特",
   "aliases": [
@@ -50,6 +50,18 @@
       "t.co"
     ],
     "imageReferer": "https://x.com/"
+  },
+  "auth": {
+    "cookieDomains": ["twitter.com"],
+    "sessionCookies": ["auth_token"],
+    "requiredCookies": ["auth_token", "ct0"],
+    "oauthHosts": [
+      "google.com",
+      "googleusercontent.com",
+      "gstatic.com",
+      "apple.com",
+      "icloud.com"
+    ]
   },
   "capabilities": [
     "home",

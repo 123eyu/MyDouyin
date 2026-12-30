@@ -216,12 +216,41 @@ Hook 可以用具名导出，也可以放在 `export default { homeFeed, ... }` 
 | --- | --- |
 | `webSign` | 开启桌面的内置网页登录，自动收集 Cookie |
 | `preferWebQR` | 有内置网页时，只展示网页扫码和导入 Cookie |
-| `loginUrl` | 网页扫码和 `webSign` 的登录页地址，不写时用 `network.loginUrl` |
+| `loginUrl` | 网页扫码、`webSign` 和手机内置登录页的地址，不写时用 `network.loginUrl`。要写真正的登录网页，不要写返回 JSON 的接口 |
+| `sessionCookies` | 登录后才有的 Cookie 名，有其中一个就算已登录 |
+| `requiredCookies` | 必须全部都有才算登录完成的 Cookie 名。和 `sessionCookies` 都写时，两条都要满足 |
+| `visitorsHaveSession` | 没登录的访客也会拿到 `sessionCookies` 时写 `true`。各端不再只凭 Cookie 认定登录，访客的 Cookie 被拒绝时安静地继续等 |
 | `warmupUrl` | 网页扫码时，打开登录页之前先访问的页面 |
-| `cookieDomains` | 网页扫码可能落到的其他主域名，例如 `["rednote.com"]` |
-| `clearCookies` | 重新登录时要清掉的 Cookie 名。不写则清掉该域名下的全部 Cookie |
+| `cookieDomains` | 登录后 Cookie 还可能落到的其他主域名，例如 `["rednote.com"]` |
+| `clearCookies` | 退出或重新登录时要清掉的 Cookie 名。不写则清掉该域名下的全部 Cookie，与其他服务共用主域名时一定要写 |
 | `volatileCookies` | 经常变化、与登录无关的 Cookie 名，不计入登录状态比较 |
-| `popupHosts` | `webSign` 登录时允许弹出的第三方登录域名 |
+| `popupHosts` | 登录时允许打开的第三方登录域名，例如 `["google.com"]` |
+| `oauthHosts` | 同 `popupHosts`，两者合并生效 |
+
+例如，登录要同时拿到 `sid` 和 `csrf`，并且支持 Google 登录：
+
+```json
+{
+  "network": { "baseUrl": "https://api.example.com", "loginUrl": "https://www.example.com/login" },
+  "auth": {
+    "sessionCookies": ["sid"],
+    "requiredCookies": ["csrf"],
+    "oauthHosts": ["google.com", "googleusercontent.com", "gstatic.com"],
+    "clearCookies": ["sid", "csrf"]
+  },
+  "capabilities": ["cookie_auth"]
+}
+```
+
+各端怎么用这些声明：
+
+| 端 | 行为 |
+| --- | --- |
+| Android、iOS | 声明了 `cookie_auth` 和 `auth` 就有「网页登录」，不需要 `webSign`。出现 `sessionCookies` 且 `requiredCookies` 齐全时自动导入；两个都没写时，要用户自己点完成。只能跳转到本站、`cookieDomains`、`popupHosts` 和 `oauthHosts`。同时支持 `qr_login` 时，扫码排在前面 |
+| 桌面伴侣、NAS | 粘贴 Cookie 时按 `sessionCookies` 和 `requiredCookies` 检查，并在提示里列出缺哪些；也用它们判断已保存的会话要不要同步。都没写时，有任意会话内容就算已登录 |
+| 桌面 | `webSign`、`preferWebQR`、`warmupUrl`、`volatileCookies` 只在桌面端生效 |
+
+手机内置登录页要求 `baseUrl` 和登录页都是不带端口的 HTTPS 地址，且主域名相同；登录页路径不以 `/api/` 开头。不满足时不显示「网页登录」，只能导入 Cookie。
 
 三种登录方式按能力区分：
 
@@ -233,7 +262,50 @@ Hook 可以用具名导出，也可以放在 `export default { homeFeed, ... }` 
 
 `auth.webSign` 生效还需要：声明了 `cookie_auth`，没有声明 `web_login` 和 `qr_login`；`baseUrl` 与登录页都是不带端口的 HTTPS 地址，且主域名相同；登录页路径不以 `/api/` 开头。
 
-写了 `auth` 之后，`webSign`、`preferWebQR`、`volatileCookies`、`popupHosts` 不再使用内置默认值。需要 Google 或 Apple 登录时要自己列出 `popupHosts`。
+写了 `auth` 之后，`webSign`、`preferWebQR`、`volatileCookies`、`popupHosts` 不再使用内置默认值。需要 Google 或 Apple 登录时，要自己在 `popupHosts` 或 `oauthHosts` 里列出。
+
+### `timeline`
+
+`layout: "timeline"` 的细节，只有桌面端使用。全部可以不写，默认是微博的样子：`@` 用户名、首页有发帖框、没有社区。
+
+| 字段 | 说明 |
+| --- | --- |
+| `handlePrefix` | 用户名前缀，默认 `@`，论坛可以写 `u/` |
+| `showDistinctTitle` | 默认 `true`，标题和正文不重复时显示在正文上方。帖子没有标题的站点写 `false` |
+| `composer` | 默认 `true`。写 `false` 时首页频道没有发帖框 |
+| `exploreIcon` | 探索频道的图标，`search` 或 `compass`，默认 `compass` |
+| `exploreHeading` | 右侧话题栏的标题 |
+| `exploreTiles` | 右侧话题栏的条目 `{ value, label }`，`value` 是探索频道的筛选值。不写时用探索频道自己的筛选项 |
+| `darkAccentColor` | 深色主题下文字和图标用的强调色 |
+| `communityPrefix` | 帖子属于社区（卡片的 `area`）时写它的前缀，例如 `r/`。社区可以加入 |
+| `postUrls` | 帖子网址，可用 `{id}`、`{handle}`、`{community}`，取第一个能填全的。不写就没有「复制帖子链接」 |
+| `postIdPrefixes` | 填 `{id}` 前要去掉的前缀 |
+| `voteBar` | 用赞同票代替点赞和转发 |
+| `threadReplies` | 回复可以收起，点开不当作帖子 |
+| `commentSorts` | 评论排序，`value` 是 `comments()` 首次收到的 `cursor`，默认排序写空字符串 |
+| `embedLinks` | 展开正文里的链接 |
+| `profileStats` | 用户主页的数字，`value` 只能是 `fans`、`follows`、`posts`、`liked`，第一项也显示在标题栏 |
+| `hostTranslate` | 站点没有自己的翻译，由主程序翻译 |
+
+```json
+{
+  "layout": "timeline",
+  "timeline": {
+    "handlePrefix": "u/", "communityPrefix": "r/", "composer": false, "voteBar": true, "threadReplies": true,
+    "postUrls": ["https://www.example.com/r/{community}/comments/{id}/", "https://www.example.com/comments/{id}/"],
+    "commentSorts": [{ "value": "", "label": "最佳" }, { "value": "sort:new", "label": "最新" }]
+  }
+}
+```
+
+### `profile`
+
+瀑布流插件用户主页上的文字，只有桌面端使用。
+
+| 字段 | 说明 |
+| --- | --- |
+| `idLabel` | 账号 ID 前的文字，例如 `小红书号：`，默认 `账号：` |
+| `locationLabel` | 所在地前的文字，例如 `IP属地：`，默认没有 |
 
 ### `player`
 
@@ -258,7 +330,8 @@ Hook 可以用具名导出，也可以放在 `export default { homeFeed, ... }` 
 
 - `kind`：`shelves`、`grid`、`short_feed`、`calendar`、`live`。`shelves` 走 `homeFeed`，`grid` 走 `browseCatalog` 且 `q.kind` 等于频道 `id`，`short_feed` 走 `shortDramaFeed`，`calendar` 走 `watchCalendar`。
 - `view`：`shelves`、`grid`、`masonry`、`stream`、`split_reader`、`profile`、`short_feed`。只有桌面端识别，不写时由 `layout` 和 `kind` 推导。
-- `viewOptions`：`minColWidth`、`maxCols`、`minAspect`、`maxAspect`、`defaultAspect`、`cardAspect`、`cardStyle`。`cardStyle` 常用 `social`、`note`、`poster`、`reels`。
+- `viewOptions`：`minColWidth`、`maxCols`、`minAspect`、`maxAspect`、`defaultAspect`、`cardAspect`、`cardStyle`。`cardStyle` 常用 `social`、`social_home`、`note`、`poster`、`reels`。
+- `cardStyle: "social_home"` 写在图片社区的首页频道上，瀑布流顶部用下划线标签切换第一组筛选项。只要有一个频道这样写，搜索、用户主页和帖子详情也会用图片社区的样式，而不是笔记的样式。只有桌面端识别。
 - `icon` 和 `activeIcon` 是包内 `.svg` 路径。
 - 频道要随登录状态变化时，导出 `channels()`，它的返回值取代清单里的列表。
 
