@@ -313,6 +313,69 @@ func TestLiveWindowRoomMenusAndMinimumSize(t *testing.T) {
 	}
 }
 
+// #1874: the title bar lies over the picture, gone once the pointer leaves,
+// and 屏幕尺寸 sizes the window by the picture.
+func TestLiveWindowFloatingBarAndSizes(t *testing.T) {
+	env := newMyLiveTestEnv(t)
+	a := env.a
+	a.now = nil
+	a.switchMode(modeLive)
+	lw := a.liveOpenRoomInWindow(livepkg.PlatformHuya, "1874", "", "", "", "")
+	env.settle()
+	tt := ui.NewTester(lw.view, 960, 540)
+	frame := func(name string) {
+		t.Helper()
+		tt.Frame()
+		tt.Advance(300 * time.Millisecond)
+		tt.Frame()
+		shot(t, tt, name)
+	}
+	tt.Move(480, 200)
+	frame("window-hover.png")
+	rec, ok := tt.Find("开始录制")
+	dock, shown := tt.Find("收回主窗口")
+	if !ok || !shown || rec.Y < dock.Y+dock.H {
+		t.Fatalf("under the pointer: 录制 %v, title bar %v", rec, dock)
+	}
+	tt.Move(-10, -10)
+	frame("window-clean.png")
+	if _, shown := tt.Find("收回主窗口"); shown {
+		t.Fatal("the title bar stays after the pointer left")
+	}
+	tt.SetTitleBar(ui.TitleBar{Height: liveWindowBarH, Right: 138}) // Windows' buttons
+	lw.chatOpen = true
+	tt.Move(300, 200)
+	frame("window-chat.png")
+	if r, ok := tt.Find("收起互动栏"); !ok || r.Y < liveWindowBarH && r.X+r.W > 960-138 {
+		t.Fatalf("互动's close button is under the window's: %v", r)
+	}
+	lw.chatOpen = false
+	tt.RightClickAt(400, 300)
+	tt.Frame()
+	if err := tt.ChooseMenuItem("屏幕尺寸", "铺满去黑边"); err != nil || !lw.cell.isCover() {
+		t.Fatalf("屏幕尺寸 menu: %v", err)
+	}
+	tt.Key(ui.Alt, ui.KeyEnter)
+	if !lw.fullScreen() {
+		t.Fatal("Alt+Enter did not go full screen")
+	}
+
+	d := mygo.Display{WorkArea: mygo.Rectangle{Width: 1707, Height: 1027}, ScaleFactor: 1.5}
+	cur := mygo.Rectangle{X: 300, Y: 200, Width: 1000, Height: 700}
+	for i, want := range []mygo.Rectangle{
+		{X: 480, Y: 370, Width: 640, Height: 360},
+		{X: 160, Y: 190, Width: 1280, Height: 720},
+		{X: 0, Y: 67, Width: 1707, Height: 960}, // 1.5x is wider than the screen
+	} {
+		if got := liveWinSizes[i].bounds(1920, 1080, 0, cur, d); got != want {
+			t.Errorf("%s: %v, want %v", liveWinSizes[i].label, got, want)
+		}
+	}
+	if got := (liveWinSize{}).bounds(1920, 1080, 304, cur, d); got.Width != 1000 || got.Height != 392 {
+		t.Errorf("beside 互动: %v", got)
+	}
+}
+
 func TestLiveWindowSizeAndCascade(t *testing.T) {
 	t.Parallel()
 	env := newMyLiveTestEnv(t)

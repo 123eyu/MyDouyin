@@ -545,6 +545,12 @@ var keyGroups = []struct {
 		{"Tab", "依次切换当前选中的多屏画面"},
 		{"F5", "立即刷新全部关注主播开播状态"},
 	}, nil},
+	{"聚合直播独立窗口", []fixedKey{
+		{"1 / 2 / 3 / 4", "窗口调为视频原始大小的 0.5 / 1 / 1.5 / 2 倍"},
+		{"Alt+1 ~ Alt+4", "窗口调为显示器的 30% / 45% / 60% / 75%"},
+		{"5 / 6", "最大化 / 还原"},
+		{"F / Alt+Enter", "全屏播放"},
+	}, nil},
 }
 
 // globalKeyOK reports whether k can be taken system wide: with Ctrl, Alt

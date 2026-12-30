@@ -2317,6 +2317,8 @@ func (a *app) liveCellStage(c *ui.Context, l *liveApp, cell *liveCell, paneKey s
 	cell.rotation.show(rotationTarget{item: cell}, cell.pl.vp)
 	cell.surface.rotation = &cell.rotation
 	inFullScreen := lw == nil && a.videoFull() && hasRoom
+	// A bar floats over the picture's top: a cell's in 全屏, a window's title bar (#1874).
+	floatHead := inFullScreen || lw != nil && !lw.fullScreen()
 	stage := ui.Box(c.Key(paneKey + "-stage")).Grow(1).MinHeight(0).Clip()
 	bounds := stage.Bounds()
 	// A click focuses the cell, not pausing it; a double click toggles
@@ -2345,7 +2347,7 @@ func (a *app) liveCellStage(c *ui.Context, l *liveApp, cell *liveCell, paneKey s
 				a.liveToggleTheater()
 			}
 		}
-		if overPicture := ev.Y < bounds.H-liveCellBarHeight && !(inFullScreen && ev.Y <= 48); hasRoom && overPicture &&
+		if overPicture := ev.Y < bounds.H-liveCellBarHeight && !(floatHead && ev.Y <= 48); hasRoom && overPicture &&
 			a.pictureClickInput(ev, func() {
 				if lw != nil {
 					lw.toggleFullScreen()
@@ -2358,7 +2360,7 @@ func (a *app) liveCellStage(c *ui.Context, l *liveApp, cell *liveCell, paneKey s
 		if ev.Kind == ui.InputPointerDown && ev.Button == 0 {
 			l.focusCell(cell)
 			// A second click on a control belongs to that button.
-			if ev.Clicks == 2 && hasRoom && ev.Y < bounds.H-liveCellBarHeight {
+			if ev.Clicks == 2 && hasRoom && ev.Y < bounds.H-liveCellBarHeight && (lw == nil || !floatHead || ev.Y > 48) {
 				zoom.dragging = false
 				if lw != nil {
 					lw.toggleFullScreen()
@@ -2369,7 +2371,7 @@ func (a *app) liveCellStage(c *ui.Context, l *liveApp, cell *liveCell, paneKey s
 				}
 				return true
 			}
-			overControls := ev.Y >= bounds.H-liveCellBarHeight || inFullScreen && ev.Y <= 48
+			overControls := ev.Y >= bounds.H-liveCellBarHeight || floatHead && ev.Y <= 48
 			if hasRoom && zoom.zoomed() && !overControls {
 				zoom.dragX, zoom.dragY, zoom.dragging = ev.X, ev.Y, true
 				return true
@@ -2406,12 +2408,16 @@ func (a *app) liveCellStage(c *ui.Context, l *liveApp, cell *liveCell, paneKey s
 	px, py, over := stage.PointerPosition()
 	overTop := over && bounds.H > 0 && py <= 48
 	overBar := over && bounds.H > 0 && py >= bounds.H-52
-	pinned := cell.paused || cell.menuOpen != "" || overBar || (inFullScreen && overTop) || cell.state == livepkg.StateOffline
+	pinned := cell.paused || cell.menuOpen != "" || overBar || (floatHead && overTop) || cell.state == livepkg.StateOffline
 	wantControls, hideIn := cell.hud.want(c.Now(), px, py, over, pinned)
 	if hideIn > 0 {
 		c.After(hideIn)
 	}
 	alpha := stage.AnimateTo("live-ctrl-alpha", onOff(wantControls, float32(1), float32(0)), ui.Animation{Duration: 200 * time.Millisecond})
+	headShown := floatHead && (alpha > 0.01 || wantControls)
+	if lw != nil {
+		lw.syncButtons(wantControls)
+	}
 	pipSlot, _ := a.livePipCell()
 	inPip := lw == nil && hasRoom && pipSlot == slotIdx
 
@@ -2471,8 +2477,11 @@ func (a *app) liveCellStage(c *ui.Context, l *liveApp, cell *liveCell, paneKey s
 
 		// Top-left LIVE status & category overlay pill: a paused or
 		// offline one stays, LIVE goes with the bar.
-		badgeTop := onOff(inFullScreen && (alpha > 0.01 || wantControls), float32(46), 8)
-		badge := ui.Row(c.Key(paneKey + "-badge")).Absolute().Top(badgeTop).Left(8).Gap(6).AlignItems(ui.Center).ZIndex(1)
+		badgeTop, badgeLeft := onOff(headShown, float32(46), 8), float32(8)
+		if lw != nil && !headShown {
+			badgeLeft += c.TitleBar().Left // macOS keeps its window buttons there
+		}
+		badge := ui.Row(c.Key(paneKey + "-badge")).Absolute().Top(badgeTop).Left(badgeLeft).Gap(6).AlignItems(ui.Center).ZIndex(1)
 		if cell.recording == nil && cell.state != livepkg.StateOffline && !cell.paused {
 			badge.Opacity(alpha)
 		}
@@ -2522,7 +2531,7 @@ func (a *app) liveCellStage(c *ui.Context, l *liveApp, cell *liveCell, paneKey s
 		})
 
 		// Floating SuperChat overlay pill / expandable card panel (hidden when 0 active SCs).
-		a.liveCellSuperChatOverlay(c, l, cell, paneKey, inFullScreen && (alpha > 0.01 || wantControls), bounds.W, bounds.H)
+		a.liveCellSuperChatOverlay(c, l, cell, paneKey, headShown, bounds.W, bounds.H)
 
 		cell.indicator.draw(c, max(a.stageIndicatorTop(), badgeTop+28)) // under the badge
 
@@ -2606,6 +2615,9 @@ func (a *app) liveCellStage(c *ui.Context, l *liveApp, cell *liveCell, paneKey s
 		// the cell's bottom right, where the hand already is.
 		if alpha > 0.01 || wantControls {
 			a.liveCellBar(c, l, cell, paneKey, bounds.W, alpha, wantControls)
+		}
+		if lw != nil && headShown {
+			lw.topBar(c, alpha, wantControls)
 		}
 	})
 }
