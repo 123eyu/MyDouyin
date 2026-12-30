@@ -7,6 +7,7 @@ import android.content.SharedPreferences
 import android.content.pm.ActivityInfo
 import android.net.Uri
 import android.net.wifi.WifiManager
+import android.os.PowerManager
 import android.os.SystemClock
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -201,6 +202,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -1803,7 +1805,8 @@ class AppViewModel internal constructor(
         private set
     var readerAudioStreamTts by mutableStateOf(loadReaderAudioStreamTts(readerPrefs))
         private set
-    private var continueReaderAudioAfterLoad = false
+    /** Set from a chapter's last word until the next one is read out, or is not. */
+    private var continueReaderAudioAfterLoad by mutableStateOf(false)
     val readerAudio: ReaderAudioController = ReaderAudioController(
         context = app,
         scope = viewModelScope,
@@ -1830,7 +1833,10 @@ class AppViewModel internal constructor(
         ::resolveForAudio,
         autoplayNext = { settings.autoplayNext },
         stopAtTrackEnd = { sleepTimer.state.isExpired || sleepTimer.onMediaEnded() },
-        onStartedPlaying = { if (playback.player?.playWhenReady == true) playback.playWhenReady(false) },
+        onStartedPlaying = {
+            stopReaderAudio()
+            if (playback.player?.playWhenReady == true) playback.playWhenReady(false)
+        },
     )
 
     /** What the dock orb and the tablet mini bar show: the album on the audio lane, else Ximalaya on [playback]. */
@@ -1855,7 +1861,7 @@ class AppViewModel internal constructor(
 
     /** The player [AudioPlaybackService]'s MediaSession follows on a phone: the lane, else Ximalaya on [playback]. */
     private val mediaSessionPlayer: () -> Player? = provider@{
-        if (!touchRouting) return@provider null
+        if (!touchRouting || readerAudioOn) return@provider null
         audio.sessionPlayer ?: ximalayaSessionPlayer()
     }
     private var ximalayaWrapper: Pair<Player, Player>? = null
@@ -1882,11 +1888,47 @@ class AppViewModel internal constructor(
     /** The Ximalaya card whose session [playback] last opened, for handing the album to the lane. */
     private var audioOrigin: MediaCard? = null
 
+    /** 听书 is on, the moment between two chapters included. */
+    private val readerAudioOn: Boolean get() = readerAudio.active || continueReaderAudioAfterLoad
+
+    private data class ReaderAudioNow(val book: String, val chapter: String, val playing: Boolean, val paused: Boolean)
+
+    private val readerAudioBridge = object : AudioPlaybackService.ControlBridge {
+        override fun togglePlayPause() = readerAudio.togglePlayPause()
+        override fun stopFromNotification() = stopReaderAudio()
+    }
+
+    /** The player's own wake lock ends with a chapter's sound; this one lasts until the next chapter's starts. */
+    private val readerAudioWakeLock = (app.getSystemService(Context.POWER_SERVICE) as PowerManager)
+        .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "MyDouyin:readerAudio").apply { setReferenceCounted(false) }
+    private var readerAudioServiceOn = false
+
     init {
         viewModelScope.launch {
             snapshotFlow { playback.isPlaying }.collect { if (it && audio.isPlaying) audio.pause() }
         }
         AudioPlaybackService.sessionPlayer = mediaSessionPlayer
+        viewModelScope.launch {
+            snapshotFlow { if (readerAudioOn) ReaderAudioNow(reader?.book?.title.orEmpty(), reader?.chapter?.valueOrNull?.title.orEmpty(), readerAudio.playing, readerAudio.paused) else null }
+                .distinctUntilChanged().collect(::syncReaderAudioService)
+        }
+    }
+
+    /**
+     * 听书 runs in the foreground service. Without it the system freezes the app off screen as soon as a chapter falls
+     * silent, and the request for the next one times out on the app's own core (#1839).
+     */
+    private fun syncReaderAudioService(now: ReaderAudioNow?) {
+        if (now != null && !now.playing && !now.paused) readerAudioWakeLock.acquire(READER_AUDIO_GAP_MS) else readerAudioWakeLock.release()
+        if (now != null) {
+            AudioPlaybackService.attach(readerAudioBridge)
+            AudioPlaybackService.startOrUpdate(getApplication(), now.book.ifBlank { "番茄小说" }, now.chapter.ifBlank { "正在听书" }, isPlaying = !now.paused)
+            readerAudioServiceOn = true
+        } else if (readerAudioServiceOn) {
+            readerAudioServiceOn = false
+            AudioPlaybackService.detach(readerAudioBridge)
+            if (!audio.isPlaying) AudioPlaybackService.stop(getApplication())
+        }
     }
     var liveList by mutableStateOf<LiveList?>(null)
         private set
@@ -8486,6 +8528,7 @@ class AppViewModel internal constructor(
         dailyJob?.cancel()
         sleepTimer.clear()
         readerAudio.release()
+        syncReaderAudioService(null)
         audio.stop()
         if (AudioPlaybackService.sessionPlayer === mediaSessionPlayer) AudioPlaybackService.sessionPlayer = null
         playback.close()
@@ -8497,6 +8540,7 @@ class AppViewModel internal constructor(
         internal const val HONGGUO_CLOUD_SYNC_DEBOUNCE_MS = 45_000L
         internal const val HONGGUO_UPDATE_CHECK_DEBOUNCE_MS = 45_000L
         internal const val COMIC_PROMPT_POLL_MS = 600L
+        private const val READER_AUDIO_GAP_MS = 60_000L
     }
 }
 
