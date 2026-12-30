@@ -566,6 +566,7 @@ func (c *Core) Stop() {
 }
 
 func (c *Core) onBridgeConnect() {
+	media.SetH5EDecryptNals(c.env.bridge.decryptH5E)
 	if ep := c.env.activeWebProxyEndpoint(); ep != "" {
 		c.pushWebProxy(ep, false)
 	}
