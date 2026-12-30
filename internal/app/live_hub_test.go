@@ -786,8 +786,36 @@ func TestLiveHubCloseCellCompactsPlayingGrid(t *testing.T) {
 	env.settle()
 	a.liveToggleMaximize(1)
 	a.liveCloseCell(1)
-	if l.layout != liveLayout1x1 || l.maximizedSlot != -1 || l.focusedSlot != 0 || l.cells[0].pl.vp != streams[3] {
-		t.Fatal("closing the maximized second room did not restore the first room")
+	if l.layout != liveLayout1x2 || l.maximizedSlot != -1 || l.focusedPlaySlot() != 0 || l.cells[0].pl.vp != streams[3] {
+		t.Fatal("closing the maximized second room did not restore the picked grid")
+	}
+}
+
+// #1871: a grid picked in the toolbar keeps its shape as rooms close, and the
+// next room takes the pane left empty.
+func TestLiveHubPickedGridKeepsShape(t *testing.T) {
+	t.Parallel()
+	env := newMyLiveTestEnv(t)
+	a := env.a
+	a.switchMode(modeLive)
+	env.settle()
+	if err := env.tt.Click("2x2"); err != nil {
+		t.Fatal(err)
+	}
+	l := a.ml
+	for i, id := range []string{"101", "102", "103", "104"} {
+		a.liveOpenRoomInSlot(i, livepkg.PlatformHuya, id, "", "", "", "")
+	}
+	env.settle()
+	last := l.cells[3]
+	a.liveCloseCell(1)
+	env.settle()
+	if l.layout != liveLayout2x2 || l.cells[1].hasRoom() || l.cells[3] != last || !last.pl.vp.Playing() {
+		t.Fatalf("after closing #2: layout %s, #2 open %v", l.layout, l.cells[1].hasRoom())
+	}
+	shot(t, env.tt, "2x2-closed.png")
+	if got := l.targetPlaySlot(); got != 1 {
+		t.Fatalf("the next room goes to pane %d, want the empty one", got)
 	}
 }
 

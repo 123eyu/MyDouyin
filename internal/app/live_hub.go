@@ -311,6 +311,7 @@ type liveApp struct {
 
 	// Multi-pane stage state
 	layout                 liveGridLayout
+	layoutFixed            bool    // picked in the toolbar: closing a room leaves its pane empty (#1871)
 	colPct                 float32 // 20..80 (percent for SplitPercent; 50 = 0.5 ratio)
 	rowPct                 float32 // 20..80 (percent for SplitVerticalPercent; 50 = 0.5 ratio)
 	focusedSlot            int     // 0..3

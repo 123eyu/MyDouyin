@@ -38,7 +38,7 @@ func TestLiveWindowPopOutAndDock(t *testing.T) {
 	}
 	env.tt.ClickAt(btn.X+btn.W/2, btn.Y+btn.H/2)
 	env.settle()
-	if len(l.windows) != 1 || l.layout != liveLayout1Plus2 || l.cells[1].platform != livepkg.PlatformBili || l.cells[3].hasRoom() {
+	if len(l.windows) != 1 || l.layout != liveLayout2x2 || l.cells[1].hasRoom() || !l.cells[3].hasRoom() {
 		t.Fatalf("after pop-out: windows=%d layout=%s second=%s", len(l.windows), l.layout, l.cells[1].platform)
 	}
 	lw := l.windows[0]
@@ -62,8 +62,8 @@ func TestLiveWindowPopOutAndDock(t *testing.T) {
 	}
 	tt.Frame()
 	env.settle()
-	if !lw.closed || len(l.windows) != 0 || l.layout != liveLayout2x2 || l.cells[3] != cell || cell.owner != nil || l.focusedSlot != 3 {
-		t.Fatal("dock did not expand and focus the first free pane")
+	if !lw.closed || len(l.windows) != 0 || l.layout != liveLayout2x2 || l.cells[1] != cell || cell.owner != nil || l.focusedSlot != 1 {
+		t.Fatal("dock did not return to and focus the free pane")
 	}
 	lw.close()
 	check()

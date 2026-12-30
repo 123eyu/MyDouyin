@@ -500,6 +500,7 @@ func (a *app) liveSetLayout(ly liveGridLayout) {
 		return
 	}
 	l.layout = ly
+	l.layoutFixed = ly != liveLayout1x1 // 1x1 still grows and shrinks with the rooms
 	l.hall.open = false
 	l.maximizedSlot = -1
 	l.fullscreenRestoresGrid = false
@@ -2965,15 +2966,15 @@ func (a *app) liveSlotEmptied(slotIdx int) {
 	if l.soloSlot == slotIdx {
 		l.soloSlot = -1
 	}
-	if l.layout != liveLayout1x1 {
+	if l.layout != liveLayout1x1 && !l.layoutFixed {
 		l.compactGrid()
 	}
 	a.liveApplyVolume()
 	a.redraw()
 }
 
-// Closing or popping out a room shrinks the grid. A manual layout change reserves
-// empty slots for the next rooms the user picks.
+// Closing or popping out a room shrinks a grid that grew as rooms opened; one
+// the user picked keeps its shape (layoutFixed).
 func (l *liveApp) compactGrid() {
 	n := 0
 	for i, cell := range l.cells {
