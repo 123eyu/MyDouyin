@@ -4534,6 +4534,7 @@ class AppViewModel internal constructor(
         val request = asked.onOpenedRoute(s)
         if (remote is RemoteState.LongPlayer || inShortFeed) {
             playback.open(s, request, startAtSec, playOrigin, seekFromEndMs)
+            (remote as? RemoteState.LongPlayer)?.let { remote = it.copy(rewinds = playback.rewinds) }
             // A short that looped ([onPlaybackEnded]) left its player repeating; each item starts plain.
             // A 图文 post's music goes on under its pictures, which end the post (#1388).
             playback.player?.repeatMode = if (s.photos.isEmpty()) Player.REPEAT_MODE_OFF else Player.REPEAT_MODE_ONE

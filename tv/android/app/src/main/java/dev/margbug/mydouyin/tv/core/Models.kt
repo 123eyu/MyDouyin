@@ -567,6 +567,8 @@ data class PlaySession(
     /** 抖音's words that AI made it or may have, as "作者声明：内容由 AI 生成"; empty for none (#1685). */
     val aiNotice: String = "",
     val isLive: Boolean = false,
+    /** The live stream's playlist holds its past, to seek in (YouTube's DVR, #1863). */
+    val liveDvr: Boolean = false,
     val isVertical: Boolean = false,
     val aspectRatio: Float = 16f / 9f,
     val streamUrl: String,

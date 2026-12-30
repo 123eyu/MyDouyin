@@ -120,6 +120,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
@@ -146,6 +147,7 @@ import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.SubtitleView
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
+import dev.margbug.mydouyin.tv.R
 import dev.margbug.mydouyin.tv.core.Comment
 import dev.margbug.mydouyin.tv.core.CommentReply
 import dev.margbug.mydouyin.tv.core.Episode
@@ -751,6 +753,19 @@ private fun rememberPlaybackPosition(pb: PlaybackController, sessionId: String):
     return pos
 }
 
+/** [PlaybackController.behindLiveMs] as it grows, which it does paused too, with the position standing still. */
+@Composable
+internal fun rememberBehindLive(pb: PlaybackController, sessionId: String): Long {
+    var behind by remember(sessionId) { mutableLongStateOf(pb.behindLiveMs()) }
+    LaunchedEffect(sessionId) {
+        while (pb.rewinds) {
+            behind = pb.behindLiveMs()
+            delay(250)
+        }
+    }
+    return behind
+}
+
 private data class PlaybackProgress(val positionMs: Long, val durationMs: Long)
 
 @Composable
@@ -1048,8 +1063,10 @@ private fun PlayerChrome(
     onPointerSeek: (Long?) -> Unit,
 ) {
     val pb = vm.playback
-    val pos = rememberPlaybackPosition(pb, s.sessionId)
     val dur = pb.durationMs()
+    val rewinds = pb.rewinds
+    val behind = rememberBehindLive(pb, s.sessionId)
+    val pos = rememberPlaybackPosition(pb, s.sessionId).let { if (rewinds && behind == 0L) dur else it }
     val preview = (state.phase as? LongPhase.SeekPreview)?.offsetSec
     val seekPreview by rememberSeekPreview(vm.client, s.seekPreviewEndpoint)
     Box(Modifier.fillMaxSize()) {
@@ -1066,7 +1083,7 @@ private fun PlayerChrome(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(BottomScrim)
                 .padding(start = TvDims.overscanH, end = TvDims.overscanH, bottom = TvDims.overscanV, top = 40.dp),
         ) {
-            if (s.isLive) {
+            if (s.isLive && !rewinds) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("直播中", color = TvColors.danger, style = MaterialTheme.typography.titleSmall)
                     if (vm.sleepTimer.state.isActive) {
@@ -1085,7 +1102,7 @@ private fun PlayerChrome(
                 }
                 if (preview != null) {
                     Text(
-                        "${if (preview >= 0) "+" else ""}${preview}s › ${formatTime(shown / 1000)}",
+                        "${if (preview >= 0) "+" else ""}${preview}s › ${if (rewinds) "-" + formatTime((dur - shown) / 1000) else formatTime(shown / 1000)}",
                         style = MaterialTheme.typography.headlineSmall,
                         color = LocalAccent.current,
                     )
@@ -1107,7 +1124,12 @@ private fun PlayerChrome(
                     if (lit) drawCircle(accent, 8.dp.toPx(), Offset(size.width * fraction, center.y))
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("${formatTime(shown / 1000)} / ${formatTime(dur / 1000)}", style = MaterialTheme.typography.labelLarge, color = Color.White)
+                    if (rewinds && behind == 0L) {
+                        Text("直播中", color = TvColors.danger, style = MaterialTheme.typography.titleSmall)
+                    } else {
+                        val time = if (rewinds) "-" + formatTime((dur - shown) / 1000) else "${formatTime(shown / 1000)} / ${formatTime(dur / 1000)}"
+                        Text(time, style = MaterialTheme.typography.labelLarge, color = Color.White)
+                    }
                     s.chapters.getOrNull(s.chapters.activeChapterIndex(shown))?.let {
                         Text(" · ${it.title}", Modifier.weight(1f, fill = false), style = MaterialTheme.typography.labelLarge, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
@@ -1119,7 +1141,11 @@ private fun PlayerChrome(
                 }
             }
             Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                if (s.isLive) {
+                if (rewinds) {
+                    KeyHint("左/右", "快退快进 · 按住加速")
+                    KeyHint("OK", if (pb.isPlaying) "暂停" else "继续播放") { vm.onKey(KeyInput(RemoteKey.PLAY_PAUSE)) }
+                    KeyHint("长按 OK / 菜单", "${stringResource(R.string.live_from_start)} · ${stringResource(R.string.live_back)}") { vm.onKey(KeyInput(RemoteKey.MENU)) }
+                } else if (s.isLive) {
                     if ((vm.liveList?.flat?.size ?: 0) > 1) KeyHint("上/下", "换台")
                     KeyHint("OK / 左右", "频道列表") { vm.onKey(KeyInput(RemoteKey.LEFT)) }
                     KeyHint("长按 OK / 菜单", "播放设置") { vm.onKey(KeyInput(RemoteKey.MENU)) }
@@ -1474,6 +1500,10 @@ private fun BottomDrawer(
                         selected = liveSidebarOpen,
                     )
                 }
+            }
+            if (pb.rewinds) {
+                item(key = "dvr-start") { PillButton(stringResource(R.string.live_from_start), { pb.seekTo(0); picked() }) }
+                item(key = "dvr-live") { PillButton(stringResource(R.string.live_back), { pb.backToLive(); picked() }) }
             }
             if (s.isLive) {
                 item(key = "reconnect-live") {

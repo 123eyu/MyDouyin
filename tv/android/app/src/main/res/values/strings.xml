@@ -109,4 +109,6 @@
     <string name="me_dm_inbox">进入收件箱</string>
     <string name="me_dm_requests">进入消息请求</string>
     <string name="me_dm_none">不接收</string>
+    <string name="live_from_start">从头播放</string>
+    <string name="live_back">回到直播</string>
 </resources>

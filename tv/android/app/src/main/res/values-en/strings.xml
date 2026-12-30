@@ -108,4 +108,6 @@
     <string name="me_dm_inbox">Inbox</string>
     <string name="me_dm_requests">Message requests</string>
     <string name="me_dm_none">Don\'t receive</string>
+    <string name="live_from_start">Play from start</string>
+    <string name="live_back">Back to live</string>
 </resources>

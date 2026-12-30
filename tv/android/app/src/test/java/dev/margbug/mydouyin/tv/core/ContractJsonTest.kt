@@ -129,6 +129,7 @@ class ContractJsonTest {
         assertEquals("2026-12-13" to "广东", session.pubTime to session.ipLabel)
         assertEquals(1797159120L, session.publishedAt)
         assertEquals("作者声明：内容由 AI 生成", session.aiNotice)
+        assertTrue(session.liveDvr)
         assertEquals(req.audioQuality, session.audioQualities.single { it.active }.id)
         assertEquals(req.audioTrack, session.audioTracks.single { it.active }.id)
         assertEquals(listOf("ja.3", "en.4"), session.audioTracks.map { it.id })
