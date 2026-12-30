@@ -960,15 +960,16 @@ func (a *app) topRight(c *ui.Context) {
 	}
 	row := ui.Row(c.Key("top-right")).Absolute().Top(11).Right(right).Gap(6).AlignItems(ui.Center).ZIndex(30)
 	w, _ := a.roomSize(c)
+	x, _ := a.browserChromeInset(c) // as topLeft
 	if b := row.Bounds(); b.W > 0 {
-		measured(c, &a.topRightX, b.X)
+		measured(c, &a.topRightX, b.X-x)
 	} else if a.topRightX <= 0 {
 		measured(c, &a.topRightX, w-right)
 	}
 	sv := c.Services()
 	row.Draw(func(_ *ui.Painter, r ui.Rect) {
 		if r.W > 0 {
-			measuredServices(sv, &a.topRightX, r.X)
+			measuredServices(sv, &a.topRightX, r.X-x)
 		}
 	})
 	availW := w - right

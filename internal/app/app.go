@@ -678,8 +678,8 @@ type app struct {
 	theaterPrev    bool          // theater as it was when full screen came on, which leaving it by toggle restores (#24)
 	tookScreen     bool          // the player made the window full screen, and takes it out again; false for one the user made so (#1544)
 	winFS          bool          // window full-screen state when win is nil (tests)
-	topLeftEnd     float32       // the top bar's left group's right edge, as laid out last (searchField)
-	topRightX      float32       // the top-right buttons' left edge, as laid out last
+	topLeftEnd     float32       // the top bar's left group's right edge in the bar, as laid out last (searchField)
+	topRightX      float32       // the top-right buttons' left edge in the bar, as laid out last
 	accountRect    ui.Rect       // the account card's box as laid out last, which the pointer may cross into from the picture (orbit.go)
 	accountMute    bool          // a press put the account card away until the pointer leaves the picture
 	mineFrom       []*page       // the pages 我的 was opened over, which its back button returns to

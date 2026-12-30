@@ -1343,7 +1343,7 @@ func (a *app) topLeftMax(c *ui.Context) float32 {
 		r = w - 330
 	}
 	minSearch := min(float32(searchMinW), max(180, r-brandBarLeft()-210))
-	return max(80, r-2*topGap-minSearch-brandBarLeft())
+	return max(136, r-2*topGap-minSearch-brandBarLeft()) // the logo and two buttons at least, which do not shrink
 }
 
 // measured keeps v, a size laid out last frame that the next one lays out
@@ -1363,13 +1363,14 @@ func measuredServices(sv ui.Services, at *float32, v float32) {
 // search field.
 func (a *app) topLeft(c *ui.Context, key string, children func()) {
 	g := ui.Row(c.Key(key)).Gap(4).AlignItems(ui.Center).Shrink(1).MinWidth(0).MaxWidth(a.topLeftMax(c))
+	x, _ := a.browserChromeInset(c) // the bar's own left, which tabs down the side move in (#1879)
 	if b := g.Bounds(); b.W > 0 {
-		measured(c, &a.topLeftEnd, b.X+b.W)
+		measured(c, &a.topLeftEnd, b.X+b.W-x)
 	}
 	sv := c.Services()
 	g.Draw(func(_ *ui.Painter, r ui.Rect) {
 		if r.W > 0 {
-			measuredServices(sv, &a.topLeftEnd, r.X+r.W)
+			measuredServices(sv, &a.topLeftEnd, r.X+r.W-x)
 		}
 	})
 	g.Children(children)
