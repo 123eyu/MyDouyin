@@ -1,6 +1,6 @@
 {
   "id": "reddit",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "name": "MyReddit",
   "label": "Reddit",
   "aliases": [
@@ -18,6 +18,11 @@
   "icon": "icon.svg",
   "iconPng": "icon.png",
   "searchHint": "搜索帖子、r/社区、u/用户 或粘贴 reddit.com 链接直开…",
+  "auth": {
+    "popupHosts": ["google.com", "googleusercontent.com", "gstatic.com", "apple.com", "icloud.com"],
+    "sessionCookies": ["reddit_session"],
+    "nativeUserAgent": true
+  },
   "network": {
     "baseUrl": "https://www.reddit.com",
     "loginUrl": "https://www.reddit.com/login/",

@@ -725,7 +725,9 @@ func (c *Core) modeMetaOf(m Mode) ModeInfo {
 	if pm, ok := c.pluginManifest(m); ok {
 		return pluginModeInfo(pm)
 	}
-	return modeMeta[m]
+	info := modeMeta[m]
+	info.WebLogins = webLogins[m]
+	return info
 }
 
 func (c *Core) snapshotLazyModes() []*lazyMode {

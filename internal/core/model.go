@@ -69,6 +69,8 @@ type ModeInfo struct {
 	Layout       string   `json:"layout,omitempty"` // plugin.Manifest.Layout, e.g. "waterfall"
 	// Player is how the plugin asks for its works to be played.
 	Player plugin.PlayerSpec `json:"player,omitzero"`
+	// WebLogins are the login pages a client can show for the mode.
+	WebLogins []WebLogin `json:"webLogins,omitempty"`
 }
 
 // Aspect is a card's shape.

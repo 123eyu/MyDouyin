@@ -12,6 +12,13 @@ import (
 // and allowlist OAuth popup hosts without editing Go host code. CookieDomains
 // are the other sites its web sign-in may end on: 小红书 sends an account of
 // the international edition to rednote.com (#1563).
+//
+// SessionCookies, RequiredCookies, VisitorSession and NativeUserAgent are for the
+// phone and tablet apps, which sign in on the login page of any cookie_auth
+// plugin: any of SessionCookies means signed in, along with all RequiredCookies.
+// Without SessionCookies the user has to tap 完成. VisitorSession says visitors
+// get a session cookie too; NativeUserAgent asks for the system browser's user
+// agent, which Google's sign-in wants.
 type AuthSpec struct {
 	WebSign         bool     `json:"webSign,omitempty"`
 	PreferWebQR     bool     `json:"preferWebQR,omitempty"`
@@ -21,6 +28,10 @@ type AuthSpec struct {
 	ClearCookies    []string `json:"clearCookies,omitempty"`
 	VolatileCookies []string `json:"volatileCookies,omitempty"`
 	PopupHosts      []string `json:"popupHosts,omitempty"`
+	SessionCookies  []string `json:"sessionCookies,omitempty"`
+	RequiredCookies []string `json:"requiredCookies,omitempty"`
+	VisitorSession  bool     `json:"visitorSession,omitempty"`
+	NativeUserAgent bool     `json:"nativeUserAgent,omitempty"`
 }
 
 // EffectiveLoginURL returns Auth.LoginURL when set, falling back to Network.LoginURL.

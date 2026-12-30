@@ -1,6 +1,6 @@
 {
   "id": "xhs",
-  "version": "0.2.13",
+  "version": "0.2.14",
   "name": "MyXHS",
   "label": "小红书",
   "aliases": [
@@ -32,6 +32,8 @@
     "imageReferer": "https://www.xiaohongshu.com/"
   },
   "auth": {
+    "sessionCookies": ["web_session"],
+    "visitorSession": true,
     "loginUrl": "https://www.xiaohongshu.com/login",
     "cookieDomains": [
       "rednote.com"
