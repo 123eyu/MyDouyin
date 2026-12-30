@@ -153,6 +153,10 @@ type Episode struct {
 	Extra       map[string]any `json:"extra"`
 	// Watched marks an episode played through (#773): 红果's and a plugin's (#1432).
 	Watched bool `json:"watched,omitempty"`
+	// Locked marks an episode a plugin lists but cannot play yet, and Note
+	// says why (#1830).
+	Locked bool   `json:"locked,omitempty"`
+	Note   string `json:"note,omitempty"`
 }
 
 type Route struct {
