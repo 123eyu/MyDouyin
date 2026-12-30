@@ -1075,6 +1075,7 @@ func (a *app) hgTrackView(c *ui.Context, h *hgApp) {
 			if onlyHere {
 				hgTag(c, "仅本机", pal.muted)
 			}
+			a.hgOnlineLabel(c, h, s.ID, 12)
 		}
 		actions := func() {
 			if st := hgTrackGroupStatus(g); ui.Button(c.Key("track-watch:"+s.ID), tl(st.label())).Clicked() {
