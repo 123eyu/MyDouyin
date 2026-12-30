@@ -228,6 +228,8 @@ import java.util.Date
 import java.util.Locale
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -351,6 +353,9 @@ internal fun danmakuLanes(heightPx: Float, lineHeightPx: Float, maxLines: Int): 
 /** Danmaku text at 字号 100%: one size for every phone and tablet player, so 字号 means the same in each (#1500). */
 internal fun danmakuBaseSp(isTv: Boolean): Float = if (isTv) 22f else 14.5f
 
+/** Danmaku skip a display frame sooner than this after the last: 120 Hz draws 60 a second, 60 and 90 Hz every frame. */
+private const val DANMAKU_FRAME_NANOS = 10_000_000L
+
 /**
  * Canvas danmaku in the top [TvSettings.danmakuArea] of the video; only draw invalidates per frame.
  * [paused] holds the bullets still.
@@ -371,20 +376,30 @@ fun DanmakuLayer(
     val measurer = rememberTextMeasurer(cacheSize = 256)
     val held by rememberUpdatedState(paused && !live)
     LaunchedEffect(session.sessionId, live) {
-        // Every display frame (120 Hz where the screen runs it) on a smoothed clock, as iOS's engine.
+        // On a smoothed clock, as iOS's engine, and no frames at all while nothing moves.
         val smoother = DanmakuClockSmoother()
+        var drawnNanos = 0L
         while (true) {
-            val frameNanos = withFrameNanos { it }
-            val pos = when {
-                live -> SystemClock.uptimeMillis()
-                held -> pb.positionMs().also { smoother.reset() }
-                else -> {
-                    val rate = if (pb.isPlaying) pb.player?.playbackParameters?.speed ?: 1f else 0f
-                    smoother.sample(pb.positionMs(), rate, frameNanos)
-                }
+            if (held) {
+                smoother.reset()
+                bullets = pb.danmaku.tick(pb.positionMs(), paused = true)
+                withTimeoutOrNull(250) { snapshotFlow { held }.first { !it } } // playing on, they move at once
+                continue
             }
-            if (!held) now = pos
-            bullets = pb.danmaku.tick(pos, held)
+            if (bullets.isEmpty() && !pb.danmaku.hasWork(if (live) SystemClock.uptimeMillis() else pb.positionMs(), aheadMs = 600)) {
+                smoother.reset()
+                delay(150) // well within the 600 ms at 3x
+                continue
+            }
+            val frameNanos = withFrameNanos { it }
+            if (frameNanos - drawnNanos < DANMAKU_FRAME_NANOS) continue
+            drawnNanos = frameNanos
+            val pos = if (live) SystemClock.uptimeMillis() else {
+                val rate = if (pb.isPlaying) pb.player?.playbackParameters?.speed ?: 1f else 0f
+                smoother.sample(pb.positionMs(), rate, frameNanos)
+            }
+            now = pos
+            bullets = pb.danmaku.tick(pos)
         }
     }
     val baseSp = danmakuBaseSp(LocalIsTv.current) * settings.danmakuFontScale

@@ -84,6 +84,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.keepScreenOn
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.CornerRadius
@@ -1325,6 +1326,8 @@ private fun LiveGrid(vm: AppViewModel, pool: MultiLivePlayerPool, onAdd: () -> U
         val tile = pool.tiles.getOrNull(index - 1)
         Box(
             modifier.fillMaxSize().background(Color.Black)
+                // The other rooms play on while the main one is paused or broken.
+                .then(if (vm.sleepTimer.state.isExpired) Modifier else Modifier.keepScreenOn())
                 .border(if (active) 2.dp else 0.dp, if (active) accent else Color.Transparent)
                 .clickable {
                     when {

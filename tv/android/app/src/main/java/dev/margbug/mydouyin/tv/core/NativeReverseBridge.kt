@@ -396,44 +396,52 @@ class NativeReverseBridge internal constructor(
     private suspend fun evalInWebView(params: WebEvalParams, seeds: List<SeedCookie>): WebEvalResult = evalLock.withLock {
         withContext(Dispatchers.Main) {
             oldWebView?.let { throw IllegalStateException(it) }
-            withTimeout(params.timeoutMs) {
-                if (!params.blank) {
-                    applyWebViewProxyLocked(params.proxyUrl, reset = false)
-                }
-                if (seeds.isNotEmpty() && !params.blank) {
-                    val manager = CookieManager.getInstance()
-                    val signingIn = signingInToDouyin()
-                    val changedLogin = withContext(Dispatchers.IO) {
-                        if (!signingIn && WebLoginSite.DOUYIN.ownsUrl(params.url)) restoreLogin(manager)
-                        val current = if (WebLoginSite.DOUYIN.ownsUrl(params.url)) agreedLogin.current(manager, seeds, signingIn) else seeds
-                        seedWebCookies(manager, params.url, current)
-                    }
-                    if (changedLogin) {
-                        pageUrl = null
-                        if (WebLoginSite.DOUYIN.ownsUrl(params.url)) discardDouyinLogin()
-                    }
-                }
-                val localLogin = seeds.any { it.name == "sessionid" && it.localWeb }
-                var value: String? = null
-                for (attempt in 0..1) {
-                    val view = page(params.url, params.blank, localLogin)
-                    try {
-                        value = suspendCancellableCoroutine { cont ->
-                            val id = "e${++seq}"
-                            pending[id] = cont
-                            cont.invokeOnCancellation { pending.remove(id) }
-                            view.evaluateJavascript(awaitScript(id, params.js), null)
-                        }
-                        break
-                    } catch (e: PageReloadedException) {
-                        // WAF or redirect reloaded the page mid-eval: await the new navigation and retry once (#574).
-                        if (attempt == 1) throw e
-                    }
-                }
-                val cookies = collectCookiesForUrl(params.url)
-                WebEvalResult(value.orEmpty(), cookies)
+            webView?.onResume()
+            try {
+                evalOnMain(params, seeds)
+            } finally {
+                // Between calls the page keeps its state but stops drawing, and its timers slow down.
+                webView?.onPause()
             }
         }
+    }
+
+    private suspend fun evalOnMain(params: WebEvalParams, seeds: List<SeedCookie>): WebEvalResult = withTimeout(params.timeoutMs) {
+        if (!params.blank) {
+            applyWebViewProxyLocked(params.proxyUrl, reset = false)
+        }
+        if (seeds.isNotEmpty() && !params.blank) {
+            val manager = CookieManager.getInstance()
+            val signingIn = signingInToDouyin()
+            val changedLogin = withContext(Dispatchers.IO) {
+                if (!signingIn && WebLoginSite.DOUYIN.ownsUrl(params.url)) restoreLogin(manager)
+                val current = if (WebLoginSite.DOUYIN.ownsUrl(params.url)) agreedLogin.current(manager, seeds, signingIn) else seeds
+                seedWebCookies(manager, params.url, current)
+            }
+            if (changedLogin) {
+                pageUrl = null
+                if (WebLoginSite.DOUYIN.ownsUrl(params.url)) discardDouyinLogin()
+            }
+        }
+        val localLogin = seeds.any { it.name == "sessionid" && it.localWeb }
+        var value: String? = null
+        for (attempt in 0..1) {
+            val view = page(params.url, params.blank, localLogin)
+            try {
+                value = suspendCancellableCoroutine { cont ->
+                    val id = "e${++seq}"
+                    pending[id] = cont
+                    cont.invokeOnCancellation { pending.remove(id) }
+                    view.evaluateJavascript(awaitScript(id, params.js), null)
+                }
+                break
+            } catch (e: PageReloadedException) {
+                // WAF or redirect reloaded the page mid-eval: await the new navigation and retry once (#574).
+                if (attempt == 1) throw e
+            }
+        }
+        val cookies = collectCookiesForUrl(params.url)
+        WebEvalResult(value.orEmpty(), cookies)
     }
 
     /** The WebView with [url] loaded, or a blank page at its origin, loading it only when it is not the page already open. */
