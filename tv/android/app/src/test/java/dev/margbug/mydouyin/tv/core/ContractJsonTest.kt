@@ -304,6 +304,15 @@ class ContractJsonTest {
         assertEquals("@alice", accounts.single { it.active }.handle)
         assertEquals("", accounts[1].avatar)
 
+        val me = fixture("myProfile", MyProfile.serializer())
+        assertEquals("alan" to 98000L, me.handle to me.likes)
+        assertEquals(20 to 242, me.maxName to me.maxSignature)
+        assertEquals("审核通过后展示", fixture("profileEdited", ProfileEdited.serializer()).note)
+        val privacy: List<PrivacySetting> = fixture("privacySettings", PrivacySettings.serializer()).settings
+        assertEquals(PrivacySetting("online_status", 4, listOf(1, 4)), privacy.first())
+        assertEquals("""{"name":"岚"}""", CoreJson.encodeToString(ProfileEdit.serializer(), ProfileEdit(name = "岚")))
+        assertEquals("""{"key":"comment","value":1}""", CoreJson.encodeToString(PrivacyChange.serializer(), PrivacyChange("comment", 1)))
+
         val chapter = fixture("readChapter", ReadChapter.serializer())
         assertEquals(listOf("落雪了。", "天黑了。"), chapter.paragraphs)
         assertEquals(1 to 3, chapter.index to chapter.total)

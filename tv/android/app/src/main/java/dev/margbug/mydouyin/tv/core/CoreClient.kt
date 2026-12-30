@@ -593,6 +593,14 @@ class CoreClient(
     suspend fun checkHongguoUpdates(): HongguoUpdatesResult =
         post<Map<String, String>, HongguoUpdatesResult>(v1("hongguo", "check-updates"), emptyMap())
 
+    // --- the signed-in user's own page ---
+
+    suspend fun me(mode: Mode): MyProfile = get(v1("modes", mode.id, "me"))
+    suspend fun editMe(mode: Mode, edit: ProfileEdit): ProfileEdited = post(v1("modes", mode.id, "me"), edit)
+    suspend fun privacy(mode: Mode): List<PrivacySetting> = get<PrivacySettings>(v1("modes", mode.id, "privacy")).settings
+    suspend fun setPrivacy(mode: Mode, key: String, value: Int): PrivacyChange =
+        post(v1("modes", mode.id, "privacy"), PrivacyChange(key, value))
+
     // --- accounts ---
 
     suspend fun authStatus(): AuthStatus = get(v1("auth", "status"))

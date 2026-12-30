@@ -383,6 +383,11 @@ func (m *dyMode) Feed(ctx context.Context, q FeedQuery) (FeedPage, error) {
 	if q.Channel == "mine" {
 		return m.mineFeed(ctx, q)
 	}
+	if tab, ok := strings.CutPrefix(q.Channel, "me:"); ok { // the phone's own page (#1702)
+		page, err := m.mineFeed(ctx, FeedQuery{Cursor: q.Cursor, Filter: url.Values{"tab": {tab}}})
+		page.Filters = nil
+		return page, err
+	}
 	if q.Channel == "follow_live" {
 		if !m.signedIn() {
 			return FeedPage{}, ErrNeedLogin("登录抖音后查看关注直播")
@@ -1523,6 +1528,24 @@ func (m *dyMode) readErr(err error) error {
 	return dyErr(err)
 }
 
+// writeErr is dyErr, except that a write Douyin holds back for a verification
+// says where to pass it.
+func (m *dyMode) writeErr(err error) error {
+	if errors.Is(err, dy.ErrVerifyPassport) {
+		return &Error{Status: http.StatusForbidden, Code: "need_verify", Message: err.Error(), Action: ActionNone}
+	}
+	if errors.Is(err, dy.ErrVerify) && m.e != nil && m.e.dyPageHere() {
+		return &Error{
+			Status:  http.StatusServiceUnavailable,
+			Code:    "need_verify",
+			Message: "抖音要求先完成验证：请在本机打开抖音页面完成验证后重试",
+			Action:  ActionCompanion,
+			Verify:  &VerifyChallenge{PageURL: dy.LoginURL},
+		}
+	}
+	return dyErr(err)
+}
+
 // Verified is told the user passed Douyin's verification in the app's
 // page: its cookies are kept, and reads go through the page for a while,
 // as Douyin keeps holding back the client's own right after (#761).
@@ -1596,19 +1619,7 @@ func (m *dyMode) PostComment(_ context.Context, req CommentPostRequest) (Comment
 	}
 	c, err := m.api().PublishComment(dy.PublishCommentReq{VideoID: req.ID, Text: req.Text, ReplyID: req.ReplyID, ReplyToReplyID: req.ReplyToReplyID})
 	if err != nil {
-		if errors.Is(err, dy.ErrVerifyPassport) {
-			return Comment{}, &Error{Status: http.StatusForbidden, Code: "need_verify", Message: err.Error(), Action: ActionNone}
-		}
-		if errors.Is(err, dy.ErrVerify) && m.e != nil && m.e.dyPageHere() {
-			return Comment{}, &Error{
-				Status:  http.StatusServiceUnavailable,
-				Code:    "need_verify",
-				Message: "抖音要求先完成验证：请在本机打开抖音页面完成验证后重试",
-				Action:  ActionCompanion,
-				Verify:  &VerifyChallenge{PageURL: dy.LoginURL},
-			}
-		}
-		return Comment{}, dyErr(err)
+		return Comment{}, m.writeErr(err)
 	}
 	if c.ReplyToReplyID == "" {
 		c.ReplyToReplyID = req.ReplyToReplyID

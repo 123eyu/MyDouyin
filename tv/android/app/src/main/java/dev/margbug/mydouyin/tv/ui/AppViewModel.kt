@@ -176,6 +176,8 @@ import dev.margbug.mydouyin.tv.ui.phone.DouyinGridAspect
 import dev.margbug.mydouyin.tv.ui.phone.DownloadPhase
 import dev.margbug.mydouyin.tv.ui.phone.DownloadsStore
 import dev.margbug.mydouyin.tv.ui.phone.EpisodeSwitchCue
+import dev.margbug.mydouyin.tv.ui.phone.MyPage
+import dev.margbug.mydouyin.tv.ui.phone.MyPageModes
 import dev.margbug.mydouyin.tv.ui.phone.PhoneOverlayPrefs
 import dev.margbug.mydouyin.tv.ui.phone.collectionStep
 import dev.margbug.mydouyin.tv.ui.phone.offlineEpisodes
@@ -240,7 +242,7 @@ sealed interface CoreUi {
 }
 
 /** Content panes reachable from the rail; a channel's own kind decides how [FEED] renders. */
-enum class Page { FEED, SEARCH, HISTORY, SETTINGS, COMPANION }
+enum class Page { FEED, SEARCH, HISTORY, ME, SETTINGS, COMPANION }
 
 data class FeedState(
     val load: Load<FeedPage> = Load.Loading,
@@ -2660,6 +2662,7 @@ class AppViewModel internal constructor(
         historyPicks = null
         when (p) {
             Page.HISTORY -> refreshHistory()
+            Page.ME -> if (myPage.mode !in myPageModes) myPage.mode = myPageModes.first()
             Page.SETTINGS -> {
                 viewModelScope.launch { refreshAuth() }
                 val readyInstalling = (update as? UpdateUi.Ready)?.installing == true
@@ -2950,6 +2953,7 @@ class AppViewModel internal constructor(
 
     private fun invalidateMode(m: Mode) {
         feeds.keys.filter { it.startsWith("${m.id}/") }.forEach(feeds::remove)
+        myPage.forget(m)
         if (m == Mode.FANQIE) {
             feeds.remove(feedKey(Mode.HONGGUO, "track"))
             if (mode == Mode.HONGGUO && page == Page.FEED && channelId == "track") {
@@ -3432,6 +3436,19 @@ class AppViewModel internal constructor(
                     showError(it)
                 }
         }
+    }
+
+    /** 我的, on phones and tablets (#1702). */
+    internal val myPage = MyPage(viewModelScope, { client }, { showToast(it) }, { showError(it) }, ::errorOf)
+
+    internal val myPageModes: List<Mode> get() = MyPageModes.filter { it !in hiddenModes }
+
+    internal fun openMyList() = ensureFeed(myPage.mode, myPage.list.channel)
+
+    internal fun refreshMyPage() {
+        myPage.load(myPage.mode)
+        val key = feedKey(myPage.mode, myPage.list.channel)
+        if (feeds[key]?.load is Load.Ready) refreshFeed(myPage.mode, myPage.list.channel) else openMyList()
     }
 
     /** Offline downloads, kept current by `download.updated`. */

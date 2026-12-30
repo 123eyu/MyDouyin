@@ -1407,6 +1407,41 @@ data class SavedAccount(
 @Serializable
 data class AccountsResponse(val accounts: List<SavedAccount> = emptyList())
 
+/** The signed-in user's own page (`GET /modes/{mode}/me`); its lists are the feeds `me:posts`, `me:likes`, `me:collect`. */
+@Serializable
+data class MyProfile(
+    val id: String = "",
+    val name: String = "",
+    val handle: String = "",
+    val signature: String = "",
+    val avatar: String = "",
+    val place: String = "",
+    val followers: Long = 0,
+    val following: Long = 0,
+    val likes: Long = 0,
+    /** How long a name and a bio the platform takes. */
+    val maxName: Int = 20,
+    val maxSignature: Int = 80,
+)
+
+/** `POST /modes/{mode}/me`: null leaves a part as it is; [avatar] is a square JPEG in Base64. */
+@Serializable
+data class ProfileEdit(val name: String? = null, val signature: String? = null, val avatar: String? = null)
+
+/** What the platform says of an edit it took, such as that it shows once reviewed. */
+@Serializable
+data class ProfileEdited(val note: String = "")
+
+/** A privacy setting the platform lets this account change here, its values as the platform numbers them. */
+@Serializable
+data class PrivacySetting(val key: String, val value: Int = 0, val options: List<Int> = emptyList())
+
+@Serializable
+data class PrivacySettings(val settings: List<PrivacySetting> = emptyList())
+
+@Serializable
+data class PrivacyChange(val key: String, val value: Int)
+
 @Serializable
 data class AuthStatus(val modes: Map<String, AuthModeStatus> = emptyMap())
 
