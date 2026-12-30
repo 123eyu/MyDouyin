@@ -2192,8 +2192,7 @@ class AppViewModel internal constructor(
             return true
         }
         if (remote is RemoteState.LongPlayer || remote is RemoteState.ShortFeed) showPlayerChrome()
-        // In the vertical stage 上下键行为 is for a drama's episodes: a feed of videos always steps on ↑/↓.
-        val upDown = if (remote is RemoteState.ShortFeed && (touchRouting || !swipeStepsEpisodes)) TvUpDownKeyBehavior.SWITCH_EPISODE else tvUpDownKeyBehavior
+        val upDown = if (remote is RemoteState.ShortFeed && touchRouting) TvUpDownKeyBehavior.SWITCH_EPISODE else tvUpDownKeyBehavior
         return apply(RemoteMachine.onKey(remote, input, upDown, tvSeekStepSec))
     }
 
@@ -2223,9 +2222,25 @@ class AppViewModel internal constructor(
         apply(RemoteMachine.onIntent(remote, intent))
     }
 
+    /** The card a player or page was opened over: Back gives it the focus again, whatever was focused on the way (#1836). */
+    private var browseFocusKey: String? = null
+
+    private tailrec fun coversBrowse(state: RemoteState): Boolean = when (state) {
+        is RemoteState.Modal -> coversBrowse(state.returnTo)
+        is RemoteState.Browse, is RemoteState.ModePicker -> false
+        else -> true
+    }
+
     private fun apply(t: Transition): Boolean {
         val prev = remote
         remote = t.state
+        if (!touchRouting) {
+            if (coversBrowse(t.state) && !coversBrowse(prev)) {
+                browseFocusKey = (focusedTarget as? FocusedTarget.Card)?.takeIf { it.fromPage == page }?.focusKey
+            } else if (t.state == RemoteState.BrowseContent && coversBrowse(prev)) {
+                browseFocusKey?.let { restoreFocusKey = it }
+            }
+        }
         if (prev is RemoteState.Modal && prev.kind == ModalKind.DYNAMIC_POST &&
             (t.state as? RemoteState.Modal)?.kind != ModalKind.DYNAMIC_POST
         ) {
@@ -2678,9 +2693,11 @@ class AppViewModel internal constructor(
                     } else {
                         it
                     }
-                    // The card a remote stood on goes with the old page, and the focus with it (#1795).
-                    if (!touchRouting && remote == RemoteState.BrowseContent && (focusedTarget as? FocusedTarget.Card)?.feedKey == key) {
-                        restoreFocusKey = FOCUS_FIRST
+                    // The card a remote stood on may go with the old page, and the focus with it (#1795).
+                    val stoodOn = (focusedTarget as? FocusedTarget.Card)?.takeIf { it.feedKey == key }
+                    if (!touchRouting && remote == RemoteState.BrowseContent && stoodOn != null) {
+                        val stays = page.items.any { it.source == stoodOn.card.source && it.id == stoodOn.card.id }
+                        restoreFocusKey = if (stays) stoodOn.focusKey else FOCUS_FIRST
                     }
                     now.ready(key, page)
                 },
@@ -4981,7 +4998,7 @@ class AppViewModel internal constructor(
     }
 
     /** ↑/↓ in the vertical stage: a drama opened alone steps episodes, a feed steps videos. */
-    private fun shortStep(delta: Int) {
+    internal fun shortStep(delta: Int) {
         undecodableRun = 0
         if (swipeStepsEpisodes) episodeStep(delta) else stepQueue(delta)
     }
@@ -6020,9 +6037,8 @@ class AppViewModel internal constructor(
     private fun refreshHongguoHistory() {
         refreshHistory()
         if (page != Page.FEED || mode != Mode.HONGGUO || channelId != "track") return
-        // A phone keeps the list up while it is read again (#1819); on a TV that would move the focus to its top.
-        if (touchRouting) return reloadFeed()
-        loadFeed(Mode.HONGGUO, "track", feeds[feedKey(Mode.HONGGUO, "track")]?.filter ?: emptyMap())
+        // The list stays up while it is read again (#1819): blanked, it lost a TV's focus to the rail (#1836).
+        reloadFeed()
     }
 
     /** 无痕模式 was switched: the core now leaves the watch history out of [HISTORY_FEEDS], or lists it again (#1151). */
