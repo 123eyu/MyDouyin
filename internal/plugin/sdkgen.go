@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"maps"
 	"reflect"
+	"regexp"
 	"slices"
 	"strings"
 )
@@ -548,10 +549,54 @@ export type InteractAction = %s;
 	}
 	w.buf.WriteString(hooks)
 	w.buf.WriteString(host)
+	kit, err := sdkKitTypes()
+	if err != nil {
+		return nil, err
+	}
+	w.buf.WriteString(kit)
 	if err := w.notes.unused(); err != nil {
 		return nil, err
 	}
 	return w.buf.Bytes(), nil
+}
+
+var (
+	kitExport    = regexp.MustCompile(`(?m)^export .*`)
+	kitInterface = regexp.MustCompile(`(?ms)^((?:/\*\*[^\n]*\*/\n)?)export (interface \w+ \{\n.*?^\}\n)`)
+	kitFunction  = regexp.MustCompile(`(?m)^((?:/\*\*.*\*/\n)?)export (?:async )?(function .*) \{$`)
+)
+
+// sdkKitTypes declares the modules of kit/ from their source. It reads an
+// export only as an interface or a function whose signature is on one line.
+func sdkKitTypes() (string, error) {
+	var out strings.Builder
+	out.WriteString(`
+// 主程序内置的工具模块，直接 import，不用打进插件包。
+// 本文件是模块，下面的声明要和一个同名的空声明合并才生效：在插件目录放一个
+// 没有 import、export 的 kit.d.ts，每个用到的模块写一行，例如
+//   declare module "mydouyin:kit/text" {}
+`)
+	for _, name := range slices.Sorted(maps.Keys(kitModules)) {
+		src, err := kitSource(name)
+		if err != nil {
+			return "", err
+		}
+		interfaces := kitInterface.FindAllStringSubmatch(src, -1)
+		functions := kitFunction.FindAllStringSubmatch(src, -1)
+		if n := len(kitExport.FindAllString(src, -1)); n == 0 || n != len(interfaces)+len(functions) {
+			return "", fmt.Errorf("plugin sdk: kit/%s.ts has %d exports, %d of them readable", name, n, len(interfaces)+len(functions))
+		}
+		var decl strings.Builder
+		for _, m := range interfaces {
+			decl.WriteString(m[1] + "export " + m[2])
+		}
+		for _, m := range functions {
+			decl.WriteString(m[1] + "export " + m[2] + ";\n")
+		}
+		body := strings.TrimSuffix(decl.String(), "\n")
+		fmt.Fprintf(&out, "\ndeclare module %q {\n  %s\n}\n", kitPrefix+name, strings.ReplaceAll(body, "\n", "\n  "))
+	}
+	return out.String(), nil
 }
 
 // sdkSchemaRules narrows manifest fields the way loading and Verify do.

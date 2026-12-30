@@ -1110,3 +1110,118 @@ export interface HostAPI {
 declare global {
   const host: HostAPI;
 }
+
+// 主程序内置的工具模块，直接 import，不用打进插件包。
+// 本文件是模块，下面的声明要和一个同名的空声明合并才生效：在插件目录放一个
+// 没有 import、export 的 kit.d.ts，每个用到的模块写一行，例如
+//   declare module "mydouyin:kit/text" {}
+
+declare module "mydouyin:kit/danmu" {
+  export interface DanmakuItem {
+    time_ms: number;
+    text: string;
+    color: number;
+    mode: number;
+  }
+  export interface DanmakuTarget {
+    title: string;
+    /** 不写表示电影。 */
+    episode?: { season: number; number: number };
+    tmdbId?: string;
+    /** 第二季起先按「片名 第N季」搜索。 */
+    seasonInTitle?: boolean;
+  }
+  /** Emby 和 Jellyfin 条目里用来匹配弹幕的字段。 */
+  export interface DanmakuMediaItem {
+    Type?: string;
+    Name?: string;
+    SeriesName?: string;
+    ParentIndexNumber?: number;
+    IndexNumber?: number;
+    ProviderIds?: Record<string, string>;
+  }
+  /** 按片名和集数匹配弹幕，找不到或接口出错时返回空数组。apiBase 为空时用弹弹play，也可以是自建 danmu_api 的地址；域名要在 network.allowedHosts 或用户填写的地址里。 */
+  export function fetchDanmaku(apiBase: string, target: DanmakuTarget): Promise<DanmakuItem[]>;
+  /** 同 fetchDanmaku，直接传 Emby 或 Jellyfin 的条目。 */
+  export function fetchMediaItemDanmaku(apiBase: string, item: DanmakuMediaItem): Promise<DanmakuItem[]>;
+}
+
+declare module "mydouyin:kit/http" {
+  export interface RetryOptions {
+    /** 最多请求几次，默认 3。 */
+    attempts?: number;
+    /** 第一次重试前等多久，之后每次翻倍，默认 300 毫秒，单次最多 5 秒。 */
+    delayMs?: number;
+  }
+  /** 同 fetch，遇到网络错误或 408、429、502、503、504 时等一会儿再试。init.signal 管全部尝试，超时或取消后不再重试。会重复发送请求，只用于读取。 */
+  export function fetchWithRetry(url: string, init?: RequestInit, options?: RetryOptions): Promise<Response>;
+  /** 整理用户填写的服务器地址：补上 http://，去掉末尾的斜杠。不能用的地址会抛出可以直接给用户看的错误。 */
+  export function normalizeBaseUrl(raw: string): { baseUrl: string; origin: string };
+  /** 整理后的地址，没填或不能用时返回 fallback。 */
+  export function baseUrlOr(raw: string | undefined, fallback: string): string;
+}
+
+declare module "mydouyin:kit/text" {
+  /** 解析 JSON，内容为空或格式不对时返回 null，不抛错。 */
+  export function parseJSON<T>(raw: string | undefined | null): T | null;
+  /** 还原 HTML/XML 实体，只还原一层；不认识的原样保留。 */
+  export function decodeEntities(s: string): string;
+  /** 把 HTML 片段变成纯文本：换行和段落变成换行符，其余标签去掉，实体还原。 */
+  export function htmlToText(html: string): string;
+}
+
+declare module "mydouyin:kit/tmdb" {
+  export interface TmdbConfig {
+    /** v3 的 API Key 或 v4 的访问令牌。 */
+    apiKey: string;
+    /** 接口地址，为空时用官方的。 */
+    apiBase?: string;
+    timeoutMs?: number;
+  }
+  export interface TmdbItem {
+    id: number;
+    title?: string;
+    name?: string;
+    release_date?: string;
+    first_air_date?: string;
+    poster_path?: string;
+    backdrop_path?: string;
+    overview?: string;
+    vote_average?: number;
+    genres?: Array<{ name: string }>;
+    production_countries?: Array<{ name: string }>;
+    created_by?: Array<{ name: string }>;
+    credits?: { cast?: Array<{ name: string }>; crew?: Array<{ name: string; job?: string }> };
+  }
+  export interface TmdbEnrichment {
+    backdropUrl?: string;
+    overview?: string;
+    communityRating?: number;
+    directors: string[];
+    actors: string[];
+  }
+  /** Emby 和 Jellyfin 条目里决定要不要补全的字段。 */
+  export interface TmdbMediaItem {
+    Type?: string;
+    Overview?: string;
+    CommunityRating?: number;
+    People?: unknown[];
+    ProviderIds?: Record<string, string>;
+    BackdropImageTags?: string[];
+    ParentBackdropImageTags?: string[];
+  }
+  /** 请求 TMDB v3 接口，path 如 search/movie，默认要中文资料。HTTP 出错时抛错。 */
+  export function tmdbGet<T>(cfg: TmdbConfig, path: string, params: Record<string, string>): Promise<T>;
+  /** 影片或剧集的资料和演职员，保存在内存缓存里。没有密钥或请求失败时返回 null。 */
+  export function tmdbDetail(cfg: TmdbConfig, kind: "movie" | "tv", id: string | number): Promise<TmdbItem | null>;
+  /** 图片地址，size 如 w500、w1280。 */
+  export function tmdbImage(path: string | undefined, size: string): string | undefined;
+  /** 保留一位小数的评分，没有评分时是 undefined。 */
+  export function tmdbScore(item: TmdbItem): number | undefined;
+  /** 名字列表，去掉空的和重复的。 */
+  export function tmdbNames(list: Array<{ name: string }> | undefined): string[];
+  /** 导演和前 12 位演员，剧集没有导演时用主创。 */
+  export function tmdbPeople(item: TmdbItem): { directors: string[]; actors: string[] };
+  /** 给缺少背景图、简介、评分或演职员的 Emby、Jellyfin 条目查 TMDB 资料。资料齐全、条目没有 TMDB 编号或查不到时返回 null。 */
+  export function enrichMediaItem(cfg: TmdbConfig, item: TmdbMediaItem): Promise<TmdbEnrichment | null>;
+}

@@ -308,6 +308,9 @@ func cleanPluginRelPath(p string) (string, error) {
 
 func (cp *compiledPlugin) resolveModule(referrer moejs.Referrer, specifier string) (*moejs.Module, error) {
 	spec := strings.TrimSpace(specifier)
+	if name, ok := strings.CutPrefix(spec, kitPrefix); ok {
+		return kitModule(name)
+	}
 	if !strings.HasPrefix(spec, "./") && !strings.HasPrefix(spec, "../") {
 		return nil, fmt.Errorf("plugin: unsupported non-relative module import %q", specifier)
 	}

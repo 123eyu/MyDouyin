@@ -12,8 +12,6 @@ import {
   hasPassword,
   listDir,
   mediaHeaders,
-  normalizeBaseUrl,
-  parseJSON,
   removeServer,
   SEC_TMDB_KEY,
   Server,
@@ -45,6 +43,8 @@ import {
   worksOf,
 } from "./library.ts";
 import { forgetMeta, keptMeta, loadCredits, loadMeta, Meta, metaKey } from "./tmdb.ts";
+import { normalizeBaseUrl } from "mydouyin:kit/http";
+import { parseJSON } from "mydouyin:kit/text";
 
 declare const host: {
   kvGet(key: string): string | undefined;
