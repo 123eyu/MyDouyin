@@ -327,6 +327,7 @@ type stageHUD struct {
 	pointerY       float32
 	wasOver        bool
 	overlayHovered bool
+	bare           bool // the pointer is on the part 隐身模式 keeps to the picture (stage, #1848)
 }
 
 // want updates stage pointer activity and reports whether the HUD should be

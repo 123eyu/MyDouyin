@@ -2735,6 +2735,13 @@ func (a *app) stage(c *ui.Context, p *page) {
 			a.collectFolders != nil && a.collectFolders.open || a.lv.catOpen ||
 			c.Focused(a.dmBox) || a.theater && c.Focused(a.searchBox) || overBar || overOverlay
 		wantControls, hideIn := a.stageHUD.want(now, px, py, over, pinned, a.clear)
+		// In 隐身模式 the pointer on the upper half leaves the picture alone (#1848),
+		// but for where the rail is and, in 网页全屏, the bar at the top.
+		bare := a.stealth.on && over && !pinned && py < bounds.H/2 && px < bounds.W-railShadeW && (!a.theater || py > stageTopH)
+		a.stageHUD.bare = bare
+		if bare {
+			wantControls, hideIn = false, 0
+		}
 		a.clearStage = true
 		if hideIn > 0 {
 			c.After(hideIn)
@@ -2931,7 +2938,7 @@ func (a *app) stage(c *ui.Context, p *page) {
 		if overOverlay && !overlayHovered {
 			c.After(controlsHideAfter)
 		}
-		if !s.v.IsAlbum() && s.v.Live == nil {
+		if !s.v.IsAlbum() && s.v.Live == nil && !bare {
 			a.miniProgress(c, "mini-progress", a.fullScreen(), func() time.Duration {
 				if s.vp != nil {
 					return s.at()
@@ -2944,6 +2951,10 @@ func (a *app) stage(c *ui.Context, p *page) {
 		a.drawStageClock(c, a.fullScreen(), alpha)
 	})
 }
+
+// stageTopH is how far down stageTopOverlay reaches, its search field and the
+// shade under it.
+const stageTopH = 76
 
 // stageTopOverlay draws the top-left back button (theaterBack) and the search
 // field (#1636) over the short-video stage in 网页全屏 (#549), as
@@ -3115,7 +3126,7 @@ func (s *slot) clearDanmaku() {
 
 func (a *app) briefCaption(s *slot, alpha float32, active bool) bool {
 	return a.keepIdleCaption && a.mode == modeDouyin && !isLocalVideo(s.v) && s.v.Live == nil && !s.v.IsAlbum() &&
-		!active && alpha <= 0.01
+		!active && alpha <= 0.01 && !a.stageHUD.bare
 }
 
 var captionShade = ui.RGBA(0, 0, 0, 0.55)
@@ -3743,7 +3754,8 @@ func (a *app) pipIndicator() *indicator {
 // episode, a play button, 回到主窗口 and a close one, which pauses as it
 // leaves the main window minimized (#177), as a browser's
 // picture-in-picture does (#178). Escape is 回到主窗口. 抖音's comments show
-// beside the video once asked for (#1813).
+// beside the video once asked for (#1813), and its picture shows alone while
+// the pointer is on the upper half (#1848).
 func (a *app) pipView(c *ui.Context) {
 	if a.fqReaderPip() {
 		c.OnWindowShortcut(0, ui.KeyEscape, a.leavePip)
@@ -4077,13 +4089,21 @@ func (a *app) pipView(c *ui.Context) {
 		} else {
 			*speedOpen = false
 		}
-		ui.Box(c.Key("pip-picture")).Absolute().Top(0).Left(0).Right(0).Bottom(0).HandleInput(func(ev ui.InputEvent) bool {
+		picture := ui.Box(c.Key("pip-picture")).Absolute().Top(0).Left(0).Right(0).Bottom(0).HandleInput(func(ev ui.InputEvent) bool {
 			return a.pipPictureInput(ev, toggle, startPipSystemDrag)
 		})
 		if a.pipThrough.on || !box.Hovered() && !paused && !*speedOpen {
 			return
 		}
-		ui.Column(c).Absolute().Left(0).Right(0).Bottom(0).Gradient(ui.RGBA(0, 0, 0, 0), ui.RGBA(0, 0, 0, 0.6), 180).Children(func() {
+		// 抖音's picture is left alone while the pointer is on its upper half, above
+		// the bar where that reaches higher (#1848).
+		bar := ui.Local(box, "pip-bar", func() ui.Handle { return ui.Handle{} })
+		h := box.Bounds().H
+		if _, y, over := box.PointerPosition(); over && a.isShortVideo() && !paused && !*speedOpen && !a.dragging && y < min(h/2, h-bar.Bounds(c).H) {
+			picture.Cursor(ui.CursorNone)
+			return
+		}
+		ui.Column(c).Bind(bar).Absolute().Left(0).Right(0).Bottom(0).Gradient(ui.RGBA(0, 0, 0, 0), ui.RGBA(0, 0, 0, 0.6), 180).Children(func() {
 			if progress != nil {
 				progress()
 			}
