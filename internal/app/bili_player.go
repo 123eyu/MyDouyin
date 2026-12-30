@@ -1489,7 +1489,7 @@ func (a *app) biliLoadStreamMode(bp *biliPlayer, cid int64, resume time.Duration
 			}
 			if err != nil {
 				pl.close()
-				bp.errMsg = err.Error()
+				bp.errMsg = onOff(errors.Is(err, context.DeadlineExceeded), "播放流打开超时，换过线路和清晰度仍没有画面，请重试", err.Error())
 				return
 			}
 			bp.pb = pb

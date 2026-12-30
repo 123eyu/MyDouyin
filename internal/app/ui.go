@@ -3929,7 +3929,7 @@ func (a *app) pipView(c *ui.Context) {
 				a.fitPip(bp.pl.vp.Size())
 			}
 			if !videoPictureReady(bp.pl.vp) { // the next part or episode loading, not nothing to play
-				a.biliPipWaiting(c, bp.video.Cover, "正在解析 B 站播放流…")
+				a.biliPipWaiting(c, bp.video.Cover, onOff(bp.errMsg == "", "正在解析 B 站播放流…", "视频暂时无法播放"))
 			}
 			at, dur := bp.at(), bp.duration()
 			progress = func() { a.biliProgress(c, bp, at, dur) }

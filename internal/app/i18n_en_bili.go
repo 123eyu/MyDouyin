@@ -524,4 +524,7 @@ var enTextBili = map[string]string{
 	"自动连播（B 站）": "Autoplay (Bilibili)",
 	"已开启 B 站连播": "Bilibili autoplay on",
 	"已关闭 B 站连播": "Bilibili autoplay off",
+
+	// 播放流全部超时 (#1831)
+	"播放流打开超时，换过线路和清晰度仍没有画面，请重试": "The stream timed out: no picture from any route or quality tried. Please retry",
 }
