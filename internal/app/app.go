@@ -450,6 +450,8 @@ type app struct {
 	liveChatHidden            bool // Douyin room preference, independent of clear and theater modes
 	liveFullscreenCompose     bool // the live comment composer floating over fullscreen video (#1637)
 	liveAnonymous             bool
+	liveRecordDir             string
+	liveRecordFollow          bool
 	liveDanmakuOff            bool // MyLive's 全部弹幕 off, as last chosen (#1193)
 	liveHideGifts             bool // 屏蔽礼物: live chats leave out gift messages (#1137)
 

@@ -66,6 +66,7 @@ type liveCell struct {
 	coverURL   string
 	state      livepkg.LiveState
 
+	recording *liveRecording
 	plan      livepkg.StreamPlan
 	hasPlan   bool
 	qualityID string
@@ -253,6 +254,7 @@ func (cell *liveCell) clearRoom() {
 	if cell == nil {
 		return
 	}
+	cell.stopRecording()
 	cell.releaseStreamOnly()
 	cell.stopDanmaku()
 	cell.channelID = ""
@@ -1002,6 +1004,9 @@ func (a *app) liveOpenBroadcastForCell(cell *liveCell, room liveChanDrag) {
 	platform, roomID, title, anchor, cover, channelID := room.Platform, room.RoomID, room.Title, room.Name, room.Cover, room.ChanID
 	l := a.ml
 	sameRoom := cell.platform == platform && livepkg.SameRoomID(platform, cell.roomID, roomID) && cell.videoID == room.VideoID
+	if !sameRoom {
+		cell.stopRecording()
+	}
 	cell.releaseStreamOnly()
 	cell.stopDanmaku()
 
@@ -1279,16 +1284,7 @@ func (a *app) liveStartStream(cell *liveCell, cands []liveStreamCand) {
 		var pl players
 		var picked liveStreamCand
 		if err == nil && plan.State != livepkg.StateOffline {
-			headers := make(map[string]string, len(plan.Headers)+2)
-			for k, v := range plan.Headers {
-				headers[k] = v
-			}
-			if plan.Referer != "" && headers["Referer"] == "" {
-				headers["Referer"] = plan.Referer
-			}
-			if headers["User-Agent"] == "" {
-				headers["User-Agent"] = livepkg.DesktopUA
-			}
+			headers := liveStreamHeaders(plan)
 			opts := media.StreamOptions{
 				Headers:   headers,
 				Client:    hc,
@@ -2435,11 +2431,17 @@ func (a *app) liveCellStage(c *ui.Context, l *liveApp, cell *liveCell, paneKey s
 		// Top-left LIVE status & category overlay pill: a paused or
 		// offline one stays, LIVE goes with the bar.
 		badgeTop := onOff(inFullScreen && (alpha > 0.01 || wantControls), float32(46), 8)
-		badge := ui.Row(c.Key(paneKey + "-badge")).Absolute().Top(badgeTop).Left(8).Gap(6).AlignItems(ui.Center).PassThrough()
-		if cell.state != livepkg.StateOffline && !cell.paused {
+		badge := ui.Row(c.Key(paneKey + "-badge")).Absolute().Top(badgeTop).Left(8).Gap(6).AlignItems(ui.Center).ZIndex(1)
+		if cell.recording == nil && cell.state != livepkg.StateOffline && !cell.paused {
 			badge.Opacity(alpha)
 		}
 		badge.Children(func() {
+			if cell.recording != nil || (wantControls && cell.state != livepkg.StateOffline && cell.activeURL != "") {
+				a.liveRecordButton(c, l, cell, paneKey)
+				if !wantControls {
+					return
+				}
+			}
 			switch {
 			case cell.state == livepkg.StateOffline:
 				ui.Row(c).Height(20).PaddingX(7).Radius(4).AlignItems(ui.Center).Background(ui.RGBA(0, 0, 0, 0.68)).Children(func() {

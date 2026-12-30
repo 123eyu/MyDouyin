@@ -179,6 +179,8 @@ type settings struct {
 	ClearDanmaku          bool          `json:"clearDanmaku,omitempty"`          // 清屏时保留弹幕, as the bar's 弹幕 or B left it in 清屏 (#902)
 	LiveChatHidden        bool          `json:"liveChatHidden,omitempty"`        // Douyin chat opens by default in existing settings (#952)
 	LiveAnonymous         bool          `json:"liveAnonymous,omitempty"`
+	LiveRecordDir         string             `json:"liveRecordDir,omitempty"`
+	LiveRecordFollow      bool               `json:"liveRecordFollow,omitempty"`
 	LiveDanmakuOff        bool          `json:"liveDanmakuOff,omitempty"`        // MyLive's 全部弹幕 off (#1193); absent, as in older files, it is on
 	LiveHideGifts         bool          `json:"liveHideGifts,omitempty"`         // 屏蔽直播礼物消息: live chats leave out gifts (#1137)
 	TurnToastsOff         bool          `json:"turnToastsOff,omitempty"`         // 点赞 / 收藏操作提示 off (#976)
@@ -550,6 +552,8 @@ func (s settings) equal(other settings) bool {
 		s.ClearDanmaku == other.ClearDanmaku &&
 		s.LiveChatHidden == other.LiveChatHidden &&
 		s.LiveAnonymous == other.LiveAnonymous &&
+		s.LiveRecordDir == other.LiveRecordDir &&
+		s.LiveRecordFollow == other.LiveRecordFollow &&
 		s.LiveDanmakuOff == other.LiveDanmakuOff &&
 		s.LiveHideGifts == other.LiveHideGifts &&
 		s.TurnToastsOff == other.TurnToastsOff &&
@@ -1208,6 +1212,7 @@ func (a *app) applySettings(s settings, load bool, file string) {
 	a.setClear(s.ClearScreen)
 	a.clearDanmaku = s.ClearDanmaku
 	a.setLiveChatHidden(s.LiveChatHidden)
+	a.liveRecordDir, a.liveRecordFollow = s.LiveRecordDir, s.LiveRecordFollow
 	a.liveDanmakuOff = s.LiveDanmakuOff
 	a.liveHideGifts = s.LiveHideGifts
 	a.turnToastsOff = s.TurnToastsOff
@@ -1558,6 +1563,8 @@ func (a *app) current() settings {
 		ClearScreen:           a.clear,
 		ClearDanmaku:          a.clearDanmaku,
 		LiveChatHidden:        a.liveChatHidden,
+		LiveRecordDir:         a.liveRecordDir,
+		LiveRecordFollow:      a.liveRecordFollow,
 		LiveDanmakuOff:        a.liveDanmakuOff,
 		LiveAnonymous:         a.liveAnonymous,
 		LiveHideGifts:         a.liveHideGifts,
@@ -3328,6 +3335,19 @@ func (a *app) settingsModeSection(s *settingsUI, m appMode, isCurrent, collapsib
 				}
 				s.seg("liveQuality", "直播默认清晰度选择", cur, liveQualityChoices, func(v string) {
 					a.setLiveQuality(onOff(v == "智能", "", v))
+				})
+			})
+			s.row("录制画质", "开始录制时选用的画质", func() {
+				s.seg("liveRecordQuality", "录制画质选择", onOff(a.liveRecordFollow, "跟随播放", "最高画质"), []string{"最高画质", "跟随播放"}, func(v string) { a.liveRecordFollow = v == "跟随播放" })
+			})
+			s.row("录制保存路径", onOff(a.liveRecordDir == "", "默认保存到下载目录下的 MyLive 文件夹", a.liveRecordDir), func() {
+				ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+					if ui.Button(c.Key("live-record-dir"), tl("更改目录")).Disabled(a.dls().pickingDir).Clicked() {
+						a.pickDirectory("选择录制保存路径", browserFirstNonEmpty(a.liveRecordDir, customDownloadDir()), func(path string) { a.liveRecordDir = path })
+					}
+					if a.liveRecordDir != "" && ui.Button(c.Key("live-record-reset"), tl("恢复默认")).Clicked() {
+						a.liveRecordDir = ""
+					}
 				})
 			})
 		})
