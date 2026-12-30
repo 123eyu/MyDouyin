@@ -275,6 +275,12 @@ func (m Manifest) checkPolicy() (warnings []string, err error) {
 		oneOf(at+".view", strings.ToLower(strings.TrimSpace(ch.View)), ChannelViewShelves, ChannelViewGrid, ChannelViewMasonry,
 			ChannelViewStream, ChannelViewSplitReader, ChannelViewProfile, ChannelViewShortFeed)
 	}
+	if m.Timeline != nil {
+		oneOf("timeline.exploreIcon", strings.TrimSpace(m.Timeline.ExploreIcon), "search", "compass")
+		for i, st := range m.Timeline.ProfileStats {
+			oneOf(fmt.Sprintf("timeline.profileStats[%d].value", i), strings.TrimSpace(st.Value), "fans", "follows", "posts", "liked")
+		}
+	}
 	for _, name := range m.OptionalFeatures {
 		if _, ok := findHostFeature(strings.TrimSpace(name)); !ok {
 			errs = append(errs, fmt.Sprintf("optionalFeatures 里的 %q 不是主程序认识的能力", name))

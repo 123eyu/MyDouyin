@@ -493,7 +493,7 @@ export async function readChapter(bookId: string, itemId: string) {
 | `chapter_markdown.v1` | 0.3.44 | 有 | 无 | 无 | 无 | 无 | 只显示 `paragraphs`，两种都要填 |
 | `episode_locked.v1` | 0.3.45 | 有 | 有 | 有 | 无 | 无 | 桌面置灰，手机和电视切集时跳过 |
 | `chapter_notes.v1` | 0.3.44 | 有 | 无 | 无 | 无 | 无 | 没有划线和想法入口，正文要能单独阅读 |
-| `auth.web_sign.v1` | 0.3.30 | 有 | 无 | 无 | 无 | 无 | 同时声明 `cookie_auth` 或 `qr_login` |
+| `auth.web_sign.v1` | 0.3.30 | 有 | 有 | 有 | 有 | 无 | 网页版请同时声明 `cookie_auth` 或 `qr_login` 提供登录 |
 | `network.user_agent.v1` | 0.3.38 | 有 | 有 | 有 | 有 | 有 | |
 | `home_preload.v1` | 0.3.22 | 有 | 无 | 无 | 无 | 无 | 滚到页尾才加载，`homeFeed` 仍要正常分页 |
 | `ui_slots.v1` | 0.3.30 | 有 | 无 | 无 | 无 | 无 | 忽略 `view`、`viewOptions` 和频道图标，按 `kind` 显示 |

@@ -524,12 +524,6 @@ func (p *pluginApp) timelineSpec() plugin.TimelineSpec {
 	return p.manifest.EffectiveTimeline()
 }
 
-// pluginIsRedditTimeline is asked by initImages alone, for whether the host
-// translates.
-func pluginIsRedditTimeline(p *pluginApp) bool {
-	return p.timelineSpec().HostTranslate
-}
-
 func pluginIsSocialFeed(p *pluginApp) bool {
 	return pluginIsWaterfall(p) || pluginIsTimeline(p)
 }
