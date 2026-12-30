@@ -76,6 +76,7 @@ import dev.margbug.mydouyin.tv.core.PlaySession
 import dev.margbug.mydouyin.tv.core.QualityOption
 import dev.margbug.mydouyin.tv.core.VideoScaleMode
 import dev.margbug.mydouyin.tv.core.isDouyinShortVideo
+import dev.margbug.mydouyin.tv.core.isShortDrama
 import dev.margbug.mydouyin.tv.player.PlaybackController
 import dev.margbug.mydouyin.tv.player.VideoOrientationChoices
 import dev.margbug.mydouyin.tv.ui.ScaledPopup
@@ -106,12 +107,11 @@ internal fun onVideo(style: TextStyle): TextStyle = style.copy(color = Color.Whi
 /** What a short-feed page shows around the video, as the iOS feed's four cell kinds. */
 internal enum class ShortCellMode { SHORT_VIDEO, DRAMA_RECOMMEND, DRAMA_BINGE, LIVE }
 
-/** Live rooms get the live cell; a Hongguo drama embedded in a channel recommends, opened alone it binges. */
+/** Live rooms get the live cell; a short drama embedded in a channel recommends, opened alone it binges. */
 internal fun shortCellMode(session: PlaySession?, card: MediaCard?, embedded: Boolean): ShortCellMode {
-    val source = session?.source ?: card?.source
     return when {
         session?.isLive == true || (session == null && card?.isLive == true) -> ShortCellMode.LIVE
-        source == Mode.HONGGUO -> if (embedded) ShortCellMode.DRAMA_RECOMMEND else ShortCellMode.DRAMA_BINGE
+        session?.isShortDrama ?: card?.isShortDrama ?: false -> if (embedded) ShortCellMode.DRAMA_RECOMMEND else ShortCellMode.DRAMA_BINGE
         else -> ShortCellMode.SHORT_VIDEO
     }
 }
@@ -191,6 +191,8 @@ internal fun PhoneShortRail(
     onListen: (() -> Unit)?,
     modifier: Modifier = Modifier,
     commentCount: Long = session.actions.commentCount,
+    /** 评论, 弹幕 where the site has no comments but this has danmaku to list, null for neither. */
+    commentLabel: String? = "评论",
 ) {
     val a: PlayActions = session.actions
     val m = shortRailMetrics(LocalConfiguration.current.screenHeightDp)
@@ -247,7 +249,7 @@ internal fun PhoneShortRail(
                 onClick = onLike,
             )
         }
-        RailButton(PhoneIcons.CommentFilled, if (commentCount > 0) compactCount(commentCount) else "评论", "评论", m, onClick = onComments)
+        if (commentLabel != null) RailButton(PhoneIcons.CommentFilled, if (commentCount > 0) compactCount(commentCount) else commentLabel, commentLabel, m, onClick = onComments)
         if (drama) {
             if (session.episodes.size > 1) RailButton(PhoneIcons.ListFilled, "选集", "选集", m, onClick = onEpisodes)
         } else if (a.canCollect || a.favoriteCount > 0) {

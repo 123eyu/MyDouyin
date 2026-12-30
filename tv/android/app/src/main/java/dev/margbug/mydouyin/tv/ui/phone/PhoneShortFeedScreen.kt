@@ -103,6 +103,7 @@ import dev.margbug.mydouyin.tv.core.creatorAuthorId
 import dev.margbug.mydouyin.tv.core.douyinMix
 import dev.margbug.mydouyin.tv.core.episodeIndex
 import dev.margbug.mydouyin.tv.core.isDouyinShortVideo
+import dev.margbug.mydouyin.tv.core.isShortDrama
 import dev.margbug.mydouyin.tv.core.turnsForOneVideo
 import dev.margbug.mydouyin.tv.core.isDynamicPostCard
 import dev.margbug.mydouyin.tv.core.isUserCard
@@ -657,7 +658,7 @@ private fun ShortFeedContent(vm: AppViewModel, host: ShortFeedHost, slots: Short
         val controlsOpacity = look.effectiveControlsAlpha()
         val paused = userPaused || !pb.isPlaying && pb.player?.playWhenReady == false
         // 红果隐藏进度条 (#1500): pausing brings the bar back to seek with, and it stays while a finger is on it.
-        val progressHidden = vm.hongguoProgressHidden && session?.source == Mode.HONGGUO && !paused && scrubMs == null
+        val progressHidden = vm.hongguoProgressHidden && session?.isShortDrama == true && !paused && scrubMs == null
         if (douyinLandscape && chrome) {
             LandscapePlayPauseKey(
                 paused = paused,
@@ -780,8 +781,8 @@ private fun ShortFeedContent(vm: AppViewModel, host: ShortFeedHost, slots: Short
                 Modifier.align(Alignment.TopCenter).alpha(look.topAlpha),
                 autoLandscape = session?.turnsForOneVideo != true || vm.feedAutoLandscape,
                 orientationPref = vm.touchOrientation,
-                // 抖音 has its own 锁定横屏 (#1021), and 红果 turns for each drama's own shape.
-                staysLandscape = session != null && !session.turnsForOneVideo && session.source != Mode.DOUYIN && session.source != Mode.HONGGUO,
+                // 抖音 has its own 锁定横屏 (#1021), and a short drama turns for each drama's own shape.
+                staysLandscape = session != null && !session.turnsForOneVideo && session.source != Mode.DOUYIN && !session.isShortDrama,
                 onFullScreen = { setClean(true) },
                 turnsPicture = !listening && session?.photos.isNullOrEmpty(),
                 onPip = if (pip?.supported == true && session != null && !listening) ({ if (!pip.enter()) vm.showToast("当前设备暂不支持画中画") }) else null,
@@ -1146,9 +1147,15 @@ private fun ShortBottomChrome(
                 delay(500)
                 vm.loadCommentTotal(session)
             }
+            // A plugin's feed plays a drama before its episodes are known: they follow once the viewer has stayed on it.
+            if (drama && session.episodes.isEmpty()) LaunchedEffect(session.sessionId) {
+                delay(500)
+                vm.loadDramaEpisodes(session)
+            }
             if (look.railShown) PhoneShortRail(
                 mode = mode,
                 commentCount = episode?.let { vm.commentTotals[it] } ?: session.actions.commentCount,
+                commentLabel = if (vm.hasComments(session.source)) "评论" else "弹幕".takeIf { session.danmaku.supported },
                 session = session,
                 authorName = producer?.name ?: author,
                 avatarUrl = producer?.avatar ?: avatarFor(vm, session, card),
@@ -1608,6 +1615,7 @@ private fun danmakuTab(vm: AppViewModel, session: PlaySession): DanmakuTab? {
         items = fetched?.items.orEmpty().filterNot { pb.danmaku.isBlocked(it.text) },
         loading = fetched == null || fetched.pending.isNotEmpty(),
         emptyText = if (session.episodes.size > 1) "本集暂无弹幕" else "这个视频暂无弹幕",
+        alone = !vm.hasComments(session.source),
         onSeek = pb::seekTo,
     )
 }
@@ -1631,11 +1639,11 @@ private fun moreActions(
         if (mode.forVideo(vm.playback.isLandscapeVideo) != mode) vm.showToast("铺满裁剪只用于竖屏视频，横屏视频仍完整显示")
     },
     onToggleClean = toggleClean,
-    autoplayNext = vm.settings.autoplayNext.takeIf { session.source == Mode.HONGGUO && vm.swipeStepsEpisodes },
+    autoplayNext = vm.settings.autoplayNext.takeIf { session.isShortDrama && vm.swipeStepsEpisodes },
     onAutoplayNext = { enabled -> vm.updateSettings { it.copy(autoplayNext = enabled) } },
     pauseAtEnd = vm.settings.douyinPauseAtEnd.takeIf { session.source == Mode.DOUYIN && !session.isLive },
     onPauseAtEnd = { enabled -> vm.updateSettings { it.copy(douyinPauseAtEnd = enabled) } },
-    progressHidden = vm.hongguoProgressHidden.takeIf { session.source == Mode.HONGGUO },
+    progressHidden = vm.hongguoProgressHidden.takeIf { session.isShortDrama },
     onProgressHidden = vm::updateHongguoProgressHidden,
     captionHidden = !vm.phoneOverlay.appearance.captionShown,
     onCaptionHidden = { hidden -> vm.phoneOverlay.updateAppearance { it.copy(captionShown = !hidden) } },

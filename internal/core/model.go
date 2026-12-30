@@ -461,7 +461,8 @@ type SessionPhoto struct {
 }
 
 // DramaInfo is a drama's place among its seasons, SeasonCount 0 for one of
-// a single season, and its score, "" when it has none.
+// a single season, and its score, "" when it has none. A plugin's session with
+// one is a short drama's, for the drama player 红果 has (#1825).
 type DramaInfo struct {
 	SeasonNumber int    `json:"seasonNumber,omitempty"`
 	SeasonCount  int    `json:"seasonCount,omitempty"`

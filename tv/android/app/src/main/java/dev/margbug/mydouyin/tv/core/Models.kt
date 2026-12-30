@@ -666,6 +666,13 @@ internal val PlaySession.isDouyinShortVideo: Boolean
  * Swiped through with the phone held one way (#633, 小红书 #1723): 横屏 turns it for one video, and a wide video does
  * so by itself only under 横屏视频自动横屏播放.
  */
+/** A 红果 drama, or a plugin's short drama, which plays the same way (#1825). */
+internal val PlaySession.isShortDrama: Boolean
+    get() = source == Mode.HONGGUO || drama != null
+
+internal val MediaCard.isShortDrama: Boolean
+    get() = source == Mode.HONGGUO || (extra["contentKind"] as? JsonPrimitive)?.contentOrNull == "short_drama"
+
 internal val PlaySession.turnsForOneVideo: Boolean
     get() = isDouyinShortVideo || source.isXhs && !isLive
 
@@ -1794,6 +1801,7 @@ data class DiagnosticsSnapshot(
 
 /** Mode capability flags declared by comic & configurable plugins (`internal/plugin/types.go`). */
 const val CAP_READER = "reader"
+const val CAP_COMMENTS = "comments"
 const val CAP_COMIC = "comic"
 const val CAP_COMIC_SOURCES = "comic_sources"
 const val CAP_SETTINGS = "settings"

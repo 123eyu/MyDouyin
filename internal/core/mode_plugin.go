@@ -2425,6 +2425,9 @@ func (p *pluginMode) Play(ctx context.Context, scope *PlayScope, req PlayRequest
 			Episodes:          []Episode{},
 			Subtitles:         p.pluginSubtitles(scope, res),
 		}
+		if !isLive {
+			sess.Drama = &DramaInfo{}
+		}
 		if realEpID != "" && p.supportsDanmaku() {
 			sess.Danmaku = DanmakuInfo{
 				Supported: true,
@@ -2537,6 +2540,9 @@ func (p *pluginMode) Play(ctx context.Context, scope *PlayScope, req PlayRequest
 		Episodes:            eps,
 		CurrentEpisodeIndex: idx,
 		Subtitles:           p.pluginSubtitles(scope, res),
+	}
+	if card.ContentKind == "short_drama" && !isLive {
+		sess.Drama, sess.Description = &DramaInfo{Score: card.Score}, pluginDetailDescription(bundle.Detail)
 	}
 	if p.keepsSkips() && !isLive && !res.IsAudioOnly() {
 		rule := tvbox.LoadDramaSkip(p.e.profileDir, p.skipSource(), variantID)

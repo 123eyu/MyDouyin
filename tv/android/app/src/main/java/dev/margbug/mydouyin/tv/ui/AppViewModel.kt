@@ -28,6 +28,7 @@ import dev.margbug.mydouyin.tv.core.AISearchResponse
 import dev.margbug.mydouyin.tv.core.AddSourceRequest
 import dev.margbug.mydouyin.tv.core.AuthStatus
 import dev.margbug.mydouyin.tv.core.CAP_COMIC
+import dev.margbug.mydouyin.tv.core.CAP_COMMENTS
 import dev.margbug.mydouyin.tv.core.CAP_COMIC_SOURCES
 import dev.margbug.mydouyin.tv.core.CAP_READER
 import dev.margbug.mydouyin.tv.core.CAP_SETTINGS
@@ -115,6 +116,7 @@ import dev.margbug.mydouyin.tv.core.hongguoUpdateBadge
 import dev.margbug.mydouyin.tv.core.hongguoUpdateSeriesId
 import dev.margbug.mydouyin.tv.core.hongguoSubscribeItemId
 import dev.margbug.mydouyin.tv.core.isDouyinShortVideo
+import dev.margbug.mydouyin.tv.core.isShortDrama
 import dev.margbug.mydouyin.tv.core.isDynamicPostCard
 import dev.margbug.mydouyin.tv.core.isPhotoNote
 import dev.margbug.mydouyin.tv.core.isHongguoReservation
@@ -799,7 +801,7 @@ internal fun phoneCardRouteFor(card: MediaCard, modeInfo: ModeInfo? = null): Pho
     card.isCollection -> PhoneCardRoute.DETAIL
     // A video note opens in the swipe player, as a 抖音 video does, not on a film's detail page (#1484).
     modeInfo?.isSocialLayout == true -> PhoneCardRoute.SHORT_FEED
-    card.source == Mode.DOUYIN || card.source == Mode.TIKTOK || card.source == Mode.HONGGUO -> PhoneCardRoute.SHORT_FEED
+    card.source == Mode.DOUYIN || card.source == Mode.TIKTOK || card.isShortDrama -> PhoneCardRoute.SHORT_FEED
     isReadableSource(card.source, modeInfo) && card.isVideoContentKind() -> PhoneCardRoute.LONG_PLAYER
     isReadableSource(card.source, modeInfo) -> PhoneCardRoute.READER
     card.source == Mode.XIMALAYA || card.source == Mode.BILI || card.source == Mode.YOUTUBE ||
@@ -913,15 +915,15 @@ internal fun nextPlaybackAfterEnd(
  * loop like the apps they come from); dramas, series with a next card and live rooms keep advancing.
  */
 internal fun loopsOnPhone(session: PlaySession): Boolean =
-    !session.isLive && session.episodes.size <= 1 && session.source != Mode.HONGGUO && session.playableNextCard() == null
+    !session.isLive && session.episodes.size <= 1 && !session.isShortDrama && session.playableNextCard() == null
 
-/** Previous episode metadata for cross-episode horizontal rewind in 红果 dramas (#1258). */
+/** Previous episode metadata for cross-episode horizontal rewind in short dramas (#1258). */
 internal data class PreviousEpisodeInfo(val episode: Episode, val number: Int) {
     val durationMs: Long get() = episode.durationSec.coerceAtLeast(0) * 1000L
 }
 
 internal fun previousEpisodeInfo(session: PlaySession?): PreviousEpisodeInfo? {
-    if (session == null || session.source != Mode.HONGGUO || session.episodes.size <= 1) return null
+    if (session == null || !session.isShortDrama || session.episodes.size <= 1) return null
     val pos = session.episodes.indexOfFirst { it.index == session.currentEpisodeIndex }
     if (pos <= 0) return null
     return PreviousEpisodeInfo(episode = session.episodes[pos - 1], number = pos)
@@ -2995,6 +2997,9 @@ class AppViewModel internal constructor(
     fun bookmarked(card: MediaCard) = bookmarks.valueOrNull.orEmpty().any { it.source == card.source && it.id == card.id }
 
     /** Whether [source] has a collect of its own; a plugin without one (懂片帝) has only 本地收藏 (#1586). */
+    /** Whether [source] has comments: a plugin says so in its manifest. */
+    internal fun hasComments(source: Mode): Boolean = modeInfo(source).let { !it.isPlugin || it.declares(CAP_COMMENTS) }
+
     internal fun siteCollects(source: Mode): Boolean = modeInfo(source).let { !it.isPlugin || it.declares(CAP_INTERACT) }
 
     fun bookmarkLabel(card: MediaCard) = if (bookmarked(card)) "取消本地收藏" else "加入本地收藏"
@@ -3307,7 +3312,7 @@ class AppViewModel internal constructor(
                 }.ifEmpty { listOf(card) }
                 playbackQueue = PlaybackQueue(cards, cards.indexOf(card).coerceAtLeast(0), feedKey)
                 intent(UiIntent.PlayShort)
-                playQueuedCard()
+                if (card.source != Mode.HONGGUO && card.isShortDrama && opensAtSeriesResume(card)) playDramaAtResume(card) else playQueuedCard()
             }
             PhoneCardRoute.LONG_PLAYER -> {
                 if (!leaveForCard(card)) return
@@ -3357,15 +3362,43 @@ class AppViewModel internal constructor(
         val c = client ?: return
         resolveJob?.cancel()
         resolveJob = viewModelScope.launch {
-            val det = runCatching { c.detail(card) }.getOrNull()
+            val (req, start) = resumeRequest(c, card)
             ensureActive()
             if (remote !is RemoteState.LongPlayer || playOrigin != card) return@launch
-            if (det == null) return@launch play(requestFor(card), live = false)
-            val route = det.routes.firstOrNull { it.id == det.resumeRouteId } ?: det.routes.firstOrNull()
-            val ep = route?.episodes?.firstOrNull { it.index == det.resumeEpisodeIndex }
-            val req = PlayRequest(card.source, card.id, routeId = route?.id.orEmpty(), episodeIndex = det.resumeEpisodeIndex, episodeId = ep?.id.orEmpty(), extra = card.extra)
-            play(req, live = false, startAtSec = det.resumePositionSec.takeIf { it > 0 })
+            play(req, live = false, startAtSec = start)
         }
+    }
+
+    /** [playSeriesAtResume] in the vertical player, for a plugin's short drama (#1825); 红果's core resumes by itself. */
+    private fun playDramaAtResume(card: MediaCard) {
+        val c = client ?: return
+        playOrigin = card
+        playback.prepareSwitch(card)
+        resolveJob?.cancel()
+        resolveJob = viewModelScope.launch {
+            val (req, start) = resumeRequest(c, card)
+            ensureActive()
+            if (playbackQueue?.current == card) playQueuedCard(start, req)
+        }
+    }
+
+    /** The episode of [card]'s series the core's detail says it was left at, and where in it. */
+    private suspend fun resumeRequest(c: CoreClient, card: MediaCard): Pair<PlayRequest, Int?> {
+        val det = runCatching { c.detail(card) }.getOrNull() ?: return requestFor(card) to null
+        val route = det.routes.firstOrNull { it.id == det.resumeRouteId } ?: det.routes.firstOrNull()
+        val ep = route?.episodes?.firstOrNull { it.index == det.resumeEpisodeIndex }
+        val req = PlayRequest(card.source, card.id, routeId = route?.id.orEmpty(), episodeIndex = det.resumeEpisodeIndex, episodeId = ep?.id.orEmpty(), extra = card.extra)
+        return req to det.resumePositionSec.takeIf { it > 0 }
+    }
+
+    /** Fills in the episodes of [s], a plugin's drama its feed played by the card alone (#1825). */
+    internal suspend fun loadDramaEpisodes(s: PlaySession) {
+        val c = client ?: return
+        val card = playbackQueue?.current?.takeIf { it.source == s.source && it.id == s.id } ?: return
+        val det = runCatching { c.detail(card) }.getOrNull() ?: return
+        val episodes = det.routes.firstOrNull()?.episodes.orEmpty()
+        val playing = episodes.firstOrNull { it.extra["episodeId"] == card.extra["episodeId"] }?.index ?: 0
+        if (playback.fillEpisodes(s.sessionId, episodes, playing, det.description)) prefetchNext()
     }
 
     /** Collect marks the phone UI knows of, by [collectKey]: seeded from the library's shelves, flipped by [toggleCollectCard]. */
@@ -4129,9 +4162,9 @@ class AppViewModel internal constructor(
         detail = d.copy(load = Load.Ready(det.copy(routes = det.routes.map { it.copy(episodes = it.episodes.withWatched(ids)) })))
     }
 
-    /** Puts the episode [s] was left at on its 红果 drama's feed cards, which 刷剧 plays on from after a full player (#1654). */
+    /** Puts the episode [s] was left at on its short drama's feed cards, which 刷剧 plays on from after a full player (#1654). */
     private fun syncFeedEpisode(s: PlaySession) {
-        if (s.source != Mode.HONGGUO || s.episodes.size < 2) return
+        if (!s.isShortDrama || s.episodes.size < 2) return
         feeds.entries.toList().forEach { (key, st) ->
             val page = st.load.valueOrNull ?: return@forEach
             if (page.items.none { it.source == s.source && it.id == s.id }) return@forEach
@@ -4200,11 +4233,11 @@ class AppViewModel internal constructor(
     }
 
     /**
-     * Plays [request], an episode of [card] named by a detail page or a handoff. A touch Hongguo drama plays in
+     * Plays [request], an episode of [card] named by a detail page or a handoff. A touch short drama plays in
      * the vertical player it opens in from the tabs, its episodes a swipe apart (#1009); anything else in the long player.
      */
     internal fun playCardEpisode(card: MediaCard, request: PlayRequest, startAtSec: Int?) {
-        if (touchRouting && card.source == Mode.HONGGUO) {
+        if (touchRouting && card.isShortDrama) {
             parkBackgroundAudio(card.source)
             playbackQueue = PlaybackQueue(listOf(card), 0, null)
             intent(UiIntent.PlayShort)
@@ -4798,7 +4831,7 @@ class AppViewModel internal constructor(
             }
             return
         }
-        if (touchRouting && inShortFeed && s.source == Mode.HONGGUO && !settings.autoplayNext && !forceHongguoAutoplay) return
+        if (touchRouting && inShortFeed && s.isShortDrama && !settings.autoplayNext && !forceHongguoAutoplay) return
         val autoplayNext = settings.autoplayNext || forceHongguoAutoplay
         val action = nextPlaybackAfterEnd(s, isShortFeed = inShortFeed, autoplayNext = autoplayNext)
         // The embedded feed plays a drama's episodes on, then goes on to its next card as a swipe would.

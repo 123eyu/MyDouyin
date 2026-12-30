@@ -467,7 +467,7 @@ func TestModePluginDongpianVerticalSliceAndEndpoints(t *testing.T) {
 	if shortBody != "FAKE-VIDEO:/ok/short-1.mp4" {
 		t.Fatalf("short stream body = %q", shortBody)
 	}
-	if !shortSess.IsVertical || shortSess.StreamType != "mp4" || !shortSess.Danmaku.Supported {
+	if !shortSess.IsVertical || shortSess.StreamType != "mp4" || !shortSess.Danmaku.Supported || shortSess.Drama == nil {
 		t.Fatalf("short session = %+v", shortSess)
 	}
 	fake.mu.Lock()
