@@ -21,7 +21,7 @@ const SCAN_PARALLEL = 3;
 const MAX_FOLDERS = 5000;
 const MAX_FILES = 20000;
 
-type FileRow = [name: string, size: number, mtimeSec: number];
+type FileRow = [name: string, size: number, mtimeSec: number, cover?: string];
 
 export interface Index {
   at: number;
@@ -42,6 +42,7 @@ export interface Episode {
   name: string;
   files: string[]; // paths, one per version, the largest first
   sizes: number[];
+  cover?: string; // the path of the picture kept beside one of them
 }
 
 export interface Work {
@@ -315,9 +316,10 @@ export async function scanStep(srv: Server, deadline: number): Promise<boolean> 
 }
 
 function videoRows(entries: Entry[]): FileRow[] {
+  const images = entries.filter((e) => !e.dir && isImage(e.name)).map((e) => e.name);
   return entries
     .filter((e) => !e.dir && isVideo(e.name) && !/(^|[ ._-])(sample|trailer|预告片?)([ ._-]|$)/i.test(stem(e.name)))
-    .map((e) => [e.name, e.size, Math.round(e.mtime / 1000)]);
+    .map((e) => [e.name, e.size, Math.round(e.mtime / 1000), coverOf(e.name, images)]);
 }
 
 // ---- works ----
@@ -333,7 +335,7 @@ export function worksOf(srv: Server): Work[] {
   for (const [dir, files] of index.dirs) {
     const parsed = parseFolder(dir, files.map((f) => f[0]));
     for (let i = 0; i < files.length; i++) {
-      const [name, size, mtime] = files[i];
+      const [name, size, mtime, cover] = files[i];
       const p = parsed[i];
       const key = p.episode ? "s" + titleKey(p.title) : `m${titleKey(p.title)}:${p.year || ""}`;
       let work = works.get(key);
@@ -349,6 +351,7 @@ export function worksOf(srv: Server): Work[] {
         ep = { season, number, name: epName, files: [], sizes: [] };
         work.episodes.push(ep);
       }
+      if (cover) ep.cover ||= `${dir}/${cover}`;
       const at = ep.sizes.findIndex((s) => s < size);
       ep.files.splice(at < 0 ? ep.files.length : at, 0, `${dir}/${name}`);
       ep.sizes.splice(at < 0 ? ep.sizes.length : at, 0, size);
