@@ -1512,6 +1512,8 @@ data class TvSettings(
     val autoNextShuffle: Boolean = false,
     /** 播完暂停: a phone stops at the end of each 抖音 video, whatever [autoplayNext] is (#1820). */
     val douyinPauseAtEnd: Boolean = false,
+    /** 精简右侧栏: a phone's 抖音 rail keeps 点赞, 收藏 and 听抖音 behind one key (#1845). */
+    val douyinCompactRail: Boolean = false,
     @SerialName("danmaku") val danmakuEnabled: Boolean = true,
     val danmakuDensity: Float = 0.6f,
     @SerialName("danmakuSize") val danmakuFontScale: Float = 1.0f,

@@ -1633,6 +1633,7 @@
     "danmakuBehindHeader": true,
     "autoNextShuffle": true,
     "douyinPauseAtEnd": true,
+    "douyinCompactRail": true,
     "showAINotice": true,
     "backgroundPlayback": true,
     "incognito": true,

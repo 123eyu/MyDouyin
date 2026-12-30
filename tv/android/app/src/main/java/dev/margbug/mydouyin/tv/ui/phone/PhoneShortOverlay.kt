@@ -173,7 +173,7 @@ internal fun shortRailMetrics(heightDp: Int): ShortRailMetrics = when {
 
 /**
  * The short feed's right rail: the creator's avatar with a follow dot (a drama's 出品方 where it is known, #1826), then like, comment,
- * collect (or 追剧, 选集 for dramas), share, and the listen badge.
+ * collect (or 追剧, 选集 for dramas), share, and the listen badge. [compact] keeps like, collect and listen behind one key (#1845).
  */
 @Composable
 internal fun PhoneShortRail(
@@ -193,6 +193,7 @@ internal fun PhoneShortRail(
     commentCount: Long = session.actions.commentCount,
     /** 评论, 弹幕 where the site has no comments but this has danmaku to list, null for neither. */
     commentLabel: String? = "评论",
+    compact: Boolean = false,
 ) {
     val a: PlayActions = session.actions
     val m = shortRailMetrics(LocalConfiguration.current.screenHeightDp)
@@ -238,33 +239,17 @@ internal fun PhoneShortRail(
             )
         }
         // The site's counts show signed out too, as on iOS; a tap then says why it cannot act.
-        if (!drama && (a.canLike || a.likeCount > 0)) {
-            RailButton(
-                PhoneIcons.HeartFilled,
-                if (a.likeCount > 0) compactCount(a.likeCount) else "点赞",
-                if (a.liked) "取消点赞" else "点赞",
-                m,
-                tint = if (a.liked) ShortLikeRed else Color.White,
-                selected = a.liked,
-                onClick = onLike,
-            )
-        }
+        if (!drama && !compact) LikeKey(a, m, onLike)
         if (commentLabel != null) RailButton(PhoneIcons.CommentFilled, if (commentCount > 0) compactCount(commentCount) else commentLabel, commentLabel, m, onClick = onComments)
         if (drama) {
             if (session.episodes.size > 1) RailButton(PhoneIcons.ListFilled, "选集", "选集", m, onClick = onEpisodes)
-        } else if (a.canCollect || a.favoriteCount > 0) {
-            RailButton(
-                PhoneIcons.StarFilled,
-                if (a.favoriteCount > 0) compactCount(a.favoriteCount) else if (a.collected) "已藏" else "收藏",
-                if (a.collected) "取消收藏" else "收藏",
-                m,
-                tint = if (a.collected) CollectAmber else Color.White,
-                selected = a.collected,
-                onClick = onCollect,
-            )
+        } else if (compact) {
+            RailMenu(session, m, onLike, onCollect, onListen)
+        } else {
+            CollectKey(a, m, onCollect)
         }
         RailButton(PhoneIcons.ShareFilled, if (a.shareCount > 0) compactCount(a.shareCount) else "分享", if (drama) "分享" else "分享和更多", m, onClick = onShare)
-        if (onListen != null && !drama) {
+        if (onListen != null && !drama && !compact) {
             val label = if (session.source == Mode.TIKTOK) "听音频" else "听抖音"
             Box(
                 Modifier.size(m.listen).clip(CircleShape).background(Color(0x66000000)).border(1.dp, Color(0x47FFFFFF), CircleShape)
@@ -273,6 +258,66 @@ internal fun PhoneShortRail(
                 contentAlignment = Alignment.Center,
             ) {
                 PhoneIcon(PhoneIcons.Headphones, null, Modifier.size(22.dp), tint = Color.White)
+            }
+        }
+    }
+}
+
+@Composable
+private fun LikeKey(a: PlayActions, m: ShortRailMetrics, onLike: () -> Unit) {
+    if (!a.canLike && a.likeCount <= 0) return
+    RailButton(
+        PhoneIcons.HeartFilled,
+        if (a.likeCount > 0) compactCount(a.likeCount) else "点赞",
+        if (a.liked) "取消点赞" else "点赞",
+        m,
+        tint = if (a.liked) ShortLikeRed else Color.White,
+        selected = a.liked,
+        onClick = onLike,
+    )
+}
+
+@Composable
+private fun CollectKey(a: PlayActions, m: ShortRailMetrics, onCollect: () -> Unit) {
+    if (!a.canCollect && a.favoriteCount <= 0) return
+    RailButton(
+        PhoneIcons.StarFilled,
+        if (a.favoriteCount > 0) compactCount(a.favoriteCount) else if (a.collected) "已藏" else "收藏",
+        if (a.collected) "取消收藏" else "收藏",
+        m,
+        tint = if (a.collected) CollectAmber else Color.White,
+        selected = a.collected,
+        onClick = onCollect,
+    )
+}
+
+/** 精简右侧栏's 互动 key (#1845): a heart and a star, lit as liked and collected, that open 点赞, 收藏 and 听抖音 beside it. */
+@Composable
+private fun RailMenu(session: PlaySession, m: ShortRailMetrics, onLike: () -> Unit, onCollect: () -> Unit, onListen: (() -> Unit)?) {
+    val a = session.actions
+    var open by remember(session.sessionId) { mutableStateOf(false) }
+    Box {
+        RailButton(
+            PhoneIcons.HeartFilled, stringResource(R.string.dy_rail_menu), stringResource(R.string.dy_rail_menu_open), m,
+            tint = if (a.liked) ShortLikeRed else Color.White,
+            selected = a.liked || a.collected,
+        ) { open = true }
+        // On the heart's lower right, with a dark rim to tell the two apart.
+        Box(Modifier.align(Alignment.TopCenter).offset(x = m.icon * 0.42f, y = m.icon * 0.55f), contentAlignment = Alignment.Center) {
+            PhoneIcon(PhoneIcons.StarFilled, null, Modifier.size(m.icon * 0.66f), tint = Color(0xB3000000))
+            PhoneIcon(PhoneIcons.StarFilled, null, Modifier.size(m.icon * 0.5f), tint = if (a.collected) CollectAmber else Color.White)
+        }
+        if (open) {
+            val aside = with(LocalDensity.current) { 64.dp.roundToPx() }
+            ScaledPopup(Alignment.CenterEnd, IntOffset(-aside, 0), { open = false }, PopupProperties(focusable = true)) {
+                Row(
+                    Modifier.clip(RoundedCornerShape(16.dp)).background(Color(0xF01C1C1E)).padding(horizontal = 8.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    LikeKey(a, m) { open = false; onLike() }
+                    CollectKey(a, m) { open = false; onCollect() }
+                    if (onListen != null) RailButton(PhoneIcons.Headphones, "听抖音", "听抖音", m) { open = false; onListen() }
+                }
             }
         }
     }
@@ -600,6 +645,9 @@ internal class ShortMoreActions(
     /** 播完暂停 (#1820), null where the setting does not apply. */
     val pauseAtEnd: Boolean?,
     val onPauseAtEnd: (Boolean) -> Unit,
+    /** 精简右侧栏 (#1845), null where the setting does not apply. */
+    val compactRail: Boolean?,
+    val onCompactRail: (Boolean) -> Unit,
     /** 隐藏进度条 (#1500), null where the setting does not apply. */
     val progressHidden: Boolean?,
     val onProgressHidden: (Boolean) -> Unit,
@@ -689,6 +737,9 @@ internal fun PhoneShortMoreSheet(
             }
             actions.pauseAtEnd?.let { enabled ->
                 PhoneChip(stringResource(R.string.dy_pause_at_end), enabled, { sheet.dismiss { actions.onPauseAtEnd(!enabled) } })
+            }
+            actions.compactRail?.let { on ->
+                PhoneChip(stringResource(R.string.dy_compact_rail), on, { sheet.dismiss { actions.onCompactRail(!on) } })
             }
             actions.progressHidden?.let { hidden ->
                 PhoneChip("隐藏进度条", hidden, { sheet.dismiss { actions.onProgressHidden(!hidden) } })

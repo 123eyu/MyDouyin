@@ -1172,6 +1172,7 @@ private fun ShortBottomChrome(
                 // A drama's 更多 has a key of its own in the bar below (#1826).
                 onShare = if (drama) ({ share(context, session, card) }) else host.openOptions,
                 onListen = if (slides == null && card != null && card.photoCount == 0 && listenTitleFor(card) != null) vm::startFeedListening else null,
+                compact = vm.settings.douyinCompactRail && session.source == Mode.DOUYIN && mode == ShortCellMode.SHORT_VIDEO,
                 // The rail is the side of the picture: a hold on it, on a button or between them, is 2× too (#1070).
                 modifier = swipes.padding(bottom = 8.dp).testTag(SHORT_RAIL_TAG).alpha(look.railAlpha).holdOverButtons(
                     enabled = !session.isLive,
@@ -1643,6 +1644,8 @@ private fun moreActions(
     onAutoplayNext = { enabled -> vm.updateSettings { it.copy(autoplayNext = enabled) } },
     pauseAtEnd = vm.settings.douyinPauseAtEnd.takeIf { session.source == Mode.DOUYIN && !session.isLive },
     onPauseAtEnd = { enabled -> vm.updateSettings { it.copy(douyinPauseAtEnd = enabled) } },
+    compactRail = vm.settings.douyinCompactRail.takeIf { session.source == Mode.DOUYIN && !session.isLive },
+    onCompactRail = { on -> vm.updateSettings { it.copy(douyinCompactRail = on) } },
     progressHidden = vm.hongguoProgressHidden.takeIf { session.isShortDrama },
     onProgressHidden = vm::updateHongguoProgressHidden,
     captionHidden = !vm.phoneOverlay.appearance.captionShown,

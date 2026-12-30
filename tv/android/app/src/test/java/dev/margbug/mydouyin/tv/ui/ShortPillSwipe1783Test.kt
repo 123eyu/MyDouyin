@@ -3,6 +3,7 @@ package dev.margbug.mydouyin.tv.ui
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -10,12 +11,14 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import dev.margbug.mydouyin.tv.R
 import dev.margbug.mydouyin.tv.core.Aspect
 import dev.margbug.mydouyin.tv.core.DanmakuInfo
 import dev.margbug.mydouyin.tv.core.CoreJson
 import dev.margbug.mydouyin.tv.core.FeedPage
 import dev.margbug.mydouyin.tv.core.MediaCard
 import dev.margbug.mydouyin.tv.core.Mode
+import dev.margbug.mydouyin.tv.core.PlayActions
 import dev.margbug.mydouyin.tv.core.PlayRequest
 import dev.margbug.mydouyin.tv.core.PlaySession
 import dev.margbug.mydouyin.tv.ui.phone.SHORT_RAIL_TAG
@@ -40,6 +43,8 @@ class ShortPillSwipe1783Test {
     private val core = PhoneTestCore(compose)
     private val vms = mutableListOf<AppViewModel>()
 
+    private val ACTIONS = PlayActions(canLike = true, canCollect = true, canFollow = true, likeCount = 7170, commentCount = 142, favoriteCount = 173, shareCount = 234)
+
     private fun card(i: Int) = MediaCard(Mode.DOUYIN, "d$i", "抖音短片$i", author = "作者$i", authorId = "sec$i", aspect = Aspect.VERTICAL, isVertical = true, durationSec = 15)
 
     @Before fun setUp() {
@@ -51,8 +56,9 @@ class ShortPillSwipe1783Test {
                 "/api/v1/modes/douyin/feed" -> PhoneTestCore.json(CoreJson.encodeToString(FeedPage(items = (0 until 4).map(::card))))
                 "/api/v1/play" -> {
                     val id = CoreJson.decodeFromString(PlayRequest.serializer(), body).id
-                    PhoneTestCore.json(CoreJson.encodeToString(PlaySession("s-$id", Mode.DOUYIN, id, streamUrl = core.server.url("/$id.mp4").toString(), durationSec = 15, danmaku = DanmakuInfo(supported = true))))
+                    PhoneTestCore.json(CoreJson.encodeToString(PlaySession("s-$id", Mode.DOUYIN, id, streamUrl = core.server.url("/$id.mp4").toString(), durationSec = 15, danmaku = DanmakuInfo(supported = true), actions = ACTIONS)))
                 }
+                "/api/v1/play/interact" -> PhoneTestCore.json(CoreJson.encodeToString(ACTIONS.copy(liked = true)))
                 "/api/v1/settings" -> if (req.method == "PUT") PhoneTestCore.json(body) else null
                 else -> if (url.encodedPath.endsWith(".mp4")) PhoneTestCore.json("", 404) else null
             }
@@ -107,6 +113,29 @@ class ShortPillSwipe1783Test {
         assertNull("the swipe opened no page", vm.creator)
         compose.onNodeWithText("@作者1").performClick()
         core.await { vm.creator?.authorId == "sec1" }
+    }
+
+    /** #1845: 精简右侧栏 leaves four keys; 互动 opens the other three, and a swipe that starts on it steps the feed. */
+    @Test fun theCompactRailKeepsThreeKeysBehindOne() {
+        val vm = open()
+        compose.onNodeWithContentDescription("听抖音").assertExists()
+        compose.runMain { vm.updateSettings { it.copy(douyinCompactRail = true) } }
+        compose.idleMain()
+        listOf("作者主页", "评论", "分享和更多").forEach { compose.onNodeWithContentDescription(it).assertExists() }
+        listOf("点赞", "收藏", "听抖音").forEach { compose.onNodeWithContentDescription(it).assertDoesNotExist() }
+
+        val menu = compose.onNodeWithContentDescription(compose.activity.getString(R.string.dy_rail_menu_open))
+        menu.swipeUp()
+        core.await { vm.playbackQueue?.index == 1 && vm.playback.session?.id == "d1" }
+        compose.idleMain()
+        menu.performClick()
+        compose.idleMain()
+        listOf("收藏", "听抖音").forEach { compose.onNodeWithContentDescription(it).assertExists() }
+        compose.onNodeWithContentDescription("点赞").performClick()
+        core.await { vm.playback.session?.actions?.liked == true }
+        compose.idleMain()
+        compose.onNodeWithContentDescription("收藏").assertDoesNotExist()
+        menu.assertIsSelected()
     }
 
     @Test fun aTapOnAPillClicksItAndNeverReachesThePicture() {
