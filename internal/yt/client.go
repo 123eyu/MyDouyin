@@ -62,6 +62,7 @@ type Client struct {
 	transCache      map[string]string
 	transCooldown   [3]time.Time
 	owners          map[string]owner       // by author name, see FillOwners
+	shortAuthors    map[string]string      // by video ID, see nameShorts
 	avatarsByID     map[string]avatarEntry // persistent channel avatar cache by ChannelID
 	avatarsByName   map[string]avatarEntry // persistent channel avatar cache by normalized Name
 	avatarSaveMu    sync.Mutex             // one write of youtube-avatars.json at a time
@@ -88,6 +89,7 @@ func New(cfg Config) *Client {
 		clientVersion: defaultClientVersion,
 		transCache:    make(map[string]string),
 		owners:        make(map[string]owner),
+		shortAuthors:  make(map[string]string),
 		avatarsByID:   make(map[string]avatarEntry),
 		avatarsByName: make(map[string]avatarEntry),
 	}
@@ -621,7 +623,11 @@ func (c *Client) authBrowseFeed(ctx context.Context, browseID, continuation stri
 		page.Items = slices.DeleteFunc(items, func(v Video) bool { return v.PlaylistID != "" })
 		page.Channels = parseSubChannels(doc)
 	}
-	c.hydrateAvatars(ctx, page.Items, page.Channels)
+	if browseID == BrowseSubs && c.cfg.PureWeb {
+		c.knownOwners(page.Items, nil) // FillOwners asks for the others once the page shows
+	} else {
+		c.hydrateAvatars(ctx, page.Items, page.Channels)
+	}
 	return page, nil
 }
 
