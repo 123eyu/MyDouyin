@@ -72,18 +72,18 @@ type hostFeature struct {
 }
 
 var (
-	readerPlatforms  = []string{PlatformDesktop, PlatformAndroid, PlatformAndroidTV, PlatformIOS}
-	desktopPlatforms = []string{PlatformDesktop}
+	desktopAndAndroidPlatforms = []string{PlatformDesktop, PlatformAndroid, PlatformAndroidTV}
+	desktopPlatforms           = []string{PlatformDesktop}
 )
 
 var hostFeatures = []hostFeature{
-	{name: FeaturePlayer, since: "0.3.40", platforms: readerPlatforms, fallback: "网页版按普通方式播放"},
-	{name: FeatureRelated, since: "0.3.40", platforms: readerPlatforms, fallback: "网页版不显示相关推荐"},
+	{name: FeaturePlayer, since: "0.3.40", platforms: desktopAndAndroidPlatforms, fallback: "iOS 和网页版按普通方式播放"},
+	{name: FeatureRelated, since: "0.3.40", platforms: desktopAndAndroidPlatforms, fallback: "iOS 和网页版不显示相关推荐"},
 	{name: FeatureMediaTransform, since: "0.3.41", platforms: allPlatforms},
 	{name: FeaturePosterTransform, since: "0.3.36", platforms: allPlatforms},
 	{name: FeatureToSimplified, since: "0.3.41", platforms: allPlatforms},
 	{name: FeatureChapterMarkdown, since: "0.3.44", platforms: desktopPlatforms, fallback: "其他端只显示 paragraphs，两种都要填"},
-	{name: FeatureEpisodeLocked, since: "0.3.21", platforms: readerPlatforms, fallback: "网页版没有文字阅读器"},
+	{name: FeatureEpisodeLocked, since: "0.3.45", platforms: desktopAndAndroidPlatforms, fallback: "iOS 和网页版暂未适配分集锁定；桌面端置灰，手机和电视端会在切集时跳过"},
 	{name: FeatureChapterNotes, since: "0.3.44", platforms: desktopPlatforms, fallback: "其他端没有划线和想法入口，正文要能单独阅读"},
 	{name: FeatureWebSign, since: "0.3.30", platforms: desktopPlatforms, fallback: "其他端请同时声明 cookie_auth 或 qr_login 提供登录"},
 	{name: FeatureUserAgent, since: "0.3.38", platforms: allPlatforms},
