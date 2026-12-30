@@ -438,6 +438,7 @@ private const val PREF_DOUYIN_GRID_ASPECT = "douyinGridAspect"
 private const val PREF_COMMENT_SWIPE_GESTURES = "commentSwipeGestures"
 private const val PREF_LEFT_SWIPE_OPENS_AUTHOR = "leftSwipeOpensAuthor"
 private const val PREF_DOUYIN_RECOMMEND_HIDES_LIVE = "douyinRecommendHidesLive"
+private const val PREF_DOUYIN_CITY = "douyinCity"
 private const val PREF_DOUYIN_RECOMMEND_ORIENT = "douyinRecommendOrient"
 
 /** 推荐 fetches past pages its filters leave empty until this many cards in a row are left out (the desktop's 连续过滤暂停上限, #1101). */
@@ -1586,7 +1587,7 @@ class AppViewModel internal constructor(
 
     /** True when [channelId] of the current mode is Douyin 推荐 or App 推荐 shown as a grid (#936). */
     internal fun showsDouyinRecommendGrid(channelId: String?): Boolean =
-        douyinRecommendGrid && mode == Mode.DOUYIN && channelId in DOUYIN_RECOMMEND_CHANNELS
+        douyinRecommendGrid && mode == Mode.DOUYIN && channelId in DOUYIN_SWIPE_CHANNELS
 
     var themeMode by mutableStateOf(loadThemeMode(modePreferences, isTv))
         private set
@@ -2698,6 +2699,7 @@ class AppViewModel internal constructor(
     private fun initialFilter(m: Mode, channel: String): Map<String, String> = when {
         m == Mode.HONGGUO && channel == "discover" && !touchRouting -> mapOf("theme" to "all")
         m == Mode.YOUTUBE && channel == YOUTUBE_SUBS && modePreferences.getBoolean(PREF_YOUTUBE_HIDE_SHORTS, false) -> mapOf("shorts" to "hide")
+        m == Mode.DOUYIN && channel == DOUYIN_NEARBY -> mapOf("city" to modePreferences.getString(PREF_DOUYIN_CITY, "").orEmpty())
         else -> emptyMap()
     }
 
@@ -2808,6 +2810,7 @@ class AppViewModel internal constructor(
         if (mode == Mode.YOUTUBE && ch == YOUTUBE_SUBS && key == "shorts") {
             modePreferences.edit().putBoolean(PREF_YOUTUBE_HIDE_SHORTS, value == "hide").apply()
         }
+        if (mode == Mode.DOUYIN && ch == DOUYIN_NEARBY) modePreferences.edit().putString(PREF_DOUYIN_CITY, value).apply()
         loadFeed(mode, ch, next)
     }
 
@@ -8749,8 +8752,14 @@ internal fun planMemoryTrim(level: Int): MemoryTrimPlan = when {
     )
 }
 
-/** Douyin's 推荐 and App 推荐: the same filters, grid, refresh and 不感兴趣 apply to both. */
-internal val DOUYIN_RECOMMEND_CHANNELS = listOf("recommend", "app")
+/** Douyin's 推荐 and App 推荐, swiped through or shown as a grid. */
+internal val DOUYIN_SWIPE_CHANNELS = listOf("recommend", "app")
+
+/** Douyin's 同城 (#1860), a grid whose `city` filter is kept across launches. */
+internal const val DOUYIN_NEARBY = "nearby"
+
+/** The same filters, refresh and 不感兴趣 apply to all of these. */
+internal val DOUYIN_RECOMMEND_CHANNELS = DOUYIN_SWIPE_CHANNELS + DOUYIN_NEARBY
 
 internal fun feedKeysToEvict(
     keys: Set<String>,

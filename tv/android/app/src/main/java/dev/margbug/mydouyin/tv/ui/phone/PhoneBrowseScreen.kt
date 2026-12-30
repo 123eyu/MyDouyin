@@ -66,6 +66,7 @@ import dev.margbug.mydouyin.tv.core.Aspect
 import dev.margbug.mydouyin.tv.core.ChannelKind
 import dev.margbug.mydouyin.tv.core.ChannelTab
 import dev.margbug.mydouyin.tv.core.FeedPage
+import dev.margbug.mydouyin.tv.core.FilterGroup
 import dev.margbug.mydouyin.tv.core.MediaCard
 import dev.margbug.mydouyin.tv.core.Mode
 import dev.margbug.mydouyin.tv.core.SHELF_HERO
@@ -89,7 +90,8 @@ import dev.margbug.mydouyin.tv.ui.LocalTouchLayout
 import dev.margbug.mydouyin.tv.ui.Page
 import dev.margbug.mydouyin.tv.ui.StatusMessage
 import dev.margbug.mydouyin.tv.ui.TouchLayout
-import dev.margbug.mydouyin.tv.ui.DOUYIN_RECOMMEND_CHANNELS
+import dev.margbug.mydouyin.tv.ui.DOUYIN_NEARBY
+import dev.margbug.mydouyin.tv.ui.DOUYIN_SWIPE_CHANNELS
 import dev.margbug.mydouyin.tv.ui.canShowDouyinDislike
 import dev.margbug.mydouyin.tv.ui.cardSupportsCreatorMenu
 import dev.margbug.mydouyin.tv.ui.cardSupportsDetailMenu
@@ -102,6 +104,7 @@ import dev.margbug.mydouyin.tv.ui.designsystem.PhoneIcon
 import dev.margbug.mydouyin.tv.ui.designsystem.PhoneIconButton
 import dev.margbug.mydouyin.tv.ui.designsystem.PhoneIcons
 import dev.margbug.mydouyin.tv.ui.designsystem.PhonePullToRefreshBox
+import dev.margbug.mydouyin.tv.ui.designsystem.PhoneSearchBar
 import dev.margbug.mydouyin.tv.ui.designsystem.PhoneSecondaryButton
 import dev.margbug.mydouyin.tv.ui.designsystem.PhoneSectionGroup
 import dev.margbug.mydouyin.tv.ui.designsystem.PhoneSegmentedControl
@@ -446,7 +449,8 @@ private fun EditorialFeed(vm: AppViewModel, tab: ChannelTab) {
             val heroFirst = sections.firstOrNull() is PhoneBrowseSection.Hero
             val filters: () -> Unit = {
                 if (page.filters.isNotEmpty()) item(key = "filters") {
-                    FilterChipBar(
+                    if (mode == Mode.DOUYIN && tab.id == DOUYIN_NEARBY) NearbyCityPicker(page.filters.first(), state.filter["city"].orEmpty(), vm::setFilter)
+                    else FilterChipBar(
                         page.filters,
                         state.filter,
                         filtersExpanded,
@@ -801,10 +805,46 @@ internal fun TabletChannelStrip(vm: AppViewModel) {
     }
 }
 
+/** 同城's city (#1860), a tap on which opens the list of them all: hundreds, so with a search. */
+@Composable
+private fun NearbyCityPicker(cities: FilterGroup, city: String, onSelect: (String, String) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    PhoneChip(
+        label = cities.options.firstOrNull { it.value == city }?.label ?: "选择城市",
+        selected = city.isNotEmpty(),
+        onClick = { open = true },
+        modifier = Modifier.padding(horizontal = 16.dp).semantics { contentDescription = "切换同城城市" },
+        trailingIcon = PhoneIcons.ChevronDown,
+    )
+    if (open) PhoneRootSheet {
+        PhoneBottomSheet(onDismiss = { open = false }, detent = 0.8f) {
+            val sheet = this
+            var query by remember { mutableStateOf("") }
+            PhoneSearchBar(query, { query = it }, "搜索城市", Modifier.fillMaxWidth().padding(horizontal = 16.dp))
+            LazyColumn(Modifier.fillMaxWidth().weight(1f), contentPadding = PaddingValues(16.dp)) {
+                items(cities.options.filter { query.trim() in it.label }, key = { it.value }) { option ->
+                    PhoneText(
+                        option.label,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .semantics { selected = option.value == city }
+                            .clickable(role = Role.RadioButton) {
+                                if (option.value != city) onSelect(cities.key, option.value)
+                                sheet.dismiss()
+                            }
+                            .padding(vertical = 12.dp),
+                        color = if (option.value == city) LocalAccent.current else MyDouyinColors.current.textPrimary,
+                    )
+                }
+            }
+        }
+    }
+}
+
 /** Douyin 推荐's switch between the single-video swipe feed and the grid of videos (#936), in its top bar. */
 @Composable
 internal fun DouyinRecommendViewToggle(vm: AppViewModel) {
-    if (vm.mode != Mode.DOUYIN || vm.channelId !in DOUYIN_RECOMMEND_CHANNELS) return
+    if (vm.mode != Mode.DOUYIN || vm.channelId !in DOUYIN_SWIPE_CHANNELS) return
     val tokens = MyDouyinColors.current
     val grid = vm.douyinRecommendGrid
     PhoneIconButton(
