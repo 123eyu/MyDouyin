@@ -659,7 +659,8 @@ func (c *Core) search(r *http.Request) (any, error) {
 		return nil, errBadRequest("缺少搜索词")
 	}
 	mode := q.Get("mode")
-	targets := c.allModes()
+	hidden := c.env.settings.Get().HiddenModes
+	targets := slices.DeleteFunc(c.allModes(), func(m Mode) bool { return slices.Contains(hidden, m) })
 	singleMode := false
 	if mode != "" && mode != "all" {
 		m, ok := c.parseMode(mode)

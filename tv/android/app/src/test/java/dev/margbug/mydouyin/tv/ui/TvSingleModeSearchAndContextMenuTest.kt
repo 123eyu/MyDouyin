@@ -233,6 +233,18 @@ class TvSingleModeSearchAndContextMenuTest {
         }
     }
 
+    /** #1876: results of 全部 already found leave out a platform hidden since. */
+    @Test
+    @Config(sdk = [35])
+    fun hidingAPlatformDropsItFromTheResultsShown() {
+        val vm = createReadyVm(Mode.BILI)
+        composeRule.runMain { vm.openGlobalSearch(); vm.submitSearch("猫", allSources = true) }
+        composeRule.awaitMain { vm.search.submission?.load?.valueOrNull?.sections?.singleOrNull()?.source == Mode.DOUYIN }
+        composeRule.runMain { vm.toggleModeVisibility(Mode.DOUYIN) }
+        composeRule.awaitMain { vm.search.submission?.load?.valueOrNull?.sections?.isEmpty() == true }
+        assertEquals(listOf("all:猫"), searchRequests)
+    }
+
     @Test
     fun modeSupportsSearchHonorsBuiltinAndPluginCapabilities() {
         assertTrue(modeSupportsSearch(Mode.DOUYIN))

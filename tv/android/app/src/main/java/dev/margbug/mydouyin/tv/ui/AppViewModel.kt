@@ -6637,6 +6637,13 @@ class AppViewModel internal constructor(
             invalidateMode(Mode.TVBOX)
             refreshSources()
         }
+        // The search tab keeps its results; a platform hidden since is not among them (#1876).
+        val searched = search.submission
+        val found = searched?.load?.valueOrNull
+        if (prev.hiddenModes != saved.hiddenModes && searched?.mode == null && found != null) {
+            val shown = found.copy(sections = found.sections.filter { it.source !in saved.hiddenModes })
+            search = search.copy(submission = searched.copy(load = Load.Ready(shown)))
+        }
         if (prev.hiddenDouyinPickTabs != saved.hiddenDouyinPickTabs) {
             val old = feeds.remove(feedKey(Mode.DOUYIN, "picks"))
             if (mode == Mode.DOUYIN && channelId == "picks" && "picks" !in saved.hiddenDouyinChannels) {
