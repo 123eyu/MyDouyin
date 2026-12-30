@@ -3523,6 +3523,9 @@ func pluginStagePosterBitmap(p *pluginApp, pl *pluginPlayer, posterURL string) *
 			}
 		}
 	}
+	if posterURL != "" && pluginIsTimeline(p) { // the list has it already
+		return timelinePicture(p.img, posterURL, true)
+	}
 	if posterURL != "" {
 		if bmp := p.img.get(posterURL); bmp != nil {
 			return bmp

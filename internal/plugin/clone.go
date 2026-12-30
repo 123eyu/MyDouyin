@@ -322,6 +322,7 @@ func cloneQuotedPost(in *QuotedPost) *QuotedPost {
 	} {
 		*s = strings.Clone(*s)
 	}
+	out.Media = cloneGalleryImages(in.Media)
 	out.Translation = clonePostTranslation(in.Translation)
 	return &out
 }
@@ -406,7 +407,7 @@ func cloneCatalogCard(c CatalogCard) CatalogCard {
 	}
 	for _, s := range []*string{&out.ID, &out.WorkID, &out.Title, &out.ContentKind, &out.KindLabel, &out.Area, &out.Language,
 		&out.PosterURL, &out.BackdropURL, &out.Remarks, &out.Description, &out.Score, &out.CoverAspect, &out.Aspect, &out.AvatarURL,
-		&out.AuthorID, &out.AuthorToken, &out.AuthorHandle, &out.AuthorVerified, &out.RepostedBy, &out.ReplyTo, &out.TimeText,
+		&out.AuthorID, &out.AuthorToken, &out.AuthorHandle, &out.AuthorVerified, &out.RepostedBy, &out.ReplyTo, &out.ReplyToID, &out.TimeText,
 		&out.PreviewURL, &out.PreviewURLKind} {
 		*s = strings.Clone(*s)
 	}

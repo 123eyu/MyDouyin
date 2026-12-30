@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/egoist/mygo/ui"
@@ -35,7 +36,7 @@ func (a *app) pluginLoadGallery(p *pluginApp, pg *pluginPage) {
 		defer cancel()
 		detail, err := inst.Detail(ctx, g.card.ID)
 		a.post(func() {
-			if !a.pluginAlive(p) || p.top() != pg {
+			if !a.pluginAlive(p) || !slices.Contains(p.stack, pg) {
 				return
 			}
 			g.cancel = nil

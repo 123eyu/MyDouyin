@@ -461,6 +461,7 @@ type QuotedPost struct {
 	Text               string           `json:"text,omitempty"`
 	PosterURL          string           `json:"poster_url,omitempty"`
 	PosterAspect       float64          `json:"poster_aspect,omitempty"`
+	Media              []GalleryImage   `json:"media,omitempty"` // all its pictures, shown once it is opened
 	Playable           bool             `json:"playable,omitempty"`
 	Translation        *PostTranslation `json:"translation,omitempty"`
 	Translatable       bool             `json:"translatable,omitempty"`
@@ -505,7 +506,8 @@ type CatalogCard struct {
 	AuthorVerified     string           `json:"author_verified,omitempty"`
 	AuthorAvatarSquare bool             `json:"author_avatar_square,omitempty"`
 	RepostedBy         string           `json:"reposted_by,omitempty"`
-	ReplyTo            string           `json:"reply_to,omitempty"` // "@handle" of whom a post replies to
+	ReplyTo            string           `json:"reply_to,omitempty"`    // "@handle" of whom a post replies to
+	ReplyToID          string           `json:"reply_to_id,omitempty"` // the post it replies to: under that one in a list, both stand as one thread
 	Pinned             bool             `json:"pinned,omitempty"`
 	LinkCard           *LinkCard        `json:"link_card,omitempty"`
 	TimeText           string           `json:"time_text,omitempty"`
