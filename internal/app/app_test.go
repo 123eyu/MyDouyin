@@ -2716,7 +2716,7 @@ func TestBarExtras(t *testing.T) {
 		sent = append(sent, fmt.Sprint("later ", id, " ", on))
 		return <-answer
 	}
-	a.sendDanmaku = func(id string, at time.Duration, text string) error {
+	a.sendDanmaku = func(id, _ string, at time.Duration, text string) error {
 		sent = append(sent, "dm "+id+" "+text)
 		return <-answer
 	}
