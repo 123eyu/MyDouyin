@@ -197,7 +197,6 @@ struct CoreStartConfig: Codable, Sendable, Hashable {
     var deviceId: String
     var deviceName: String
     var appVersion: String
-    /// What plugins read from host.env(): "ios", and the version without the "-ios" of `appVersion`.
     var platform: String = ""
     var hostVersion: String = ""
     var systemProxy: String = ""
@@ -251,22 +250,6 @@ struct CorePluginPlayer: WireDefaultable, Sendable {
     }
 }
 
-/// A plugin's web sign-in, from its manifest's `auth` (internal/plugin WebLoginSpec, checked by the core).
-struct CorePluginWebAuth: Codable, Sendable, Hashable {
-    @Lenient var loginUrl: String = ""
-    @Lenient var domain: String = ""
-    @Lenient var extraDomains: [String] = []
-    @Lenient var oauthDomains: [String] = []
-    /// Any one of these means signed in.
-    @Lenient var sessionCookies: [String] = []
-    /// All of these have to be there.
-    @Lenient var requiredCookies: [String] = []
-    @Lenient var visitorsHaveSession: Bool = false
-    @Lenient var userAgent: String = ""
-    /// What signing out removes from the web views; empty means all of the site's cookies.
-    @Lenient var clearCookies: [String] = []
-}
-
 struct CoreModeInfo: Codable, Sendable, Hashable {
     var id: ModeID
     @Lenient var name: String = ""
@@ -284,8 +267,42 @@ struct CoreModeInfo: Codable, Sendable, Hashable {
     /// A plugin's manifest layout, e.g. "waterfall" for a note community.
     @Lenient var layout: String = ""
     @Lenient var player: CorePluginPlayer = CorePluginPlayer()
-    /// How to sign in on the plugin's own login page; nil when it offers none.
-    var auth: CorePluginWebAuth? = nil
+    @Lenient var webLogins: [CoreWebLogin] = []
+    /// A mode's QR logins when it has one per site (MyLive); `CoreAuthState.canQr` tells of the others'.
+    @Lenient var qrLogins: [CoreQRLogin] = []
+}
+
+struct CoreQRLogin: Codable, Sendable, Hashable {
+    @Lenient var id: String = ""
+    @Lenient var title: String = ""
+}
+
+/// A site's own login page the app can show, and what tells that someone signed in there
+/// (Go `WebLogin`): built-in modes' from the core, a plugin's from its manifest.
+struct CoreWebLogin: Codable, Sendable, Hashable {
+    /// What the login methods call it; "" is 内置网页登录.
+    @Lenient var title: String = ""
+    /// Where on the page to sign in, for a site whose login page is its home page, wider than a phone.
+    @Lenient var hint: String = ""
+    @Lenient var url: String = ""
+    /// The site's own, the main one first: only their cookies are read.
+    @Lenient var domains: [String] = []
+    /// Google, QQ and others the page may go to.
+    @Lenient var popupHosts: [String] = []
+    /// Any of them means signed in. Without them and `tokenJs` only 完成 imports.
+    @Lenient var sessionCookies: [String] = []
+    @Lenient var requiredCookies: [String] = []
+    /// Visitors get a session cookie too, which the core turns down.
+    @Lenient var visitorSession: Bool = false
+    /// How long after the session cookie the site goes on writing the others the core needs.
+    @Lenient var settleSec: Int = 0
+    /// Reads the login of a site that keeps a token in the page's storage, not a cookie; "" while signed out.
+    @Lenient var tokenJs: String = ""
+    @Lenient var userAgent: String = ""
+    /// Shows the page as Safari: Google signs no one in on a page whose browser is not the one it says.
+    @Lenient var nativeUserAgent: Bool = false
+    /// Goes through the overseas proxy, where one is set.
+    @Lenient var proxied: Bool = false
 }
 
 struct CoreModesResponse: Codable, Sendable, Hashable {
@@ -429,6 +446,7 @@ struct CoreCommentReply: Codable, Sendable, Hashable {
     @Lenient var author: String = ""
     @Lenient var avatar: String = ""
     @Lenient var replyTo: String = ""
+    @Lenient var replyToReplyId: String = ""
     @Lenient var text: String = ""
     @Lenient var timeText: String = ""
     @Lenient var location: String = ""
@@ -455,6 +473,7 @@ struct CoreComment: Codable, Sendable, Hashable {
     @Lenient var timeText: String = ""
     @Lenient var location: String = ""
     @Lenient var replyTo: String = ""
+    @Lenient var replyToReplyId: String = ""
     @Lenient var score: String = ""
     @Lenient var likeCount: Int64 = 0
     @Lenient var liked: Bool = false

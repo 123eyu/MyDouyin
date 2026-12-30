@@ -1,5 +1,4 @@
 import UIKit
-import WebKit
 
 extension Notification.Name {
     static let myDouyinModeDidChange = Notification.Name("MyDouyin.ModeDidChange")
@@ -1713,13 +1712,6 @@ final class AppStore {
     func logout(_ mode: ModeID) async throws {
         try await client().logout(mode: mode)
         if mode == .douyin { bridge?.forgetDouyinLogin() }
-        // The login page would show the account signed out of otherwise.
-        if let auth = mode.webAuth, let site = WebLoginSiteSpec.declared(auth) {
-            let store = WKWebsiteDataStore.default().httpCookieStore
-            for cookie in await store.allCookies() where site.clears(cookie, named: auth.clearCookies) {
-                await store.deleteCookie(cookie)
-            }
-        }
         await refreshModeStatuses()
     }
 

@@ -108,10 +108,10 @@ func cloneAuthSpec(in *AuthSpec) *AuthSpec {
 		ClearCookies:        cloneStringSlice(in.ClearCookies),
 		VolatileCookies:     cloneStringSlice(in.VolatileCookies),
 		PopupHosts:          cloneStringSlice(in.PopupHosts),
-		SessionCookies:      cloneStringSlice(in.SessionCookies),
-		RequiredCookies:     cloneStringSlice(in.RequiredCookies),
-		VisitorsHaveSession: in.VisitorsHaveSession,
-		OAuthHosts:          cloneStringSlice(in.OAuthHosts),
+		SessionCookies:  cloneStringSlice(in.SessionCookies),
+		RequiredCookies: cloneStringSlice(in.RequiredCookies),
+		VisitorSession:  in.VisitorSession,
+		NativeUserAgent: in.NativeUserAgent,
 	}
 }
 
@@ -657,6 +657,8 @@ func cloneEpisodeItem(ep EpisodeItem) EpisodeItem {
 		PositionSec:     ep.PositionSec,
 		ProgressPercent: ep.ProgressPercent,
 		Watched:         ep.Watched,
+		Locked:          ep.Locked,
+		Note:            strings.Clone(ep.Note),
 	}
 }
 

@@ -31,6 +31,7 @@ import (
 	"douyin/internal/plugin"
 	"douyin/internal/securestore"
 	"douyin/internal/tvbox"
+	"douyin/internal/yt"
 )
 
 // Config is startCore's configJson.
@@ -577,6 +578,7 @@ func (c *Core) Stop() {
 }
 
 func (c *Core) onBridgeConnect() {
+	media.SetH5EDecryptNals(c.env.bridge.decryptH5E)
 	if ep := c.env.activeWebProxyEndpoint(); ep != "" {
 		c.pushWebProxy(ep, false)
 	}
@@ -737,7 +739,9 @@ func (c *Core) modeMetaOf(m Mode) ModeInfo {
 	if pm, ok := c.pluginManifest(m); ok {
 		return pluginModeInfo(pm)
 	}
-	return modeMeta[m]
+	info := modeMeta[m]
+	info.WebLogins, info.QRLogins = webLogins[m], qrLogins[m]
+	return info
 }
 
 func (c *Core) snapshotLazyModes() []*lazyMode {
@@ -816,7 +820,11 @@ func (c *Core) signInMode(m Mode) adapter {
 	if !ok {
 		return nil
 	}
-	if _, err := os.Stat(filepath.Join(filepath.Dir(c.env.profileDir), filepath.FromSlash(f))); err != nil {
+	saved := func(f string) bool {
+		_, err := os.Stat(filepath.Join(filepath.Dir(c.env.profileDir), filepath.FromSlash(f)))
+		return err == nil
+	}
+	if !saved(f) && (m != ModeYouTube || !saved("Douyin/"+yt.WebCookieFile)) {
 		return nil
 	}
 	a, _ := c.modeLocked(m)

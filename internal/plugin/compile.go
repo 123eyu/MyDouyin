@@ -33,6 +33,7 @@ type pluginHooks struct {
 	resolveEpisode     resolvedHook
 	resolveLine        resolvedHook
 	resolvePlayable    resolvedHook
+	transcript         resolvedHook
 	danmaku            resolvedHook
 	aiSearch           resolvedHook
 	authStatus         resolvedHook
@@ -52,6 +53,7 @@ type pluginHooks struct {
 	interact           resolvedHook
 	collectionBoards   resolvedHook
 	collectToBoard     resolvedHook
+	imageHeaders       resolvedHook
 	emojis             resolvedHook
 	userProfile        resolvedHook
 	translate          resolvedHook
@@ -248,6 +250,7 @@ func resolveAllHooks(mod *moejs.Module) (pluginHooks, []string) {
 		resolveEpisode:     hook("resolveEpisode"),
 		resolveLine:        hook("resolveLine"),
 		resolvePlayable:    hook("resolvePlayable"),
+		transcript:         hook("transcript"),
 		danmaku:            hook("danmaku"),
 		aiSearch:           hook("aiSearch"),
 		authStatus:         hook("authStatus"),
@@ -267,6 +270,7 @@ func resolveAllHooks(mod *moejs.Module) (pluginHooks, []string) {
 		interact:           hook("interact"),
 		collectionBoards:   hook("collectionBoards"),
 		collectToBoard:     hook("collectToBoard"),
+		imageHeaders:       hook("imageHeaders"),
 		emojis:             hook("emojis"),
 		userProfile:        hook("userProfile"),
 		translate:          hook("translate"),

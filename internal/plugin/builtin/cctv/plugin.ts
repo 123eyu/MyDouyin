@@ -131,6 +131,28 @@ const YSP_PID_TO_CNTV_SLUG: Record<string, string> = {
   "600002264": "cctv4k"
 };
 
+const YSP_CNTV_STREAM_FALLBACK: Record<string, { pid: string; streamId: string }> = {
+  cctv1: { pid: "600001859", streamId: "2024078201" },
+  cctv2: { pid: "600001800", streamId: "2024075401" },
+  cctv3: { pid: "600001801", streamId: "2024068501" },
+  cctv4: { pid: "600001814", streamId: "2029797101" },
+  cctv5: { pid: "600001818", streamId: "2024078401" },
+  cctv5plus: { pid: "600001817", streamId: "2024078001" },
+  cctv6: { pid: "600001802", streamId: "2030868901" },
+  cctv7: { pid: "600004092", streamId: "2024072001" },
+  cctv8: { pid: "600001803", streamId: "2029793001" },
+  cctvjilu: { pid: "600004078", streamId: "2024078601" },
+  cctv10: { pid: "600001805", streamId: "2024078701" },
+  cctv11: { pid: "600001806", streamId: "2027248701" },
+  cctv12: { pid: "600001807", streamId: "2027248801" },
+  cctv13: { pid: "600001811", streamId: "2029797201" },
+  cctvchild: { pid: "600001809", streamId: "2027248901" },
+  cctv15: { pid: "600001815", streamId: "2027249001" },
+  cctv16: { pid: "600098637", streamId: "2027249101" },
+  cctv17: { pid: "600001810", streamId: "2027249401" },
+  cctv4k: { pid: "600002264", streamId: "2029810301" },
+};
+
 const YSP_EXTRA_META: Record<string, { name: string; num: string; cat: "intl" | "uhd" }> = {
   "600099502": {
     "name": "CCTV-16 4K 超高清",
@@ -753,16 +775,88 @@ interface CdnDef {
   id: string;
   name: string;
   host: string;
+  hostSuffix: string;
 }
 
 const CDN_DEFS: CdnDef[] = [
-  { id: "txy", name: "腾讯云", host: "ldncctvwbcdtxy.liveplay.myqcloud.com" },
-  { id: "ks", name: "金山云", host: "ldncctvwbcdks.v.kcdnvip.com" },
-  { id: "ali", name: "阿里云", host: "ldncctvwbcdali.v.myalicdn.com" },
-  { id: "wsc", name: "网宿", host: "ldncctvwbcdcnc.v.wscdns.com" },
-  { id: "byte", name: "火山引擎", host: "ldncctvwbcdbyte.volcfcdn.com" },
-  { id: "bd", name: "百度云", host: "ldncctvwbcdbd.a.bdydns.com" },
+  { id: "txy", name: "腾讯云", host: "ldncctvwbcdtxy.liveplay.myqcloud.com", hostSuffix: "txy.liveplay.myqcloud.com" },
+  { id: "ks", name: "金山云", host: "ldncctvwbcdks.v.kcdnvip.com", hostSuffix: "ks.v.kcdnvip.com" },
+  { id: "ali", name: "阿里云", host: "ldncctvwbcdali.v.myalicdn.com", hostSuffix: "ali.v.myalicdn.com" },
+  { id: "wsc", name: "网宿", host: "ldncctvwbcdcnc.v.wscdns.com", hostSuffix: "cnc.v.wscdns.com" },
+  { id: "byte", name: "火山引擎", host: "ldncctvwbcdbyte.volcfcdn.com", hostSuffix: "byte.volcfcdn.com" },
+  { id: "bd", name: "百度云", host: "ldncctvwbcdbd.a.bdydns.com", hostSuffix: "bd.a.bdydns.com" },
 ];
+
+interface CntvVdnTarget {
+  ack: boolean;
+  prefix: string;      // e.g. "ldncctvwbcd", "ldocctvwbcd", "ldcctvwbcd"
+  streamPath: string;  // e.g. "cdrmldcctveurope_1", "cdrmldcctv9_1"
+  preferredCdnId: string;
+  hls2Url: string;
+  audioUrl: string;
+  fetchedAt: number;
+}
+
+const CNTV_VDN_TTL_MS = 10 * 60 * 1000;
+const cntvVdnCache = new Map<string, CntvVdnTarget>();
+
+async function fetchCntvVdnTarget(slug: string): Promise<CntvVdnTarget | null> {
+  if (isTestFixture()) return null;
+  const hit = cntvVdnCache.get(slug);
+  if (hit && Date.now() - hit.fetchedAt < CNTV_VDN_TTL_MS) return hit;
+  try {
+    const url = `https://vdn.live.cntv.cn/api2/liveHtml5.do?channel=pw://cctv_p2p_hd${encodeURIComponent(slug)}&client=html5`;
+    const resp = await fetchWithTimeout(
+      url,
+      { method: "GET", headers: { "User-Agent": USER_AGENT, Referer: "https://tv.cctv.com/" } },
+      MASTER_TIMEOUT_MS
+    );
+    if (!resp.ok) return null;
+    const txt = await resp.text();
+    const s = txt.indexOf("{");
+    const e = txt.lastIndexOf("}");
+    if (s < 0 || e <= s) return null;
+    const data = JSON.parse(txt.slice(s, e + 1));
+    const ack = String(data?.ack || "").toLowerCase() === "yes";
+    const hls2 = String(data?.hls_url?.hls2 || "").trim();
+    const hls6 = String(data?.hls_url?.hls6 || "").trim();
+    let prefix = "";
+    let streamPath = "";
+    let preferredCdnId = "";
+    if (hls2) {
+      try {
+        const u = new URL(hls2);
+        const m = /^\/(ld[no]?cctvwbcd)\/(cdrmld[^/]+_1)\/index\.m3u8/i.exec(u.pathname);
+        if (m) {
+          prefix = m[1].toLowerCase();
+          streamPath = m[2];
+        }
+        const hostLow = u.hostname.toLowerCase();
+        for (const cdn of CDN_DEFS) {
+          if (hostLow.endsWith(cdn.hostSuffix)) {
+            preferredCdnId = cdn.id;
+            break;
+          }
+        }
+      } catch {
+        // ignore URL parse error
+      }
+    }
+    const target: CntvVdnTarget = {
+      ack,
+      prefix,
+      streamPath,
+      preferredCdnId,
+      hls2Url: hls2,
+      audioUrl: hls6,
+      fetchedAt: Date.now(),
+    };
+    cntvVdnCache.set(slug, target);
+    return target;
+  } catch {
+    return null;
+  }
+}
 
 const POSTER_HOST = "piccpndali.v.myalicdn.com";
 const AUDIO_HOST = "piccpndali.v.myalicdn.com";
@@ -804,9 +898,12 @@ function apiBase(): string {
 //   伴音音频:     <base>/cdn/audio/<slug>_2.m3u8
 //   频道海报:     <base>/cdn/pic/<slug>_2.png
 // 生产模式下使用各家 CDN 真实域名。
-function masterURL(cdn: CdnDef, slug: string): string {
+function masterURL(cdn: CdnDef, slug: string, vdn?: CntvVdnTarget | null): string {
   if (isTestFixture()) {
     return `${apiBase()}/cdn/${cdn.id}/ldncctvwbcd/cdrmld${slug}_1/index.m3u8`;
+  }
+  if (vdn && vdn.prefix && vdn.streamPath) {
+    return `https://${vdn.prefix}${cdn.hostSuffix}/${vdn.prefix}/${vdn.streamPath}/index.m3u8?b=200-2100`;
   }
   return `https://${cdn.host}/ldncctvwbcd/cdrmld${slug}_1/index.m3u8?b=200-2100`;
 }
@@ -1036,7 +1133,7 @@ function channelToCard(ch: ChannelDef, info: EpgInfo | null): CatalogCard {
     work_id: ch.slug,
     title: ch.name,
     content_kind: "tv_live",
-    area: "中国",
+    area: "",
     language: "中文",
     genres: [CATEGORY_LABELS[ch.cat]],
     poster_url: posterURL(ch.slug),
@@ -1708,7 +1805,7 @@ function extendedChannelToCard(ch: ChannelDef, info: EpgInfo | null): CatalogCar
     work_id: ch.slug,
     title: ch.name,
     content_kind: "tv_live",
-    area: "中国",
+    area: "",
     language: "中文",
     genres: [catLabel],
     poster_url: ch.logo || posterURL(ch.slug),
@@ -1781,11 +1878,45 @@ async function buildGdtvLines(ch: ChannelDef): Promise<LineOption[]> {
   ];
 }
 
+function yspPairForCntvSlug(slug: string): { pid: string; streamId: string } | null {
+  for (const raw of latestYspRaw) {
+    if (!raw || raw.isVip || !raw.pid || !raw.streamId) continue;
+    if (YSP_PID_TO_CNTV_SLUG[raw.pid] === slug) {
+      return { pid: raw.pid, streamId: raw.streamId };
+    }
+  }
+  return YSP_CNTV_STREAM_FALLBACK[slug] || null;
+}
+
 async function buildAnyLines(ch: ChannelDef): Promise<{ lines: LineOption[]; primaryCdnId: string }> {
   const src = sourceTagOf(ch);
   if (src === "cntv") {
-    const built = await buildChannelLines(ch);
-    return { lines: built.lines, primaryCdnId: built.primaryCdnId };
+    const yspPair = !isTestFixture() ? yspPairForCntvSlug(ch.slug) : null;
+    // CCTV-4K has been retired from CNTV VDN (ack=no); resolve via Yangshipin directly when desktop bridge is active.
+    if (ch.slug === "cctv4k" && yspPair && (await bridgeHealthy())) {
+      try {
+        const yspLines = await buildYspLines({ ...ch, pid: yspPair.pid, streamId: yspPair.streamId });
+        if (yspLines.length > 0) {
+          return { lines: yspLines, primaryCdnId: yspLines[0].id };
+        }
+      } catch {
+        // fall through to CNTV probe
+      }
+    }
+    try {
+      const built = await buildChannelLines(ch);
+      const hasVideo = built.lines.some((l) => l.url_kind !== "live_audio");
+      if (hasVideo || !yspPair || !(await bridgeHealthy())) {
+        return { lines: built.lines, primaryCdnId: built.primaryCdnId };
+      }
+    } catch (err) {
+      if (!yspPair || !(await bridgeHealthy())) {
+        throw err;
+      }
+    }
+    const yspLines = await buildYspLines({ ...ch, pid: yspPair!.pid, streamId: yspPair!.streamId });
+    if (yspLines.length === 0) throw new Error("该频道暂无可用直播流，请稍后重试");
+    return { lines: yspLines, primaryCdnId: yspLines[0].id };
   }
   const lines = src === "ysp" || src === "weishi" ? await buildYspLines(ch) : await buildGdtvLines(ch);
   if (lines.length === 0) throw new Error("该频道暂无可用直播流，请稍后重试");
@@ -1805,7 +1936,10 @@ function pickAnyPreferredLine(lines: LineOption[], preferredProviderId: string, 
   return pickPreferredLine(lines, preferredProviderId, primaryCdnId);
 }
 
-function headersForChannel(ch: ChannelDef): Record<string, string> {
+function headersForChannel(ch: ChannelDef, lineId?: string): Record<string, string> {
+  if (lineId && lineId.indexOf("ysp-") === 0) {
+    return { "User-Agent": USER_AGENT, Referer: "https://www.yangshipin.cn/", Origin: "https://www.yangshipin.cn" };
+  }
   switch (sourceTagOf(ch)) {
     case "ysp":
     case "weishi":
@@ -2183,8 +2317,8 @@ function isValidPlaylistBody(body: string): boolean {
   return !!body && body.includes("#EXTM3U");
 }
 
-async function probeMaster(cdn: CdnDef, slug: string): Promise<MasterProbeResult> {
-  const url = masterURL(cdn, slug);
+async function probeMaster(cdn: CdnDef, slug: string, vdn?: CntvVdnTarget | null): Promise<MasterProbeResult> {
+  const url = masterURL(cdn, slug, vdn);
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
       const resp = await fetchWithTimeout(
@@ -2202,6 +2336,24 @@ async function probeMaster(cdn: CdnDef, slug: string): Promise<MasterProbeResult
       const body = await resp.text();
       if (!isValidPlaylistBody(body)) continue;
       const variants = parseMasterPlaylist(body, url);
+      // In production, verify the top media sub-playlist is actually live (#EXTINF) so
+      // stale CDN edge masters pointing to 404 sub-playlists are never chosen first.
+      if (!isTestFixture() && variants.length > 0) {
+        const subResp = await fetchWithTimeout(
+          variants[0].url,
+          {
+            method: "GET",
+            headers: {
+              "User-Agent": USER_AGENT,
+              Referer: "https://tv.cctv.com/",
+            },
+          },
+          MASTER_TIMEOUT_MS
+        );
+        if (!subResp.ok) continue;
+        const subBody = await subResp.text();
+        if (!subBody.includes("#EXTINF")) continue;
+      }
       return { cdn, masterUrl: url, variants, ok: true };
     } catch {
       // 重试一次后放弃该 CDN。
@@ -2250,9 +2402,28 @@ interface BuiltLines {
 }
 
 async function buildChannelLines(ch: ChannelDef): Promise<BuiltLines> {
-  const probeCdns = CDN_DEFS.slice(0, PROBE_CDN_COUNT);
-  const probed = await Promise.all(probeCdns.map((cdn) => probeMaster(cdn, ch.slug)));
+  const vdn = await fetchCntvVdnTarget(ch.slug);
+  if (vdn && !vdn.ack) {
+    throw new Error("该频道暂无可用直播流，请稍后重试");
+  }
+  // Put VDN's recommended CDN first when available so the healthiest edge is probed first.
+  const orderedCdns = CDN_DEFS.slice();
+  if (vdn && vdn.preferredCdnId) {
+    const idx = orderedCdns.findIndex((c) => c.id === vdn.preferredCdnId);
+    if (idx > 0) {
+      const [pref] = orderedCdns.splice(idx, 1);
+      orderedCdns.unshift(pref);
+    }
+  }
+  const probeCdns = orderedCdns.slice(0, PROBE_CDN_COUNT);
+  const probed = await Promise.all(probeCdns.map((cdn) => probeMaster(cdn, ch.slug, vdn)));
   const usable = probed.filter((p) => p.ok);
+  if (usable.length === 0) {
+    // Also try remaining CDNs before failing in case the top 3 edges were degraded.
+    const restCdns = orderedCdns.slice(PROBE_CDN_COUNT);
+    const restProbed = await Promise.all(restCdns.map((cdn) => probeMaster(cdn, ch.slug, vdn)));
+    usable.push(...restProbed.filter((p) => p.ok));
+  }
   if (usable.length === 0) {
     throw new Error("该频道暂无可用直播流，请稍后重试");
   }
@@ -2311,14 +2482,14 @@ async function buildChannelLines(ch: ChannelDef): Promise<BuiltLines> {
   }
 
   // 未探测的 CDN 作为兜底线路（主机端打开失败时会逐条尝试）。
-  for (const cdn of CDN_DEFS.slice(PROBE_CDN_COUNT)) {
+  for (const cdn of orderedCdns) {
     if (lines.length >= MAX_VIDEO_LINES) break;
     if (probeCdns.some((p) => p.id === cdn.id)) continue;
     pushLine({
       id: `cdn-${cdn.id}`,
       provider_id: `cdn-${cdn.id}`,
       label: `${cdn.name} · 自适应`,
-      url: masterURL(cdn, ch.slug),
+      url: masterURL(cdn, ch.slug, vdn),
       url_kind: "live_hls",
       resolve_required: false,
       preference_weight: weightAt(lines.length),
@@ -2327,7 +2498,7 @@ async function buildChannelLines(ch: ChannelDef): Promise<BuiltLines> {
   }
 
   // 伴音线路：只有部分频道存在，先探测再加。
-  const audio = await probeAudioPlaylist(ch.slug);
+  const audio = (vdn && vdn.audioUrl) || (await probeAudioPlaylist(ch.slug));
   if (audio) {
     pushLine({
       id: "audio",
@@ -2396,7 +2567,7 @@ export async function resolvePlayable(
     is_live: true,
     provider_id: chosen.provider_id,
     label: chosen.label,
-    headers: headersForChannel(ch),
+    headers: headersForChannel(ch, chosen.id),
     episode_id: ch.slug,
     episode_token: ch.slug,
     display_name: displayNameForAny(ch, info),

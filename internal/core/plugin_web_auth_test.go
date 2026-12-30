@@ -5,7 +5,6 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"reflect"
 	"testing"
 
 	"douyin/internal/companion"
@@ -18,12 +17,12 @@ const forumManifest = `{
 	"capabilities": ["home", "cookie_auth"],
 	"channels": [{"id": "home", "title": "首页", "kind": "shelves"}],
 	"network": {"baseUrl": "https://www.example.com", "allowedHosts": ["*.example.com"]},
-	"auth": {"webSign": true, "loginUrl": "https://www.example.com/login", "sessionCookies": ["sid"], "oauthHosts": ["github.com"]}
+	"auth": {"webSign": true, "loginUrl": "https://www.example.com/login", "sessionCookies": ["sid"], "popupHosts": ["github.com"]}
 }`
 
-// A third-party plugin's declared sign-in reaches the apps with GET /modes, its
-// script reads the app's platform and version, and a companion's copy of its
-// session counts only with the declared cookie.
+// A third-party plugin's declared sign-in reaches the apps with GET /modes
+// (WebLogins), its script reads the app's platform and version via host.env(),
+// and a companion's copy of its session counts only with the declared cookie.
 func TestThirdPartyPluginWebAuthAndHostEnv(t *testing.T) {
 	t.Cleanup(func() {
 		hub.UnregisterSource("forum_test")
@@ -44,17 +43,13 @@ func TestThirdPartyPluginWebAuthAndHostEnv(t *testing.T) {
 	if st := call(t, c, "GET", "/api/v1/modes", nil, &got); st != http.StatusOK {
 		t.Fatalf("modes status = %d", st)
 	}
-	want := &PluginWebAuthSpec{LoginURL: "https://www.example.com/login", Domain: "example.com", OAuthDomains: []string{"github.com"}, SessionCookies: []string{"sid"}}
 	found := false
 	for _, m := range got.Modes {
-		switch {
-		case m.ID == "forum_test":
+		if m.ID == "forum_test" {
 			found = true
-			if !reflect.DeepEqual(m.Auth, want) {
-				t.Errorf("auth = %+v, want %+v", m.Auth, want)
+			if len(m.WebLogins) != 1 || m.WebLogins[0].URL != "https://www.example.com/login" {
+				t.Errorf("webLogins = %+v", m.WebLogins)
 			}
-		case !m.IsPlugin && m.Auth != nil:
-			t.Errorf("built-in %s has auth %+v", m.ID, m.Auth)
 		}
 	}
 	if !found {

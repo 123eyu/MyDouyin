@@ -8,6 +8,7 @@ var enTextCCTVLive = map[string]string{
 	"该频道暂无可用直播流":           "No playable live stream is available for this channel",
 	"该频道暂无可用直播流（央视频源）":     "No playable live stream is available for this channel (Yangshipin source)",
 	"该频道直播源暂仅支持桌面端播放":      "This channel's live source is currently available on desktop only",
+	"央视、全国卫视、地方台与广播直播":     "Live CCTV, satellite TV, local channels and radio",
 }
 
 func init() {

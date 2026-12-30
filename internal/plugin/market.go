@@ -50,11 +50,13 @@ type MarketItem struct {
 	IconURL       string   `json:"iconUrl,omitempty"`
 	DownloadURL   string   `json:"downloadUrl"`
 	SHA256        string   `json:"sha256,omitempty"`
-	Official      bool     `json:"official,omitempty"`
-	// SourceURL is the subscription the item came from, empty for the official
-	// index and the built-in catalog. FetchMarket sets it; an index cannot.
-	SourceURL string `json:"sourceUrl,omitempty"`
-	IconPNG   []byte `json:"-"`
+	Official bool   `json:"official,omitempty"`
+	IconPNG  []byte `json:"-"`
+	// Source is the user's subscription the item came from, "" for the
+	// official market. ReplacesOfficial marks one that takes the place of an
+	// official plugin of the same id.
+	Source           string `json:"-"`
+	ReplacesOfficial bool   `json:"-"`
 }
 
 // MarketIndex is the JSON payload served by a Plugin Market subscription URL.
@@ -587,8 +589,9 @@ func fetchMarketWithDefault(ctx context.Context, client *http.Client, defaultURL
 	byID := make(map[string]int, len(items))
 	official := make(map[string]bool, len(items)) // by foldPluginID
 	for i, it := range items {
-		byID[it.ID] = i
-		official[foldPluginID(it.ID)] = true
+		key := foldPluginID(it.ID)
+		byID[key] = i
+		official[key] = true
 	}
 
 	mergeOfficial := func(remote []MarketItem) {
@@ -597,9 +600,11 @@ func fetchMarketWithDefault(ctx context.Context, client *http.Client, defaultURL
 			if it.ID == "" {
 				continue
 			}
-			it.SourceURL = ""
-			official[foldPluginID(it.ID)] = true
-			if idx, exists := byID[it.ID]; exists {
+			it.Source = ""
+			it.ReplacesOfficial = false
+			key := foldPluginID(it.ID)
+			official[key] = true
+			if idx, exists := byID[key]; exists {
 				prev := items[idx]
 				it.Official = it.Official || prev.Official
 				if prev.Official && strings.TrimSpace(prev.Version) != "" && strings.TrimSpace(it.Version) != "" &&
@@ -620,7 +625,7 @@ func fetchMarketWithDefault(ctx context.Context, client *http.Client, defaultURL
 				}
 				items[idx] = it
 			} else {
-				byID[it.ID] = len(items)
+				byID[key] = len(items)
 				items = append(items, it)
 			}
 		}
@@ -634,17 +639,42 @@ func fetchMarketWithDefault(ctx context.Context, client *http.Client, defaultURL
 			if key == "" || thirdParty[key] {
 				continue
 			}
+			thirdParty[key] = true
+			it.Official = false
+			it.Source = src
 			if official[key] {
+				it.ReplacesOfficial = true
 				host := ""
 				if u, err := url.Parse(src); err == nil {
 					host = u.Host
 				}
-				log.Printf("plugin market: ignored %q from %s: the id is an official plugin's", it.ID, host)
+				log.Printf("plugin market: %q from %s shadows an official plugin ID (marked replacesOfficial)", it.ID, host)
+				if idx, exists := byID[key]; exists {
+					prev := items[idx]
+					if strings.TrimSpace(prev.Version) != "" && strings.TrimSpace(it.Version) != "" &&
+						CompareVersions(prev.Version, it.Version) > 0 {
+						continue
+					}
+					if len(it.IconPNG) == 0 {
+						it.IconPNG = prev.IconPNG
+					}
+					if it.LabelEn == "" {
+						it.LabelEn = prev.LabelEn
+					}
+					if it.DescriptionEn == "" {
+						it.DescriptionEn = prev.DescriptionEn
+					}
+					if len(it.TagsEn) == 0 {
+						it.TagsEn = prev.TagsEn
+					}
+					items[idx] = it
+				} else {
+					byID[key] = len(items)
+					items = append(items, it)
+				}
 				continue
 			}
-			thirdParty[key] = true
-			it.Official = false
-			it.SourceURL = src
+			byID[key] = len(items)
 			items = append(items, it)
 		}
 	}

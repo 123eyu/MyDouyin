@@ -194,7 +194,7 @@ func TestInspectPluginSessionOfDeclaredCookies(t *testing.T) {
 	defer reg.Close()
 	for id, auth := range map[string]*plugin.AuthSpec{
 		"forum":  {SessionCookies: []string{"sid", "sid2"}, RequiredCookies: []string{"csrf"}},
-		"guests": {SessionCookies: []string{"sid"}, VisitorsHaveSession: true},
+		"guests": {SessionCookies: []string{"sid"}, VisitorSession: true},
 		"bare":   {WebSign: true},
 	} {
 		reg.RegisterCustom(plugin.Manifest{ID: id, Auth: auth}, nil)

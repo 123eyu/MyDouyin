@@ -62,7 +62,7 @@ Cookie 登录要写的 `auth`：
 
 - 写上 `sessionCookies`、`requiredCookies` 和真正的登录网页 `loginUrl`。Android 和 iOS 据此提供「网页登录」并自动导入，桌面伴侣和 NAS 据此检查粘贴的 Cookie、判断会话是否有效。这些不需要 `webSign`，它只开启桌面的内置网页登录。
 - `baseUrl` 和登录页都要是不带端口的 HTTPS，主域名相同，登录页路径不以 `/api/` 开头，否则手机上没有「网页登录」。
-- 访客也有同名 Cookie 时写 `visitorsHaveSession: true`。支持 Google、Apple 等登录时，把它们的域名列进 `oauthHosts`。
+- 访客也有同名 Cookie 时写 `visitorSession: true`；Google 登录等需要系统 UA 时写 `nativeUserAgent: true`；第三方 OAuth 域名列进 `popupHosts`。
 - Cookie 名从真实登录后的浏览器里核对，不要猜。
 
 进度保存：`saveChapterProgress(bookId, itemId, paragraph, offset)`、`saveComicProgress(progress)`。
@@ -93,8 +93,9 @@ interface Manifest {
     cookieDomains?: string[]; clearCookies?: string[]; volatileCookies?: string[];
     sessionCookies?: string[];       // 有其中一个就算已登录
     requiredCookies?: string[];      // 必须全部都有
-    visitorsHaveSession?: boolean;   // 访客也会拿到 sessionCookies
-    popupHosts?: string[]; oauthHosts?: string[]; // 第三方登录域名，两者合并生效
+    visitorSession?: boolean;        // 访客也会拿到 sessionCookies
+    nativeUserAgent?: boolean;       // 使用系统默认浏览器 UA（如 Google 登录）
+    popupHosts?: string[];           // 第三方 OAuth / 登录跳转域名
   };
   timeline?: {                       // 只配合 layout: "timeline"，桌面端使用，全部可省略
     handlePrefix?: string; communityPrefix?: string; // "u/"、"r/"，默认 "@"、没有社区

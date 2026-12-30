@@ -219,13 +219,14 @@ Hook 可以用具名导出，也可以放在 `export default { homeFeed, ... }` 
 | `loginUrl` | 网页扫码、`webSign` 和手机内置登录页的地址，不写时用 `network.loginUrl`。要写真正的登录网页，不要写返回 JSON 的接口 |
 | `sessionCookies` | 登录后才有的 Cookie 名，有其中一个就算已登录 |
 | `requiredCookies` | 必须全部都有才算登录完成的 Cookie 名。和 `sessionCookies` 都写时，两条都要满足 |
-| `visitorsHaveSession` | 没登录的访客也会拿到 `sessionCookies` 时写 `true`。各端不再只凭 Cookie 认定登录，访客的 Cookie 被拒绝时安静地继续等 |
+| `visitorSession` | 没登录的访客也会拿到 `sessionCookies` 时写 `true`。各端不再只凭 Cookie 认定登录，访客的 Cookie 被拒绝时安静地继续等 |
+| `nativeUserAgent` | 登录页使用系统默认浏览器 UA（例如 Google 登录，不伪装成桌面 UA） |
 | `warmupUrl` | 网页扫码时，打开登录页之前先访问的页面 |
 | `cookieDomains` | 登录后 Cookie 还可能落到的其他主域名，例如 `["rednote.com"]` |
 | `clearCookies` | 退出或重新登录时要清掉的 Cookie 名。不写则清掉该域名下的全部 Cookie，与其他服务共用主域名时一定要写 |
 | `volatileCookies` | 经常变化、与登录无关的 Cookie 名，不计入登录状态比较 |
 | `popupHosts` | 登录时允许打开的第三方登录域名，例如 `["google.com"]` |
-| `oauthHosts` | 同 `popupHosts`，两者合并生效 |
+| `popupHosts` | 网页登录可以跳转的第三方 OAuth / 登录域名（桌面、Android、iOS 共用） |
 
 例如，登录要同时拿到 `sid` 和 `csrf`，并且支持 Google 登录：
 
@@ -235,7 +236,7 @@ Hook 可以用具名导出，也可以放在 `export default { homeFeed, ... }` 
   "auth": {
     "sessionCookies": ["sid"],
     "requiredCookies": ["csrf"],
-    "oauthHosts": ["google.com", "googleusercontent.com", "gstatic.com"],
+    "popupHosts": ["google.com", "googleusercontent.com", "gstatic.com"],
     "clearCookies": ["sid", "csrf"]
   },
   "capabilities": ["cookie_auth"]
@@ -246,7 +247,7 @@ Hook 可以用具名导出，也可以放在 `export default { homeFeed, ... }` 
 
 | 端 | 行为 |
 | --- | --- |
-| Android、iOS | 声明了 `cookie_auth` 和 `auth` 就有「网页登录」，不需要 `webSign`。出现 `sessionCookies` 且 `requiredCookies` 齐全时自动导入；两个都没写时，要用户自己点完成。只能跳转到本站、`cookieDomains`、`popupHosts` 和 `oauthHosts`。同时支持 `qr_login` 时，扫码排在前面 |
+| Android、iOS | 声明了 `cookie_auth` 和登录页就有「网页登录」，不需要 `webSign`。出现 `sessionCookies` 且 `requiredCookies` 齐全时自动导入；两个都没写时，要用户自己点完成。只能跳转到本站、`cookieDomains` 和 `popupHosts`。同时支持 `qr_login` 时，扫码排在前面 |
 | 桌面伴侣、NAS | 粘贴 Cookie 时按 `sessionCookies` 和 `requiredCookies` 检查，并在提示里列出缺哪些；也用它们判断已保存的会话要不要同步。都没写时，有任意会话内容就算已登录 |
 | 桌面 | `webSign`、`preferWebQR`、`warmupUrl`、`volatileCookies` 只在桌面端生效 |
 
@@ -262,7 +263,7 @@ Hook 可以用具名导出，也可以放在 `export default { homeFeed, ... }` 
 
 `auth.webSign` 生效还需要：声明了 `cookie_auth`，没有声明 `web_login` 和 `qr_login`；`baseUrl` 与登录页都是不带端口的 HTTPS 地址，且主域名相同；登录页路径不以 `/api/` 开头。
 
-写了 `auth` 之后，`webSign`、`preferWebQR`、`volatileCookies`、`popupHosts` 不再使用内置默认值。需要 Google 或 Apple 登录时，要自己在 `popupHosts` 或 `oauthHosts` 里列出。
+写了 `auth` 之后，`webSign`、`preferWebQR`、`volatileCookies`、`popupHosts` 不再使用内置默认值。需要 Google 或 Apple 登录时，要自己在 `popupHosts` 里列出。
 
 ### `timeline`
 

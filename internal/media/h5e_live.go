@@ -16,7 +16,7 @@ import (
 // H5E-encrypted at the H.264 NAL layer ("cdrm"). Their video packets are valid
 // H.264 whose slice data is TEA/G-obfuscated, so a normal player decodes a
 // flat grey picture while the audio plays. A platform layer running the
-// official module (the desktop app uses a hidden WebView) installs the
+// official module (a hidden WebView, the desktop's or the phone's) installs the
 // decryptor here. Nothing else in media needs to know where it runs.
 var (
 	h5eHookMu sync.RWMutex
@@ -104,9 +104,11 @@ func cctvH5ESource(raw string) bool {
 	return strings.Contains(s, "cdrm") || strings.Contains(s, "cctvwbcd")
 }
 
-// yspCMGSource reports whether a registered stream URL is a 央视频 live HLS
-// playlist on CCTV's yangshipin CDN. Those media playlists carry CMG-encrypted
-// TS slices, while GDTv and the clear CNTV companion playlists never match.
+// yspCMGSource reports whether a registered stream URL is a CMG-encrypted
+// 央视频 live HLS playlist on CCTV's yangshipin CDN. Only "_web.m3u8" media
+// playlists carry CMG-encrypted TS slices; clear channels on *.ysp.cctv.cn
+// (such as 天津卫视 / 新疆卫视 ".m3u8" or 吉林卫视 / 中国教育1 "_fhd.m3u8"),
+// GDTv, and clear CNTV playlists never match.
 func yspCMGSource(raw string) bool {
 	u, err := url.Parse(strings.TrimSpace(raw))
 	if err != nil || u == nil || (u.Scheme != "http" && u.Scheme != "https") {
@@ -116,7 +118,7 @@ func yspCMGSource(raw string) bool {
 	if host != "ysp.cctv.cn" && !strings.HasSuffix(host, ".ysp.cctv.cn") {
 		return false
 	}
-	return strings.HasSuffix(strings.ToLower(u.Path), ".m3u8")
+	return strings.HasSuffix(strings.ToLower(u.Path), "_web.m3u8")
 }
 
 // serveH5ESegment fetches a full live TS segment, decrypts its H5E slices and
@@ -418,13 +420,25 @@ func decryptLiveTSKind(data []byte, cmg bool) ([]byte, bool) {
 	}
 	flush()
 	if cmg {
-		// CMG feeds only slice NALs (types 1 and 5, all sizes); SPS stays in the
-		// original stream with byte 2 cleared by the caller below.
+		// CMG-encrypted streams mark SPS byte 2 reserved_zero_2bits (0x03).
+		// If an SPS is present with those bits already clear, this segment is
+		// standard unencrypted H.264 and must be passed through untouched.
+		sawSPS, encryptedSPS := false, false
 		for i := range plans {
 			for j := range plans[i].nals {
-				nt := plans[i].nals[j].nal[0] & 0x1f
+				nal := plans[i].nals[j].nal
+				nt := nal[0] & 0x1f
+				if nt == 7 && len(nal) >= 3 {
+					sawSPS = true
+					if nal[2]&0x03 != 0 {
+						encryptedSPS = true
+					}
+				}
 				plans[i].nals[j].feed = nt == 1 || nt == 5
 			}
+		}
+		if sawSPS && !encryptedSPS {
+			return data, false
 		}
 	}
 	if len(plans) == 0 {
@@ -467,11 +481,7 @@ func decryptLiveTSKind(data []byte, cmg bool) ([]byte, bool) {
 					k++
 					n.out = h5eEscapeStartCodes(raw)
 				case 7:
-					b := append([]byte(nil), n.nal...)
-					if len(b) >= 3 {
-						b[2] = 0
-					}
-					n.out = b
+					n.out = h5eNormalizeSPS(n.nal)
 				default:
 					n.out = n.nal
 				}

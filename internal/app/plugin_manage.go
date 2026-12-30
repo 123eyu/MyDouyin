@@ -45,7 +45,7 @@ func (a *app) updatablePluginItems() []plugin.MarketItem {
 		if id == "" || strings.TrimSpace(it.Version) == "" {
 			continue
 		}
-		if !it.Official && plugin.IsOfficialID(id) {
+		if !it.Official && (it.ReplacesOfficial || plugin.IsOfficialID(id)) {
 			continue // only the official market updates an official plugin
 		}
 		inst, ok := reg.Manifest(id)
@@ -647,7 +647,7 @@ func marketPill(c *ui.Context, key string, bg, fg ui.Color) {
 // marketSourceHost is the host of the subscription it came from, empty for the
 // official market's plugins and those installed from a link or a file.
 func marketSourceHost(it plugin.MarketItem) string {
-	u, err := url.Parse(it.SourceURL)
+	u, err := url.Parse(it.Source)
 	if err != nil {
 		return ""
 	}
@@ -788,7 +788,7 @@ func (a *app) installPulledItem(it plugin.MarketItem, bundle plugin.Bundle, sile
 		return fmt.Errorf("市场里的 %s 下载到的插件包是 %q", id, m.ID)
 	}
 	if !it.Official {
-		return a.askPluginInstall(id, cmp.Or(it.SourceURL, it.DownloadURL), bundle)
+		return a.askPluginInstall(id, cmp.Or(it.Source, it.DownloadURL), bundle)
 	}
 	_, err := a.applyInstalledBundleOpts(bundle, silent)
 	return err

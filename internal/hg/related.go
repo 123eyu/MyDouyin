@@ -102,6 +102,7 @@ func (r RelatedWorks) Clone() RelatedWorks {
 		ComicRecs:   cloneSeriesSlice(r.ComicRecs),
 		Recommends:  cloneSeriesSlice(r.Recommends),
 		Producer:    r.Producer,
+		ProducerID:  r.ProducerID,
 	}
 	for i, a := range r.Adaptations {
 		a.Series = cloneSeries(a.Series)

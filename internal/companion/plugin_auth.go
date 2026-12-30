@@ -316,7 +316,7 @@ func inspectPluginSession(auth *plugin.AuthSpec, raw []byte) PluginSessionInfo {
 	if declared {
 		// A visitor's session cookie counts once the plugin knows whose it is.
 		visitor := explicitLoggedOut || isAuthenticated == nil && anonymousID != ""
-		if !present || auth.VisitorsHaveSession && visitor && userID == "" && nickname == "" {
+		if !present || auth.VisitorSession && visitor && userID == "" && nickname == "" {
 			return PluginSessionInfo{}
 		}
 		twid := strings.TrimPrefix(decodeCookieDisplay(cookieLookup(cookies, "twid")), "u=")

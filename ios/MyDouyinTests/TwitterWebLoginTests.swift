@@ -11,91 +11,51 @@ final class TwitterWebLoginTests: XCTestCase {
         super.tearDown()
     }
 
-    func testTwitterSiteSpecAndFallbackLabel() throws {
+    /// As the core sends it from the plugin's manifest.
+    private let spec = CoreWebLogin(
+        url: "https://x.com/i/flow/login?redirect_after_login=%2F", domains: ["x.com", "twitter.com"],
+        popupHosts: ["google.com", "googleusercontent.com", "gstatic.com", "apple.com", "icloud.com"],
+        sessionCookies: ["auth_token"], requiredCookies: ["auth_token", "ct0"], nativeUserAgent: true
+    )
+
+    private func builtinWebLogins() throws -> [String: [CoreWebLogin]] {
+        let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "contract_fixtures", withExtension: "json"))
+        let all = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        let data = try JSONSerialization.data(withJSONObject: XCTUnwrap(all["builtinWebLogins"]))
+        return try JSONDecoder().decode([String: [CoreWebLogin]].self, from: data)
+    }
+
+    /// A plugin the app never heard of signs in on the page its manifest gives; the pages go with the core.
+    func testLoginPagesComeFromTheCore() {
+        let page = CoreWebLogin(url: "https://notes.example/login", domains: ["notes.example"])
+        ModeRegistry.shared.update(plugins: [
+            CoreModeInfo(id: "notes", capabilities: ["cookie_auth"], isPlugin: true, webLogins: [page]),
+            CoreModeInfo(id: .bili, webLogins: [spec]),
+        ]) { _ in nil }
+        XCTAssertEqual(ModeRegistry.shared.webLogins(for: "notes"), [page])
+        XCTAssertEqual(ModeRegistry.shared.webLogins(for: .bili), [spec])
         ModeRegistry.shared.reset()
+        XCTAssertEqual(ModeRegistry.shared.webLogins(for: "notes"), [])
         XCTAssertEqual(ModeID.twitter.label, "推特")
-
-        let spec = try XCTUnwrap(WebLoginSiteSpec.forMode(.twitter))
-        XCTAssertEqual(spec.domain, "x.com")
-        XCTAssertEqual(spec.extraDomains, ["twitter.com"])
-        XCTAssertEqual(spec.loginURL, URL(string: "https://x.com/i/flow/login?redirect_after_login=%2F"))
-        XCTAssertEqual(spec.sessionCookies, ["auth_token"])
-        XCTAssertEqual(spec.requiredCookies, ["auth_token", "ct0"])
     }
 
-    /// Any plugin whose manifest declares `auth` gets the in-app login page; the built-in sites keep theirs.
-    func testAPluginsDeclaredSiteSignsInAndOut() throws {
-        var auth = CorePluginWebAuth()
-        auth.loginUrl = "https://www.forum.example/login"
-        auth.domain = "forum.example"
-        auth.extraDomains = ["forum-intl.example"]
-        auth.oauthDomains = ["github.com"]
-        auth.sessionCookies = ["sid"]
-        auth.requiredCookies = ["csrf"]
-        auth.visitorsHaveSession = true
-        auth.userAgent = "Forum/1"
-        func register(_ auth: CorePluginWebAuth?) {
-            let infos = ["forum", "twitter"].map { CoreModeInfo(id: ModeID(rawValue: $0), capabilities: ["cookie_auth"], isPlugin: true, auth: auth) }
-            ModeRegistry.shared.update(plugins: infos) { _ in nil }
+    /// Only a proxied page leaves the web views' common data, and only with a proxy it can use.
+    func testProxiedPagesHaveTheirOwnWebsiteData() throws {
+        guard #available(iOS 17.0, *) else { throw XCTSkip("needs iOS 17") }
+        for raw in ["http://127.0.0.1:7890", "https://user:pw@proxy.example", "socks5://[::1]:1080", "socks5h://10.0.0.2:1081"] {
+            XCTAssertNotNil(WebLoginViewController.proxyConfiguration(raw), raw)
+            let data = WebLoginViewController.overseasData(proxy: raw)
+            XCTAssertEqual(data.proxyConfigurations.count, 1, raw)
+            XCTAssertFalse(data === WKWebsiteDataStore.default(), raw)
         }
-        register(auth)
-        let site = try XCTUnwrap(WebLoginSiteSpec.forMode("forum"))
-        XCTAssertEqual(site.loginURL.absoluteString, auth.loginUrl)
-        XCTAssertEqual(site.sessionCookies, ["sid"])
-        XCTAssertEqual(site.requiredCookies, ["csrf"])
-        XCTAssertEqual(site.userAgent, "Forum/1")
-        XCTAssertTrue(site.visitorsHaveSession && site.namesSession)
-        XCTAssertTrue(site.owns(host: "m.forum-intl.example"))
-        XCTAssertTrue(site.allowsNavigation(host: "github.com"))
-        XCTAssertFalse(site.owns(host: "github.com"))
-        XCTAssertEqual(WebLoginSiteSpec.all(for: "forum").count, 1)
-        XCTAssertEqual(WebLoginSiteSpec.forMode(.twitter)?.domain, "x.com")
-
-        func cookie(_ name: String, domain: String) throws -> HTTPCookie {
-            try XCTUnwrap(HTTPCookie(properties: [.name: name, .value: "v", .domain: domain, .path: "/"]))
+        for raw in ["", "ftp://a:1", "http://a:99999", "nonsense"] {
+            XCTAssertNil(WebLoginViewController.proxyConfiguration(raw), raw)
+            XCTAssertTrue(WebLoginViewController.overseasData(proxy: raw) === WKWebsiteDataStore.default(), raw)
         }
-        XCTAssertTrue(site.clears(try cookie("sid", domain: ".forum.example"), named: ["sid"]))
-        XCTAssertFalse(site.clears(try cookie("device", domain: ".forum.example"), named: ["sid"]))
-        XCTAssertTrue(site.clears(try cookie("device", domain: ".forum.example"), named: []))
-        XCTAssertFalse(site.clears(try cookie("sid", domain: ".github.com"), named: []))
-
-        // The web views hold every login of the app: another site's comes only from a page there.
-        let jar = [try cookie("sid", domain: ".forum.example"), try cookie("sid", domain: ".forum-intl.example")]
-        XCTAssertEqual(site.loginCookies(jar, pageHost: "www.forum.example").map(\.domain), [".forum.example"])
-        XCTAssertEqual(site.loginCookies(jar, pageHost: "github.com").map(\.domain), [".forum.example"])
-        XCTAssertEqual(site.loginCookies(jar, pageHost: "www.forum-intl.example").map(\.domain), [".forum-intl.example"])
-
-        for url in ["http://www.forum.example/", "https://evil.test/", "https://u@www.forum.example/", "https://www.forum.example:8443/", ""] {
-            auth.loginUrl = url
-            register(auth)
-            XCTAssertNil(WebLoginSiteSpec.forMode("forum"), url)
-        }
-        register(nil)
-        XCTAssertNil(WebLoginSiteSpec.forMode("forum"))
+        XCTAssertTrue(WKWebsiteDataStore.default().proxyConfigurations.isEmpty, "抖音 stays off the proxy")
     }
 
-    /// 小红书's page comes from its manifest: its two sites keep a login each, and the one on screen is taken.
-    func testXHSSiteComesFromItsManifest() throws {
-        ModeRegistry.shared.reset()
-        XCTAssertNil(WebLoginSiteSpec.forMode(.xhs))
-        var auth = CorePluginWebAuth()
-        auth.loginUrl = "https://www.xiaohongshu.com/login"
-        auth.domain = "xiaohongshu.com"
-        auth.extraDomains = ["rednote.com"]
-        auth.sessionCookies = ["web_session"]
-        auth.visitorsHaveSession = true
-        ModeRegistry.shared.update(plugins: [CoreModeInfo(id: .xhs, capabilities: ["cookie_auth"], isPlugin: true, auth: auth)]) { _ in nil }
-        let site = try XCTUnwrap(WebLoginSiteSpec.forMode(.xhs))
-        XCTAssertTrue(site.visitorsHaveSession)
-        let jar = try [".xiaohongshu.com", ".rednote.com"].map {
-            try XCTUnwrap(HTTPCookie(properties: [.name: "web_session", .value: "v", .domain: $0, .path: "/"]))
-        }
-        XCTAssertEqual(site.loginCookies(jar, pageHost: "www.xiaohongshu.com").map(\.domain), [".xiaohongshu.com"])
-        XCTAssertEqual(site.loginCookies(jar, pageHost: "www.rednote.com").map(\.domain), [".rednote.com"])
-    }
-
-    func testTwitterSiteSpecOwnsXAndTwitterHostsOnly() throws {
-        let spec = try XCTUnwrap(WebLoginSiteSpec.forMode(.twitter))
+    func testTwitterSiteSpecOwnsXAndTwitterHostsOnly() {
         XCTAssertTrue(spec.owns(host: "x.com"))
         XCTAssertTrue(spec.owns(host: "api.x.com"))
         XCTAssertTrue(spec.owns(host: "mobile.x.com"))
@@ -123,7 +83,7 @@ final class TwitterWebLoginTests: XCTestCase {
 
     func testTwitterWebViewUsesMobileSafariUAAndMainFrameOnlyStub() {
         let cfg = WKWebViewConfiguration()
-        let customUA = WebLoginViewController.configure(cfg, for: .twitter)
+        let customUA = WebLoginViewController.configure(cfg, for: spec, mode: .twitter)
         XCTAssertNil(customUA)
         XCTAssertEqual(cfg.applicationNameForUserAgent, WebLoginViewController.twitterSafariApplicationName)
         XCTAssertEqual(cfg.userContentController.userScripts.count, 1)
@@ -134,7 +94,6 @@ final class TwitterWebLoginTests: XCTestCase {
     }
 
     func testTwitterSiteSpecRequiresBothAuthTokenAndCt0() throws {
-        let spec = try XCTUnwrap(WebLoginSiteSpec.forMode(.twitter))
         func cookie(_ name: String, _ value: String, domain: String = ".x.com") throws -> HTTPCookie {
             try XCTUnwrap(HTTPCookie(properties: [
                 .name: name,
@@ -177,8 +136,9 @@ final class TwitterWebLoginTests: XCTestCase {
 
     /// #1509: 人人视频 takes the token its page keeps, boxed or bare; MyLive signs in to 虎牙 and 斗鱼 apart.
     func testRenrenTokenAndLiveSites() async throws {
-        XCTAssertEqual(WebLoginSiteSpec.all(for: .live).map(\.domain), ["huya.com", "douyu.com"])
-        let js = try XCTUnwrap(WebLoginSiteSpec.forMode(.renren)?.tokenJS)
+        let logins = try builtinWebLogins()
+        XCTAssertEqual(logins["live"]?.map(\.domains), [["huya.com"], ["douyu.com"]])
+        let js = try XCTUnwrap(logins["renren"]?.first?.tokenJs)
         let web = WKWebView(frame: .zero)
         web.loadHTMLString("<p>", baseURL: URL(string: "https://mh.yichengwlkj.com/"))
         while web.isLoading { try await Task.sleepCompat(milliseconds: 20) }

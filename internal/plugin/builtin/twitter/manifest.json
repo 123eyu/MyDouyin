@@ -37,6 +37,13 @@
   "icon": "icon.svg",
   "iconPng": "icon.png",
   "searchHint": "搜索推文、@用户、#话题 或粘贴 x.com / twitter.com 链接直开…",
+  "auth": {
+    "cookieDomains": ["twitter.com"],
+    "popupHosts": ["google.com", "googleusercontent.com", "gstatic.com", "apple.com", "icloud.com"],
+    "sessionCookies": ["auth_token"],
+    "requiredCookies": ["auth_token", "ct0"],
+    "nativeUserAgent": true
+  },
   "network": {
     "baseUrl": "https://x.com",
     "loginUrl": "https://x.com/i/flow/login?redirect_after_login=%2F",
@@ -50,18 +57,6 @@
       "t.co"
     ],
     "imageReferer": "https://x.com/"
-  },
-  "auth": {
-    "cookieDomains": ["twitter.com"],
-    "sessionCookies": ["auth_token"],
-    "requiredCookies": ["auth_token", "ct0"],
-    "oauthHosts": [
-      "google.com",
-      "googleusercontent.com",
-      "gstatic.com",
-      "apple.com",
-      "icloud.com"
-    ]
   },
   "capabilities": [
     "home",

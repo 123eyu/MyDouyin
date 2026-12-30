@@ -33,7 +33,7 @@
     "preferWebQR": true,
     "warmupUrl": "https://www.zhihu.com/explore",
     "sessionCookies": ["z_c0"],
-    "oauthHosts": ["qq.com", "weibo.com"],
+    "popupHosts": ["qq.com", "weibo.com"],
     "clearCookies": [
       "z_c0",
       "q_c1",

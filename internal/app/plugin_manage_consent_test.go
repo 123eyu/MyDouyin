@@ -163,12 +163,12 @@ func TestPluginManageThirdPartyNeverUpdatesSilently(t *testing.T) {
 	}
 	a.takePluginConsent(id)
 
-	a.pluginMarketItems = []plugin.MarketItem{{ID: "dongpian", Version: "99.9.9", SourceURL: base, DownloadURL: base + "/demo.mdp"}}
+	a.pluginMarketItems = []plugin.MarketItem{{ID: "dongpian", Version: "99.9.9", Source: base, ReplacesOfficial: true, DownloadURL: base + "/demo.mdp"}}
 	if n := a.pluginUpdateCount(); n != 0 {
 		t.Fatalf("a third-party dongpian counts as %d updates", n)
 	}
 	// A source's package for another id than its card's is refused.
-	a.pullAndInstallMarketItem(plugin.MarketItem{ID: "other", SourceURL: base, DownloadURL: base + "/demo.mdp"})
+	a.pullAndInstallMarketItem(plugin.MarketItem{ID: "other", Source: base, DownloadURL: base + "/demo.mdp"})
 	waitPluginCond(t, a, tt, "the refusal", func() bool {
 		return tt.HasText(fmt.Sprintf("安装插件失败：市场里的 other 下载到的插件包是 %q", id))
 	})

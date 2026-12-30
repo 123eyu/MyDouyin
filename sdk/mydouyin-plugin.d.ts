@@ -164,6 +164,8 @@ export interface EpisodeItem {
   position_sec?: number;
   progress_percent?: number;
   watched?: boolean;
+  locked?: boolean;
+  note?: string;
 }
 
 export interface EpisodeResolve {
@@ -228,6 +230,11 @@ export interface ResolvedStream {
   preview_sprites?: string | (string | PreviewFrame)[] | PreviewSprites;
   storyboard?: string | (string | PreviewFrame)[] | PreviewSprites;
   thumbnails?: string | (string | PreviewFrame)[] | PreviewSprites;
+}
+
+export interface Transcript {
+  segments: TranscriptSegment[];
+  vendor?: string;
 }
 
 export interface DanmakuItem {
@@ -493,6 +500,7 @@ export interface NetworkPolicy {
   imageReferer?: string;
   /** 能力 network.user_agent.v1，桌面 0.3.38 起。 */
   userAgent?: string;
+  forbidsRegions?: boolean;
 }
 
 export interface RouteSpec {
@@ -538,9 +546,9 @@ export interface AuthSpec {
   /** 必须全部都有才算登录完成的 Cookie 名。 */
   requiredCookies?: string[];
   /** 没登录的访客也会拿到 sessionCookies 时写 true。 */
-  visitorsHaveSession?: boolean;
-  /** 同 popupHosts，两者合并生效。 */
-  oauthHosts?: string[];
+  visitorSession?: boolean;
+  /** 登录页使用系统默认浏览器 UA（例如 Google 登录）。 */
+  nativeUserAgent?: boolean;
 }
 
 export interface ChannelViewOptions {
@@ -726,6 +734,12 @@ export interface PreviewSprites {
   spec?: string;
   frames?: (string | PreviewFrame)[];
   headers?: Record<string, string>;
+}
+
+export interface TranscriptSegment {
+  start_ms: number;
+  end_ms?: number;
+  text: string;
 }
 
 export interface ChapterImage {
@@ -925,6 +939,8 @@ export interface PluginHooks {
   resolveLine?(ticket: string): Awaitable<LineOption>;
   /** 返回可以直接播放的地址。 */
   resolvePlayable?(episodeToken: string, preferredProviderId: string): Awaitable<ResolvedStream>;
+  /** 播客或音频节目的文字稿。 */
+  transcript?(episodeToken: string): Awaitable<Transcript>;
   /**
    * 弹幕。可以多次调用 emitBatch 先送出一部分；最后返回空数组时，以送出的为准。
    * 需要在 capabilities 声明 danmaku。
@@ -1011,6 +1027,8 @@ export interface PluginHooks {
   collectionBoards?(): Awaitable<CollectionBoard[]>;
   /** 收藏到指定收藏夹。 */
   collectToBoard?(workId: string, boardId: string): Awaitable<void>;
+  /** 返回拉取自建服务器图片所需的请求头（仅限用户配置的服务器来源）。 */
+  imageHeaders?(rawUrl: string): Awaitable<Record<string, string>>;
   /** 站内表情：名字对应图片地址。 */
   emojis?(): Awaitable<Record<string, string>>;
   /** 用户主页的头部资料。 */

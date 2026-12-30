@@ -12,7 +12,6 @@
   "searchHint": "搜索书名或作者，或粘贴 weread.qq.com 链接直开…",
   "network": {
     "baseUrl": "https://weread.qq.com",
-    "loginUrl": "https://weread.qq.com/web/user",
     "proxyPolicy": "system",
     "allowedHosts": [
       "weread.qq.com",
@@ -24,7 +23,6 @@
     "imageReferer": "https://weread.qq.com/"
   },
   "auth": {
-    "loginUrl": "https://weread.qq.com/",
     "sessionCookies": ["wr_skey", "wr_rt"],
     "requiredCookies": ["wr_vid"],
     "clearCookies": ["wr_skey", "wr_vid", "wr_rt", "wr_ql", "wr_name", "wr_avatar", "wr_gender", "wr_localvid"]

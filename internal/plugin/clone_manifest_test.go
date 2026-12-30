@@ -50,10 +50,10 @@ func TestCloneManifestPreservesAllDeclaredFieldsAndIsolatesMutations(t *testing.
 			ClearCookies:        []string{"sid"},
 			VolatileCookies:     []string{"wd"},
 			PopupHosts:          []string{"oauth.example.com"},
-			SessionCookies:      []string{"sid"},
-			RequiredCookies:     []string{"sid", "csrf"},
-			VisitorsHaveSession: true,
-			OAuthHosts:          []string{"accounts.google.com"},
+			SessionCookies:  []string{"sid"},
+			RequiredCookies: []string{"sid", "csrf"},
+			VisitorSession:  true,
+			NativeUserAgent: true,
 		},
 	}
 
@@ -70,7 +70,7 @@ func TestCloneManifestPreservesAllDeclaredFieldsAndIsolatesMutations(t *testing.
 	got.Profile.IDLabel = "mutated"
 	got.Auth.SessionCookies[0] = "mutated"
 	got.Auth.RequiredCookies[0] = "mutated"
-	got.Auth.OAuthHosts[0] = "mutated"
+	got.Auth.PopupHosts[0] = "mutated"
 
 	if orig.Requires[0] != FeatureKit || orig.OptionalFeatures[0] != FeatureUISlots {
 		t.Fatalf("mutating clone affected Requires/OptionalFeatures: %+v %+v", orig.Requires, orig.OptionalFeatures)
@@ -81,7 +81,7 @@ func TestCloneManifestPreservesAllDeclaredFieldsAndIsolatesMutations(t *testing.
 	if orig.Profile.IDLabel != "ID：" {
 		t.Fatalf("mutating clone affected Profile: %+v", orig.Profile)
 	}
-	if orig.Auth.SessionCookies[0] != "sid" || orig.Auth.RequiredCookies[0] != "sid" || orig.Auth.OAuthHosts[0] != "accounts.google.com" {
+	if orig.Auth.SessionCookies[0] != "sid" || orig.Auth.RequiredCookies[0] != "sid" || orig.Auth.PopupHosts[0] != "oauth.example.com" {
 		t.Fatalf("mutating clone affected Auth: %+v", orig.Auth)
 	}
 }

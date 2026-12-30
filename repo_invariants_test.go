@@ -959,14 +959,14 @@ var hostPluginIDRefs = map[string]int{
 	"ios/MyDouyin/Core/MockMediaRepository.swift":                         7,
 	"ios/MyDouyin/Core/ModeRegistry.swift":                                6,
 	"ios/MyDouyin/Features/Browse/BrowseViewController.swift":             2,
-	"ios/MyDouyin/Features/Settings/AuthLoginControllers.swift":           3,
+	"ios/MyDouyin/Features/Settings/AuthLoginControllers.swift":           1,
 	"tv/android/app/src/main/java/dev/margbug/mydouyin/tv/core/Models.kt": 3,
-	"tv/android/app/src/main/java/dev/margbug/mydouyin/tv/core/NativeReverseBridge.kt":       2,
 	"tv/android/app/src/main/java/dev/margbug/mydouyin/tv/player/PlaybackController.kt":      1,
 	"tv/android/app/src/main/java/dev/margbug/mydouyin/tv/player/PlayerScreens.kt":           8,
 	"tv/android/app/src/main/java/dev/margbug/mydouyin/tv/ui/AppViewModel.kt":                13,
 	"tv/android/app/src/main/java/dev/margbug/mydouyin/tv/ui/ContextMenu.kt":                 1,
 	"tv/android/app/src/main/java/dev/margbug/mydouyin/tv/ui/ModeGroups.kt":                  1,
+	"tv/android/app/src/main/java/dev/margbug/mydouyin/tv/ui/SleepTimer.kt":                  1,
 	"tv/android/app/src/main/java/dev/margbug/mydouyin/tv/ui/designsystem/MyDouyinTokens.kt": 2,
 	"tv/android/app/src/main/java/dev/margbug/mydouyin/tv/ui/phone/PhoneBrowseScreen.kt":     4,
 	"tv/android/app/src/main/java/dev/margbug/mydouyin/tv/ui/phone/PhoneLongOverviewTab.kt":  2,
@@ -984,6 +984,7 @@ var hostPluginIDFree = []string{
 	"internal/app/plugin_timeline.go",
 	"internal/companion/plugin_auth.go",
 	"internal/plugin/auth_spec.go",
+	"tv/android/app/src/main/java/dev/margbug/mydouyin/tv/core/NativeReverseBridge.kt",
 }
 
 // pluginIDPattern matches the code that names one of ids: any string that is an

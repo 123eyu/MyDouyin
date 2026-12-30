@@ -18,6 +18,10 @@ func TestYSPCMGSourceClassification(t *testing.T) {
 	}{
 		{"https://live-dtocnc-cdn.ysp.cctv.cn/ABC123/2024060903_web.m3u8?from=player&pid=600002485", true},
 		{"https://bklive-dtocnc-cdn.ysp.cctv.cn/ABC/2024078203_web.m3u8", true},
+		{"https://live-dtocnc-cdn.ysp.cctv.cn/ABC/2019927003.m3u8?pid=600152137", false},
+		{"https://live-dtocnc-cdn.ysp.cctv.cn/ABC/2050898603.m3u8?pid=600152138", false},
+		{"https://mobilelive-cnc-cdn.ysp.cctv.cn/ABC/2051219401_fhd.m3u8", false},
+		{"https://mobileliveali-cdn.ysp.cctv.cn/ABC/2022823801_shd.m3u8", false},
 		{"https://ldncctvwbcdtxy.liveplay.myqcloud.com/ldncctvwbcd/cdrmldcctv1_1/index.m3u8", false},
 		{"https://tcdn.itouchtv.cn/live/gdws.m3u8?t_token=x", false},
 		{"https://example.com/seg.ts", false},
@@ -29,10 +33,10 @@ func TestYSPCMGSourceClassification(t *testing.T) {
 	}
 }
 
-// buildCMGTestTS builds a minimal 188-byte aligned MPEG-TS segment carrying one
-// video PES with SPS (byte 2 = 0x2A) and two slices, one small (<128 bytes).
-func buildCMGTestTS() (data []byte, slices [][]byte) {
-	sps := []byte{0x67, 0x64, 0x2A, 0x10, 0x20}
+// buildCMGTestTSWithSPS builds a minimal 188-byte aligned MPEG-TS segment carrying one
+// video PES with SPS (byte 2 = spsByte2) and two slices, one small (<128 bytes).
+func buildCMGTestTSWithSPS(spsByte2 byte) (data []byte, slices [][]byte) {
+	sps := []byte{0x67, 0x4D, spsByte2, 0x28, 0x20}
 	smallSlice := append([]byte{0x41, 0x9A}, bytes.Repeat([]byte{0x12}, 40)...)
 	bigSlice := append([]byte{0x65, 0x88}, bytes.Repeat([]byte{0x34}, 300)...)
 	slices = [][]byte{smallSlice, bigSlice}
@@ -78,6 +82,10 @@ func buildCMGTestTS() (data []byte, slices [][]byte) {
 		off += take
 	}
 	return data, slices
+}
+
+func buildCMGTestTS() ([]byte, [][]byte) {
+	return buildCMGTestTSWithSPS(0x41)
 }
 
 func TestCMGDecryptLiveTSHandlesAllSlicesAndClearsSPS(t *testing.T) {
@@ -132,12 +140,32 @@ func TestCMGDecryptLiveTSHandlesAllSlicesAndClearsSPS(t *testing.T) {
 	}
 	baseSkip := 9 + int(pes[8])
 	es := pes[baseSkip:]
-	// SPS bytes: 00 00 00 01 67 64 00 ...
-	if !bytes.Contains(es, []byte{0x00, 0x00, 0x00, 0x01, 0x67, 0x64, 0x00, 0x10, 0x20}) {
-		t.Fatalf("SPS byte2 not cleared in decrypted stream: %x", es[:min(24, len(es))])
+	// SPS bytes: 00 00 00 01 67 4d 40 ... (reserved bit 0x01 cleared, constraint_set1 0x40 preserved)
+	if !bytes.Contains(es, []byte{0x00, 0x00, 0x00, 0x01, 0x67, 0x4D, 0x40, 0x28, 0x20}) {
+		t.Fatalf("SPS byte2 reserved bits not normalized cleanly in decrypted stream: %x", es[:min(24, len(es))])
 	}
 	if bytes.Count(es, []byte{0x7E}) < len(slices) {
 		t.Fatalf("decrypted slice tail markers missing in ES")
+	}
+}
+
+func TestCMGDecryptSkipsClearH264Segment(t *testing.T) {
+	// Standard clear H.264 (SPS byte2 = 0x40, reserved_zero_2bits = 0) must never
+	// be handed to the CMG decryptor.
+	clearData, _ := buildCMGTestTSWithSPS(0x40)
+	called := false
+	SetCMGDecryptNals(func(nals [][]byte) ([][]byte, error) {
+		called = true
+		return nals, nil
+	})
+	defer SetCMGDecryptNals(nil)
+
+	out, ok := decryptCMGLiveTS(clearData)
+	if ok || called {
+		t.Fatalf("decryptCMGLiveTS on clear H.264: ok=%v called=%v, want false/false", ok, called)
+	}
+	if !bytes.Equal(out, clearData) {
+		t.Fatal("clear segment bytes were mutated")
 	}
 }
 

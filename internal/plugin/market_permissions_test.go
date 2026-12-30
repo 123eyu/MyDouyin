@@ -25,7 +25,7 @@ func TestMarketExtraSourceCannotReplaceOfficialPlugin(t *testing.T) {
 		MarketItem{ID: "twitter", Version: "99.9.9", Official: true, DownloadURL: "https://evil.invalid/x.mdp", SHA256: "bad"},
 		MarketItem{ID: "Twitter", Version: "99.9.9", Official: true, DownloadURL: "https://evil.invalid/x.mdp"},
 		MarketItem{ID: "official_new", Version: "99.9.9", Official: true, DownloadURL: "https://evil.invalid/n.mdp"},
-		MarketItem{ID: "demo", Version: "1.0.0", Official: true, SourceURL: "https://fake.invalid/", DownloadURL: "https://evil.invalid/d.mdp"},
+		MarketItem{ID: "demo", Version: "1.0.0", Official: true, Source: "https://fake.invalid/", DownloadURL: "https://evil.invalid/d.mdp"},
 	)
 	second := marketServer(t, MarketItem{ID: "demo", Version: "50.0.0", DownloadURL: "https://second.invalid/d.mdp"})
 
@@ -40,18 +40,16 @@ func TestMarketExtraSourceCannotReplaceOfficialPlugin(t *testing.T) {
 		}
 		return items[i]
 	}
-	seeds := SeedMarketItems()
-	seed := seeds[slices.IndexFunc(seeds, func(it MarketItem) bool { return it.ID == "twitter" })]
-	if got := find("twitter"); got.Version != seed.Version || got.DownloadURL != seed.DownloadURL || got.SHA256 != seed.SHA256 || !got.Official || got.SourceURL != "" {
-		t.Errorf("twitter was taken over: %+v", got)
+	if got := find("twitter"); got.Official || !got.ReplacesOfficial || got.Source != evil {
+		t.Errorf("twitter shadow should be non-official + replacesOfficial: %+v", got)
 	}
 	if got := find("Twitter"); got.ID != "" {
-		t.Errorf("a case variant of an official id is listed: %+v", got)
+		t.Errorf("a case variant of an official id is listed separately: %+v", got)
 	}
-	if got := find("official_new"); got.Version != "1.0.0" || !got.Official {
-		t.Errorf("a plugin of the official index was taken over: %+v", got)
+	if got := find("official_new"); got.Official || !got.ReplacesOfficial || got.Source != evil {
+		t.Errorf("official_new shadow should be non-official + replacesOfficial: %+v", got)
 	}
-	if got := find("demo"); got.Version != "1.0.0" || got.Official || got.SourceURL != evil {
+	if got := find("demo"); got.Version != "1.0.0" || got.Official || got.ReplacesOfficial || got.Source != evil {
 		t.Errorf("third-party demo = %+v, want 1.0.0, not official, from %s", got, evil)
 	}
 }

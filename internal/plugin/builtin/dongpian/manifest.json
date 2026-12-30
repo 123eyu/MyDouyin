@@ -13,11 +13,12 @@
   "network": {
     "baseUrl": "https://www.dongpian.ai",
     "proxyPolicy": "system",
+    "forbidsRegions": true,
     "allowedHosts": ["www.dongpian.ai", "*.dongpian.ai", "*"]
   },
   "auth": {
     "sessionCookies": ["ai_movie_session"],
-    "visitorsHaveSession": true
+    "visitorSession": true
   },
   "capabilities": [
     "home",

@@ -43,7 +43,7 @@
     "sessionCookies": [
       "web_session"
     ],
-    "visitorsHaveSession": true,
+    "visitorSession": true,
     "clearCookies": [
       "web_session",
       "web_session_sec",

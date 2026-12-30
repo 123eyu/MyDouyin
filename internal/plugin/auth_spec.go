@@ -19,6 +19,13 @@ import (
 // and allowlist OAuth popup hosts without editing Go host code. CookieDomains
 // are the other sites its web sign-in may end on: 小红书 sends an account of
 // the international edition to rednote.com (#1563).
+//
+// SessionCookies, RequiredCookies, VisitorSession and NativeUserAgent are for the
+// phone and tablet apps, which sign in on the login page of any cookie_auth
+// plugin: any of SessionCookies means signed in, along with all RequiredCookies.
+// Without SessionCookies the user has to tap 完成. VisitorSession says visitors
+// get a session cookie too; NativeUserAgent asks for the system browser's user
+// agent, which Google's sign-in wants.
 type AuthSpec struct {
 	WebSign         bool     `json:"webSign,omitempty"`
 	PreferWebQR     bool     `json:"preferWebQR,omitempty"`
@@ -28,28 +35,24 @@ type AuthSpec struct {
 	ClearCookies    []string `json:"clearCookies,omitempty"`
 	VolatileCookies []string `json:"volatileCookies,omitempty"`
 	PopupHosts      []string `json:"popupHosts,omitempty"`
-	// SessionCookies are the cookies any one of which means signed in, and
-	// RequiredCookies those that all have to be there.
 	SessionCookies  []string `json:"sessionCookies,omitempty"`
 	RequiredCookies []string `json:"requiredCookies,omitempty"`
-	// VisitorsHaveSession tells that the site gives visitors a session cookie
-	// too, so that the cookie alone does not mean signed in.
-	VisitorsHaveSession bool `json:"visitorsHaveSession,omitempty"`
-	// OAuthHosts are more sites the web sign-in may go to, beside PopupHosts.
-	OAuthHosts []string `json:"oauthHosts,omitempty"`
+	VisitorSession  bool     `json:"visitorSession,omitempty"`
+	NativeUserAgent bool     `json:"nativeUserAgent,omitempty"`
 }
 
-// WebLoginSpec is what an app needs to show a plugin's own login page and to
-// tell when it signed in. It goes to the phone apps as ModeInfo.auth.
+// WebLoginSpec is what an app or companion needs to show a plugin's own login
+// page and to tell when it signed in.
 type WebLoginSpec struct {
-	LoginURL            string   `json:"loginUrl"`
-	Domain              string   `json:"domain"`
-	ExtraDomains        []string `json:"extraDomains,omitempty"`
-	OAuthDomains        []string `json:"oauthDomains,omitempty"`
-	SessionCookies      []string `json:"sessionCookies,omitempty"`
-	RequiredCookies     []string `json:"requiredCookies,omitempty"`
-	VisitorsHaveSession bool     `json:"visitorsHaveSession,omitempty"`
-	UserAgent           string   `json:"userAgent,omitempty"`
+	LoginURL        string   `json:"loginUrl"`
+	Domain          string   `json:"domain"`
+	ExtraDomains    []string `json:"extraDomains,omitempty"`
+	OAuthDomains    []string `json:"oauthDomains,omitempty"`
+	SessionCookies  []string `json:"sessionCookies,omitempty"`
+	RequiredCookies []string `json:"requiredCookies,omitempty"`
+	VisitorSession  bool     `json:"visitorSession,omitempty"`
+	NativeUserAgent bool     `json:"nativeUserAgent,omitempty"`
+	UserAgent       string   `json:"userAgent,omitempty"`
 	// ClearCookies are the cookies signing out removes from the app's web
 	// views; empty means all of the site's.
 	ClearCookies []string `json:"clearCookies,omitempty"`
@@ -97,10 +100,13 @@ func (m Manifest) EffectiveAuth() *AuthSpec {
 	if !auth.declaresSession() {
 		auth.SessionCookies = shipped.Auth.SessionCookies
 		auth.RequiredCookies = shipped.Auth.RequiredCookies
-		auth.VisitorsHaveSession = auth.VisitorsHaveSession || shipped.Auth.VisitorsHaveSession
+		auth.VisitorSession = auth.VisitorSession || shipped.Auth.VisitorSession
 	}
 	if len(auth.CookieDomains) == 0 {
 		auth.CookieDomains = shipped.Auth.CookieDomains
+	}
+	if !auth.NativeUserAgent {
+		auth.NativeUserAgent = shipped.Auth.NativeUserAgent
 	}
 	return &auth
 }
@@ -119,15 +125,16 @@ func (m Manifest) EffectiveWebLoginSpec() (WebLoginSpec, bool) {
 		return WebLoginSpec{}, false
 	}
 	return WebLoginSpec{
-		LoginURL:            loginURL,
-		Domain:              domain,
-		ExtraDomains:        publicHosts(auth.CookieDomains),
-		OAuthDomains:        publicHosts(m.ExtraPopupHosts()),
-		SessionCookies:      trimmedNames(auth.SessionCookies),
-		RequiredCookies:     trimmedNames(auth.RequiredCookies),
-		VisitorsHaveSession: auth.VisitorsHaveSession,
-		UserAgent:           strings.TrimSpace(m.Network.UserAgent),
-		ClearCookies:        trimmedNames(auth.ClearCookies),
+		LoginURL:        loginURL,
+		Domain:          domain,
+		ExtraDomains:    publicHosts(auth.CookieDomains),
+		OAuthDomains:    publicHosts(m.ExtraPopupHosts()),
+		SessionCookies:  trimmedNames(auth.SessionCookies),
+		RequiredCookies: trimmedNames(auth.RequiredCookies),
+		VisitorSession:  auth.VisitorSession,
+		NativeUserAgent: auth.NativeUserAgent,
+		UserAgent:       strings.TrimSpace(m.Network.UserAgent),
+		ClearCookies:    trimmedNames(auth.ClearCookies),
 	}, true
 }
 
@@ -299,7 +306,7 @@ func (m Manifest) IsVolatileAuthCookie(name string) bool {
 func (m Manifest) ExtraPopupHosts() []string {
 	if auth := m.EffectiveAuth(); auth != nil {
 		var out []string
-		for _, h := range slices.Concat(auth.PopupHosts, auth.OAuthHosts) {
+		for _, h := range auth.PopupHosts {
 			h = strings.TrimPrefix(strings.ToLower(strings.TrimSpace(h)), ".")
 			if h != "" && !slices.Contains(out, h) {
 				out = append(out, h)

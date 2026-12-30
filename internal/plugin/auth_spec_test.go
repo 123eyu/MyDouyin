@@ -322,8 +322,8 @@ func TestEffectiveWebLoginSpec(t *testing.T) {
 		"auth": {
 			"webSign": true,
 			"cookieDomains": [".Example.org", "127.0.0.1", "com"],
-			"popupHosts": ["accounts.google.com"], "oauthHosts": ["github.com", "accounts.google.com", "nas.local"],
-			"sessionCookies": [" sid "], "requiredCookies": ["sid", "csrf"], "visitorsHaveSession": true,
+			"popupHosts": ["accounts.google.com", "github.com", "accounts.google.com", "nas.local"],
+			"sessionCookies": [" sid "], "requiredCookies": ["sid", "csrf"], "visitorSession": true, "nativeUserAgent": true,
 			"clearCookies": ["sid"]
 		}
 	}`), &m); err != nil {
@@ -332,7 +332,7 @@ func TestEffectiveWebLoginSpec(t *testing.T) {
 	want := WebLoginSpec{
 		LoginURL: "https://www.example.com/login", Domain: "example.com",
 		ExtraDomains: []string{"example.org"}, OAuthDomains: []string{"accounts.google.com", "github.com"},
-		SessionCookies: []string{"sid"}, RequiredCookies: []string{"sid", "csrf"}, VisitorsHaveSession: true,
+		SessionCookies: []string{"sid"}, RequiredCookies: []string{"sid", "csrf"}, VisitorSession: true, NativeUserAgent: true,
 		UserAgent: "ForumApp/2", ClearCookies: []string{"sid"},
 	}
 	if got, ok := m.EffectiveWebLoginSpec(); !ok || !reflect.DeepEqual(got, want) {
@@ -384,7 +384,7 @@ func TestEffectiveWebLoginSpecOfBuiltins(t *testing.T) {
 	}
 	xhs := Manifest{ID: "xhs", Capabilities: []string{CapCookieAuth}, Auth: &AuthSpec{CookieDomains: []string{"rednote.com"}},
 		Network: NetworkPolicy{BaseURL: "https://edith.xiaohongshu.com", LoginURL: "https://www.xiaohongshu.com/login"}}
-	if spec, ok = xhs.EffectiveWebLoginSpec(); !ok || !spec.VisitorsHaveSession || !slices.Equal(spec.SessionCookies, []string{"web_session"}) {
+	if spec, ok = xhs.EffectiveWebLoginSpec(); !ok || !spec.VisitorSession || !slices.Equal(spec.SessionCookies, []string{"web_session"}) {
 		t.Fatalf("xhs = %+v, %v", spec, ok)
 	}
 }
@@ -396,11 +396,11 @@ func TestShippedManifestsDeclareTheirLogin(t *testing.T) {
 	want := map[string]WebLoginSpec{
 		"twitter": {
 			LoginURL: "https://x.com/i/flow/login?redirect_after_login=%2F", Domain: "x.com", ExtraDomains: []string{"twitter.com"},
-			OAuthDomains: google, SessionCookies: []string{"auth_token"}, RequiredCookies: []string{"auth_token", "ct0"},
+			OAuthDomains: google, SessionCookies: []string{"auth_token"}, RequiredCookies: []string{"auth_token", "ct0"}, NativeUserAgent: true,
 		},
 		"reddit": {
 			LoginURL: "https://www.reddit.com/login/", Domain: "reddit.com", OAuthDomains: google,
-			SessionCookies: []string{"reddit_session", "token_v2"}, VisitorsHaveSession: true,
+			SessionCookies: []string{"reddit_session", "token_v2"}, VisitorSession: true, NativeUserAgent: true,
 		},
 		"ins": {
 			LoginURL: "https://www.instagram.com/accounts/login/", Domain: "instagram.com",
@@ -408,18 +408,14 @@ func TestShippedManifestsDeclareTheirLogin(t *testing.T) {
 		},
 		"xhs": {
 			LoginURL: "https://www.xiaohongshu.com/login", Domain: "xiaohongshu.com", ExtraDomains: []string{"rednote.com"},
-			SessionCookies: []string{"web_session"}, VisitorsHaveSession: true,
+			SessionCookies: []string{"web_session"}, VisitorSession: true,
 			ClearCookies: []string{"web_session", "web_session_sec", "id_token", "customer-sso-sid", "access-token-creator.xiaohongshu.com", "galaxy_creator_session_id"},
 		},
 		"zhihu": {
 			LoginURL: "https://www.zhihu.com/signin", Domain: "zhihu.com", OAuthDomains: []string{"qq.com", "weibo.com"},
 			SessionCookies: []string{"z_c0"}, ClearCookies: []string{"z_c0", "q_c1", "unlock_ticket", "gt_captcha_session"},
 		},
-		"weread": {
-			LoginURL: "https://weread.qq.com/", Domain: "qq.com",
-			SessionCookies: []string{"wr_skey", "wr_rt"}, RequiredCookies: []string{"wr_vid"},
-			ClearCookies: []string{"wr_skey", "wr_vid", "wr_rt", "wr_ql", "wr_name", "wr_avatar", "wr_gender", "wr_localvid"},
-		},
+		"weread":   {}, // signs in by QR code or cookie paste, no web login page
 		"dongpian": {}, // has no login page to show, only a cookie to paste
 	}
 	for _, item := range SeedMarketItems() {
