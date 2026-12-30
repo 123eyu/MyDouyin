@@ -7126,11 +7126,14 @@ class AppViewModel internal constructor(
 
     fun pairDigit(d: String) {
         val p = pairing ?: return
-        if (p.busy) return
-        val code = when (d) {
-            "删除" -> p.code.dropLast(1)
-            else -> (p.code + d).take(6)
-        }
+        setPairingCode(if (d == "删除") p.code.dropLast(1) else p.code + d)
+    }
+
+    /** The code as a whole: an input method may report one edit more than once (#1861). */
+    fun setPairingCode(text: String) {
+        val p = pairing ?: return
+        val code = text.filter { it in '0'..'9' }.take(6)
+        if (p.busy || code == p.code) return
         pairing = p.copy(code = code, error = "")
         if (code.length == 6) submitPairing()
     }
