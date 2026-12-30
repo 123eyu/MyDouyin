@@ -57,46 +57,17 @@ App 原生 `sessionid` 绑定登录时设备的 `device_id`、`install_id` 和 `
 - 回复中 `SendMessageResponseBody`（在 `field 6` 内的 `cmd=100` 子消息里）：`field 1` 是服务端 `server_message_id`，`field 3` 为内部状态码（`4` 表示仅自己可见），`field 6` 为 JSON 检查回执。**有消息 ID 不等于发送成功**，还要看检查回执：`raw_check_code=1` 是仅自己可见，`status_code` 除 `0`、`8101`、`7174` 外都是失败。
 - `SendDirectMessageApp` 的错误：`ErrNeedLogin`（登录失效）、`ErrVerifyRequired`（要验证）、`ErrMessageSelfVisible`（仅自己可见）、`ErrWriteUnconfirmed`（结果不明，先核对再决定是否重发），其余为抖音给出的拒绝原因。
 
-## 4. 发评论所需的 TicketGuard 纯软件离线签名（`ticket_guard.go`）
+## 4. 发评论/删评论的 TicketGuard 设备证明（`ticket_guard.go`）
 
-`/aweme/v1/comment/publish/` 在网关层强制校验 TicketGuard 设备证明：不带 TicketGuard 时，即使带完整 Medusa 头也返回 **0 字节空响应**。发私信不需要它，只有高敏写接口需要。
+`/aweme/v1/comment/publish/` 与 `/aweme/v1/comment/delete/` 在网关层强制校验 TicketGuard 设备证明:不带时即使其余签名齐全也返回 **0 字节空响应**。发私信不需要它，只有这类高敏写接口需要。
 
-### 本地纯软件计算原理（`req_sign_ree` 已验证与官方逐字节一致）
+SDK 用 `TicketGuardMaterial` 承载一次性导出的证明材料，按请求路径现算 `bd-ticket-guard-client-data` 并合并配套头；`Cookie`、`X-Tt-Token`、`User-Agent` 及 `X-Gorgon` 一类签名头始终由请求/会话提供，不被材料覆盖。
 
-官方 TicketGuard SDK 支持纯软件 REE 模式，导出一次快照后可在任意机器离线计算：
+> 材料的具体导出方式与离线签名算法**不在本文公开**（属敏感实现细节）。材料只应存在本机加密存储（如 `securestore`），绝不硬编码或 commit。
 
-- 签名消息：`"ticket=" + ticket + "&path=" + path + "&timestamp=" + timestampSec`（`timestamp` 为秒级整数，消息末尾无换行；`path` 仅为 URL 路径不含 query）
-- `req_sign_ree`：以上面消息字节用 `HMAC-SHA256(key=Base64Decode(hmac_key))` 计算，结果做标准 Base64 编码
-- `client-data` JSON（紧凑无空格）：
-  ```json
-  {"req_content":"ticket,path,timestamp","timestamp":1700000000,"ts_sign":"","ts_sign_ree":"<ts_sign_ree>","req_sign":"","req_sign_ree":"<req_sign_ree>"}
-  ```
-  再整体做标准 Base64 编码，放入请求头 `bd-ticket-guard-client-data`。
-  官方快照里的 `ts_sign` 和 `req_sign` 有值，这里发空串，所以整个 `client-data` 与官方不同，只有 `req_sign_ree` 相同。
-- **重要**：仅带 `client-data` 头不够！必须同时携带官方完整头包里的配套头（从 `X.1dcM.LIZLLL` 输出采集）：
-  `bd-ticket-guard-version: 3`、`bd-ticket-guard-iteration-version: 3`、`bd-ticket-guard-ree-public-key`、`bd-ticket-guard-client-cert`、`bd-ticket-guard-key-sign`、`bd-ticket-guard-sec-ts`、`bd-ticket-guard-static-sign`、`bd-ticket-guard-static-ts-sign`、`bd-ticket-guard-request-tlb-group`、`bd-ticket-guard-display-os-version`、`token-tlb-tag`（`sttt|...`）、`session-tlb-tag`（`sttt|...`）、`sdk-version: 2`、`passport-sdk-version: 60856`、`x-tt-token-supplement`、`x-tt-passport-mfa-token`、`passport-sdk-settings`。
-  这些随材料放在 `TicketGuardMaterial.StaticHeaders` 中保存；`Cookie` 与 `X-Tt-Token` 始终取当前 `Session` 的值；`User-Agent`、`Accept-Encoding` 和 `X-Gorgon` 一类签名头也不会被材料覆盖。
-- `ticket` 与导出时的 `X-Tt-Token` 是同一个值。会话 token 刷新后，HMAC 仍按旧 `ticket` 计算，服务端是否接受未验证；被拒时重新导出材料。
-- 发评论和删评论在断线、5xx、空响应或回包读不懂时返回 `ErrWriteUnconfirmed`，`Retryable` 对它返回 false。评论可能已经发出，先核对再决定是否重发。
+SDK 行为（与是否接入无关）：发评论、删评论在断线、5xx、空响应或回包无法解析时返回 `ErrWriteUnconfirmed`，`Retryable` 对它返回 false——评论可能已发出，应先核对再决定是否重发。
 
-## 5. 本地会话与材料文件位置（0600 权限，仅本机）
+## 5. 结论回顾
 
-- App 会话 Cookie / `X-Tt-Token` / `device_id` / `install_id` / `UA`：`/tmp/app_native_session2.json`
-  - 这个文件不能直接解码成 `model.Session`：UA 的键是 `ua`（结构体为 `user_agent`），也没有 `device_type`。要手动填 `UserAgent` 和 `DeviceType`，否则会退回匿名设备的 UA。
-- TicketGuard 纯软件材料（对应 `sdk.TicketGuardMaterial` JSON）：`/tmp/app_ticketguard_material.json`
-  - 字段名与 Go JSON tag 一致（`hmac_key_b64`、`ticket`、`ts_sign_ree`、`static_headers`），可直接 `json.Unmarshal` 后传给 `c.SetTicketGuard(...)`。
-
-> 注意：`/tmp` 在 Mac 重启后会被清理。正式接入 MyDouyin 时，应通过现有加密存储（如 `securestore` 或会话 `SessionStore`）持久化保存会话与 TicketGuard 材料，不要硬编码到源码中，也不要 commit。
-
-## 6. 有效期与到期续期方法
-
-- 这类 App 原生 `sessionid` 会话约 **60 天**有效（不滑动续期）。纯软件 REE `ts_sign_ree` 通常随会话有效（若签名报 TicketGuard 拒绝则一并重新导出材料）。
-- 本地 Mac ARM64 官方模拟器（`dyarm`，`emulator-5554`，Google API 34 `arm64-v8a`，装有官方抖音 41.7.0）仍保留运行且登录着测试账号。无窗口启动方式：
-  `/tmp/run_mac_emu.py`（或 `/tmp/android-sdk-mac/emulator/emulator -avd dyarm -no-window -no-audio -no-boot-anim -gpu host -memory 4096 -port 5554 -no-snapshot`）。
-- 到期后重新获取流程：
-  1. `adb -s emulator-5554 root`；在 App 内短信登录官方 App（官方进程内直接登录不产生 WebView）。
-  2. 从 `files/keva/repo/ttnetKevaCookieStorage` 与 `user_engagement_local_settings` 导出 App `Cookie`、`X-Tt-Token`（`token_shared_preference`）、绑定的 `did`/`installId` 和 UA。
-  3. TicketGuard 材料：在本机运行临时 `frida-server`（Frida 16.7.19 android-arm64，客户端 `frida==16.7.19`），附加抖音主进程，通过 App 自身 `Context.getContentResolver()` 查询：
-     - `content://com.ss.android.ugc.aweme.TicketGuardProvider/query_subprocess_sign_data` -> 取 `hmac_key`（注意在 App 进程内调用以通过 `Binder.getCallingUid()` 校验）
-     - `content://com.ss.android.ugc.aweme.TokenObjectProvider/get_token_object` -> 取 `token` 与 `ts_sign` JSON 中的 `ts_sign_ree`
-     - 再在 App 进程内通过 `Java.classFactory`（`loader` 设为 `TTTokenInterceptor` 的类加载器）加载 `X.1dcM`，取单例 `Q` 调用 `LIZLLL(url, path, "", ArrayList(), true, X.1ewN.valueOf('TTNET_INTERCEPTOR'))` 获取其 `LIZ` 字段返回的完整头 Map 作为 `static_headers`。
+- **读可用、写不可用**:详见文首「重要结论」。写方法仅作协议记录，未接入 MyDouyin。
+- 这类 App 原生 `sessionid` 会话有效期较长、不滑动续期；但**一旦被外部客户端用于写，服务端即把该会话判废**（后续同账号请求按未登录处理），这是写路径不可行的根本原因，与设备指纹是否对齐无关（已实测排除）。生产写继续走真 App / WebView 路径。
