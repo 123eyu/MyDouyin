@@ -3420,6 +3420,7 @@ class AppViewModel internal constructor(
             runCatching { c.interact(InteractRequest(card.source, card.id, InteractAction.COLLECT, wanted, card.creatorAuthorId)) }
                 .onSuccess { a ->
                     collectedCards[key] = a.collected
+                    if (card.source == Mode.RENREN) refreshFeed(Mode.RENREN, "mine")
                     showToast(collectToastFor(card.source, a.collected, card.title))
                 }
                 .onFailure {
@@ -4265,6 +4266,7 @@ class AppViewModel internal constructor(
                     } else if (card.source == Mode.XIMALAYA || card.source == Mode.WEREAD || isComicMode(card.source)) {
                         invalidateMode(card.source)
                     }
+                    if (card.source == Mode.RENREN) refreshFeed(Mode.RENREN, "mine")
                     if (card.source == Mode.YOUTUBE && action == InteractAction.COLLECT) {
                         feeds.remove(feedKey(Mode.YOUTUBE, "library"))
                         showToast(actionToast(card.source, action, a))
@@ -5599,6 +5601,7 @@ class AppViewModel internal constructor(
                     if (s.source == Mode.YOUTUBE && action == InteractAction.COLLECT) {
                         feeds.remove(feedKey(Mode.YOUTUBE, "library"))
                     }
+                    if (s.source == Mode.RENREN) refreshFeed(Mode.RENREN, "mine")
                     if (shown == null || settles && a.stateOf(action) != target) showToast(actionToast(s.source, action, a))
                 }
                 .onFailure { e ->
