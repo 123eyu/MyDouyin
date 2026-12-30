@@ -145,7 +145,8 @@ func CLIUsage() string {
   mydouyin plugin list               列出当前已安装的插件
   mydouyin plugin install <ID|URL|目录> 从插件市场、远程直链/GitHub 或本地路径一键拉取安装
   mydouyin plugin remove <插件ID>     卸载已安装的插件
-  mydouyin plugin verify [ID|目录]   校验插件清单、频道与生命周期（可选 --probe 探测首页）
+  mydouyin plugin verify [ID|目录|.zip|.mdp]
+                                     体检插件：清单字段、能力与脚本、图标、各端差异（可选 --probe 联网检查首页卡片）
   mydouyin --plugin-dev <目录>        挂载本地开发插件并监听文件改动热重载（可重复，或设 MYDOUYIN_PLUGIN_DEV）
 
 后台播放控制（不抢窗口焦点）:
@@ -172,6 +173,10 @@ macOS 终端快捷方式（任选其一）:
   ln -sf /Applications/MyDouyin.app/Contents/MacOS/MyDouyin /usr/local/bin/mydouyin
   alias mydouyin='/Applications/MyDouyin.app/Contents/MacOS/MyDouyin'`) + "\n"
 }
+
+// Plugins of the window and of the terminal commands alike learn the app's
+// version from here (host.env().hostVersion).
+func init() { plugin.SetHostVersion(mygo.App.Version()) }
 
 func defaultCLIRegistry() *plugin.Registry {
 	if cfgDir, err := appUserConfigDir(); err == nil && strings.TrimSpace(cfgDir) != "" {
@@ -375,6 +380,18 @@ func runCLIPluginVerify(reg *plugin.Registry, target string, probe bool, stdout,
 		}
 		instances = append(instances, inst)
 		closers = append(closers, inst)
+	} else if ext := strings.ToLower(filepath.Ext(trimmed)); err == nil && (ext == ".zip" || ext == ".mdp") {
+		var inst plugin.Instance
+		bundle, lerr := plugin.BundleFromPath(trimmed)
+		if lerr == nil {
+			inst, lerr = plugin.LoadBundle(bundle, plugin.RuntimeConfig{})
+		}
+		if lerr != nil {
+			fmt.Fprintf(stderr, "mydouyin plugin verify: 加载插件包 %q 失败: %v\n", trimmed, lerr)
+			return 1
+		}
+		instances = append(instances, inst)
+		closers = append(closers, inst)
 	} else {
 		if reg == nil {
 			fmt.Fprintf(stderr, "mydouyin plugin verify: 未找到插件 %q\n", trimmed)
@@ -382,7 +399,7 @@ func runCLIPluginVerify(reg *plugin.Registry, target string, probe bool, stdout,
 		}
 		m, ok := reg.FindByAlias(trimmed)
 		if !ok {
-			fmt.Fprintf(stderr, "mydouyin plugin verify: 未找到插件或目录 %q\n", trimmed)
+			fmt.Fprintf(stderr, "mydouyin plugin verify: 未找到插件、目录或安装包 %q\n", trimmed)
 			return 1
 		}
 		inst, oerr := reg.Open(m.ID)
@@ -421,6 +438,9 @@ func runCLIPluginVerify(reg *plugin.Registry, target string, probe bool, stdout,
 				}
 			}
 			fmt.Fprintf(stdout, "  [%s] %s (%dms) %s\n", stepStatus, st.Name, st.DurationMs, detail)
+		}
+		for _, w := range rep.Warnings {
+			fmt.Fprintf(stdout, "  [WARN] %s\n", w)
 		}
 	}
 	return exitCode

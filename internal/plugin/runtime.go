@@ -146,6 +146,10 @@ func (s *scriptInstance) Reconfigure(cfg RuntimeConfig) error {
 	if cfg.BaseURL == "" {
 		cfg.BaseURL = s.manifest.Network.BaseURL
 	}
+	s.net.mu.RLock()
+	cfg.Platform = cmp.Or(cfg.Platform, s.net.cfg.Platform)
+	cfg.HostVersion = cmp.Or(cfg.HostVersion, s.net.cfg.HostVersion)
+	s.net.mu.RUnlock()
 	if err := s.net.applyConfig(cfg); err != nil {
 		return err
 	}
@@ -558,6 +562,13 @@ func jsArgToString(r *moejs.Realm, args []moejs.Value, idx int) (string, error) 
 	return str.GoString(), nil
 }
 
+// hostEnv is the platform and app version the script runs on.
+func (s *scriptInstance) hostEnv() (platform, version string) {
+	s.net.mu.RLock()
+	defer s.net.mu.RUnlock()
+	return cmp.Or(s.net.cfg.Platform, PlatformDesktop), cmp.Or(s.net.cfg.HostVersion, currentHostVersion())
+}
+
 func (s *scriptInstance) hostGlobals(w *runtimeWorker) map[string]any {
 	return map[string]any{
 		"config": moejs.NativeFunc(func(r *moejs.Realm, _ moejs.Value, _ []moejs.Value) (moejs.Value, error) {
@@ -575,6 +586,23 @@ func (s *scriptInstance) hostGlobals(w *runtimeWorker) map[string]any {
 				cfg["cctvH5E"] = media.H5EAvailable()
 			}
 			return r.FromGo(cfg)
+		}),
+		"env": moejs.NativeFunc(func(r *moejs.Realm, _ moejs.Value, _ []moejs.Value) (moejs.Value, error) {
+			platform, version := s.hostEnv()
+			return r.FromGo(map[string]any{
+				"apiVersion":  APIVersion,
+				"hostVersion": version,
+				"platform":    platform,
+				"features":    hostFeatureNames(platform),
+			})
+		}),
+		"supports": moejs.NativeFunc(func(r *moejs.Realm, _ moejs.Value, args []moejs.Value) (moejs.Value, error) {
+			name, err := jsArgToString(r, args, 0)
+			if err != nil {
+				return moejs.Undefined(), err
+			}
+			platform, _ := s.hostEnv()
+			return moejs.Bool(hostSupports(name, platform)), nil
 		}),
 		"hmacSHA256Hex": moejs.NativeFunc(func(r *moejs.Realm, _ moejs.Value, args []moejs.Value) (moejs.Value, error) {
 			secret, err := jsArgToString(r, args, 0)
