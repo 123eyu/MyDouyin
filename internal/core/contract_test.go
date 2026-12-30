@@ -131,6 +131,7 @@ func contractFixtures() map[string]any {
 			NeedsLogin:  false,
 			NeedsProxy:  false,
 		},
+		"builtinWebLogins": webLogins,
 		"modesResponse": map[string]any{
 			"modes": []ModeInfo{
 				{

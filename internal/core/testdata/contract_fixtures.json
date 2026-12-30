@@ -111,6 +111,120 @@
       "url": "https://www.youtube.com/robots.txt"
     }
   },
+  "builtinWebLogins": {
+    "bili": [
+      {
+        "url": "https://passport.bilibili.com/login",
+        "domains": [
+          "bilibili.com"
+        ],
+        "sessionCookies": [
+          "SESSDATA"
+        ]
+      }
+    ],
+    "douyin": [
+      {
+        "url": "https://www.douyin.com/user/self",
+        "domains": [
+          "douyin.com"
+        ],
+        "sessionCookies": [
+          "sessionid"
+        ]
+      }
+    ],
+    "fanqie": [
+      {
+        "url": "https://fanqienovel.com/main/writer/login",
+        "domains": [
+          "fanqienovel.com"
+        ],
+        "sessionCookies": [
+          "sessionid",
+          "sessionid_ss",
+          "sid_tt",
+          "sid_guard",
+          "sid_ucp_v1",
+          "ssid_ucp_v1",
+          "tt_sessionid",
+          "uid_tt",
+          "uid_tt_ss"
+        ]
+      }
+    ],
+    "live": [
+      {
+        "title": "虎牙网页登录",
+        "hint": "向左滑动页面，点右上角的「登录」",
+        "url": "https://www.huya.com/",
+        "domains": [
+          "huya.com"
+        ],
+        "popupHosts": [
+          "qq.com",
+          "weibo.com"
+        ],
+        "sessionCookies": [
+          "udb_biztoken",
+          "udb_l",
+          "udb_n"
+        ],
+        "settleSec": 3
+      },
+      {
+        "title": "斗鱼网页登录",
+        "url": "https://passport.douyu.com/index/login?passport_reg_callback=PASSPORT_REG_SUCCESS_CALLBACK\u0026passport_login_callback=PASSPORT_LOGIN_SUCCESS_CALLBACK\u0026passport_close_callback=PASSPORT_CLOSE_CALLBACK\u0026passport_dp_callback=PASSPORT_DP_CALLBACK\u0026type=login\u0026client_id=1\u0026state=https%3A%2F%2Fwww.douyu.com%2F",
+        "domains": [
+          "douyu.com"
+        ],
+        "popupHosts": [
+          "qq.com",
+          "weibo.com"
+        ],
+        "sessionCookies": [
+          "acf_auth",
+          "wan_auth37wan"
+        ]
+      }
+    ],
+    "renren": [
+      {
+        "hint": "向左滑动页面，点右上角的「登录」",
+        "url": "https://mh.yichengwlkj.com/pc",
+        "domains": [
+          "yichengwlkj.com"
+        ],
+        "tokenJs": "(() =\u003e {\n  const raw = localStorage.getItem(\"token\") || sessionStorage.getItem(\"token\") || \"\";\n  let token = raw;\n  try { const box = JSON.parse(raw); token = box \u0026\u0026 (box.value || box.token) || box; } catch {}\n  return typeof token === \"string\" ? token.replace(/^bearer /i, \"\").trim() : \"\";\n})()"
+      }
+    ],
+    "tiktok": [
+      {
+        "url": "https://www.tiktok.com/login",
+        "domains": [
+          "tiktok.com"
+        ],
+        "sessionCookies": [
+          "sessionid",
+          "sessionid_ss",
+          "sid_tt"
+        ]
+      }
+    ],
+    "ximalaya": [
+      {
+        "url": "https://passport.ximalaya.com/page/web/login",
+        "domains": [
+          "ximalaya.com"
+        ],
+        "sessionCookies": [
+          "1\u0026_token",
+          "1%26_token",
+          "_token"
+        ]
+      }
+    ]
+  },
   "castRequest": {
     "sessionId": "sess-1",
     "deviceId": "uuid:tv",

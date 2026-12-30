@@ -11,20 +11,35 @@ final class TwitterWebLoginTests: XCTestCase {
         super.tearDown()
     }
 
-    func testTwitterSiteSpecAndFallbackLabel() throws {
-        ModeRegistry.shared.reset()
-        XCTAssertEqual(ModeID.twitter.label, "推特")
+    /// As the core sends it from the plugin's manifest.
+    private let spec = CoreWebLogin(
+        url: "https://x.com/i/flow/login?redirect_after_login=%2F", domains: ["x.com", "twitter.com"],
+        popupHosts: ["google.com", "googleusercontent.com", "gstatic.com", "apple.com", "icloud.com"],
+        sessionCookies: ["auth_token"], requiredCookies: ["auth_token", "ct0"], nativeUserAgent: true
+    )
 
-        let spec = try XCTUnwrap(WebLoginSiteSpec.forMode(.twitter))
-        XCTAssertEqual(spec.domain, "x.com")
-        XCTAssertEqual(spec.extraDomains, ["twitter.com"])
-        XCTAssertEqual(spec.loginURL, URL(string: "https://x.com/i/flow/login?redirect_after_login=%2F"))
-        XCTAssertEqual(spec.sessionCookies, ["auth_token"])
-        XCTAssertEqual(spec.requiredCookies, ["auth_token", "ct0"])
+    private func builtinWebLogins() throws -> [String: [CoreWebLogin]] {
+        let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "contract_fixtures", withExtension: "json"))
+        let all = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        let data = try JSONSerialization.data(withJSONObject: XCTUnwrap(all["builtinWebLogins"]))
+        return try JSONDecoder().decode([String: [CoreWebLogin]].self, from: data)
     }
 
-    func testTwitterSiteSpecOwnsXAndTwitterHostsOnly() throws {
-        let spec = try XCTUnwrap(WebLoginSiteSpec.forMode(.twitter))
+    /// A plugin the app never heard of signs in on the page its manifest gives; the pages go with the core.
+    func testLoginPagesComeFromTheCore() {
+        let page = CoreWebLogin(url: "https://notes.example/login", domains: ["notes.example"])
+        ModeRegistry.shared.update(plugins: [
+            CoreModeInfo(id: "notes", capabilities: ["cookie_auth"], isPlugin: true, webLogins: [page]),
+            CoreModeInfo(id: .bili, webLogins: [spec]),
+        ]) { _ in nil }
+        XCTAssertEqual(ModeRegistry.shared.webLogins(for: "notes"), [page])
+        XCTAssertEqual(ModeRegistry.shared.webLogins(for: .bili), [spec])
+        ModeRegistry.shared.reset()
+        XCTAssertEqual(ModeRegistry.shared.webLogins(for: "notes"), [])
+        XCTAssertEqual(ModeID.twitter.label, "推特")
+    }
+
+    func testTwitterSiteSpecOwnsXAndTwitterHostsOnly() {
         XCTAssertTrue(spec.owns(host: "x.com"))
         XCTAssertTrue(spec.owns(host: "api.x.com"))
         XCTAssertTrue(spec.owns(host: "mobile.x.com"))
@@ -52,7 +67,7 @@ final class TwitterWebLoginTests: XCTestCase {
 
     func testTwitterWebViewUsesMobileSafariUAAndMainFrameOnlyStub() {
         let cfg = WKWebViewConfiguration()
-        let customUA = WebLoginViewController.configure(cfg, for: .twitter)
+        let customUA = WebLoginViewController.configure(cfg, for: spec, mode: .twitter)
         XCTAssertNil(customUA)
         XCTAssertEqual(cfg.applicationNameForUserAgent, WebLoginViewController.twitterSafariApplicationName)
         XCTAssertEqual(cfg.userContentController.userScripts.count, 1)
@@ -63,7 +78,6 @@ final class TwitterWebLoginTests: XCTestCase {
     }
 
     func testTwitterSiteSpecRequiresBothAuthTokenAndCt0() throws {
-        let spec = try XCTUnwrap(WebLoginSiteSpec.forMode(.twitter))
         func cookie(_ name: String, _ value: String, domain: String = ".x.com") throws -> HTTPCookie {
             try XCTUnwrap(HTTPCookie(properties: [
                 .name: name,
@@ -106,8 +120,9 @@ final class TwitterWebLoginTests: XCTestCase {
 
     /// #1509: 人人视频 takes the token its page keeps, boxed or bare; MyLive signs in to 虎牙 and 斗鱼 apart.
     func testRenrenTokenAndLiveSites() async throws {
-        XCTAssertEqual(WebLoginSiteSpec.all(for: .live).map(\.domain), ["huya.com", "douyu.com"])
-        let js = try XCTUnwrap(WebLoginSiteSpec.forMode(.renren)?.tokenJS)
+        let logins = try builtinWebLogins()
+        XCTAssertEqual(logins["live"]?.map(\.domains), [["huya.com"], ["douyu.com"]])
+        let js = try XCTUnwrap(logins["renren"]?.first?.tokenJs)
         let web = WKWebView(frame: .zero)
         web.loadHTMLString("<p>", baseURL: URL(string: "https://mh.yichengwlkj.com/"))
         while web.isLoading { try await Task.sleepCompat(milliseconds: 20) }

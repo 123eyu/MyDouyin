@@ -23,6 +23,12 @@ final class CoreContractTests: XCTestCase {
         XCTAssertEqual(plugin.layout, "waterfall")
         XCTAssertEqual(plugin.player, CorePluginPlayer(flow: "vertical", fit: "cover", title: "hidden"))
         XCTAssertEqual(modes[0].player, CorePluginPlayer(), "a built-in mode asks for nothing")
+        XCTAssertEqual(plugin.webLogins, [CoreWebLogin(
+            title: "网页登录", hint: "点右上角的「登录」", url: "https://notes.example/login",
+            domains: ["notes.example", "notes.test"], popupHosts: ["qq.com"],
+            sessionCookies: ["session"], requiredCookies: ["session", "csrf"], visitorSession: true, settleSec: 3,
+            tokenJs: "localStorage.token", userAgent: "Notes/1.0", nativeUserAgent: true
+        )])
 
         let channels = try decode(CoreChannelsResponse.self, "channelsResponse").channels
         XCTAssertEqual(channels.map(\.kind), ["shelves", "live"])
