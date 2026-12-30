@@ -186,6 +186,18 @@ func (h *hongguoMode) syncCloudHistory(ctx context.Context, force bool) error {
 	}
 }
 
+// historyBudget is how long a 追剧 list waits for the account's history: not
+// at all for the first read of a run when this device has a history to list.
+// Clients sync as they start, and list again once that ends (#1819).
+func (h *hongguoMode) historyBudget() time.Duration {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.cloudSyncedAt.IsZero() && len(h.hist.Recent()) > 0 {
+		return 0
+	}
+	return hgCloudHydrateBudget
+}
+
 func (h *hongguoMode) readCloudHistory(s *hgCloudSync) {
 	ctx, cancel := context.WithTimeout(context.Background(), hgCloudSyncTimeout)
 	defer cancel()
@@ -989,7 +1001,7 @@ func (h *hongguoMode) trackFavoritesWithFold(ctx context.Context, signedIn bool,
 	// Keep existing shelf progress for standalone favorites. Use the latest
 	// account history to find watched seasons beyond the shelf.
 	if signedIn && len(records) > 0 {
-		hctx, cancel := context.WithTimeout(ctx, hgCloudHydrateBudget)
+		hctx, cancel := context.WithTimeout(ctx, h.historyBudget())
 		_ = h.syncCloudHistory(hctx, false)
 		cancel()
 	}
@@ -1173,7 +1185,7 @@ func (h *hongguoMode) trackRecent(ctx context.Context, signedIn bool, foldSeason
 	if signedIn {
 		hctx, cancel := ctx, func() {}
 		if len(h.hist.Recent()) > 0 {
-			hctx, cancel = context.WithTimeout(ctx, hgCloudHydrateBudget)
+			hctx, cancel = context.WithTimeout(ctx, h.historyBudget())
 		}
 		cloudErr = h.syncCloudHistory(hctx, true)
 		cancel()

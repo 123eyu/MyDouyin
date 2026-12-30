@@ -6015,10 +6015,10 @@ class AppViewModel internal constructor(
 
     private fun refreshHongguoHistory() {
         refreshHistory()
-        if (page == Page.FEED && mode == Mode.HONGGUO && channelId == "track") {
-            val key = feedKey(Mode.HONGGUO, "track")
-            loadFeed(Mode.HONGGUO, "track", feeds[key]?.filter ?: emptyMap())
-        }
+        if (page != Page.FEED || mode != Mode.HONGGUO || channelId != "track") return
+        // A phone keeps the list up while it is read again (#1819); on a TV that would move the focus to its top.
+        if (touchRouting) return reloadFeed()
+        loadFeed(Mode.HONGGUO, "track", feeds[feedKey(Mode.HONGGUO, "track")]?.filter ?: emptyMap())
     }
 
     /** 无痕模式 was switched: the core now leaves the watch history out of [HISTORY_FEEDS], or lists it again (#1151). */
