@@ -627,6 +627,7 @@ type app struct {
 	quality         string  // the definition chosen, "" or "智能" for Douyin's pick
 	liveQuality     string  // the live room definition chosen, "" or "智能" for live default
 	ytQuality       int     // MyYouTube's 固定画质: the height each video starts at, 0 for 自动 (#128)
+	ytTheaterPanel  bool    // a video MyYouTube opens in 剧场 shows its comments too (#1843)
 	ytTheater       bool    // MyYouTube opens videos in 剧场, as its 剧场 button last left it (#130)
 	volume                float64 // 0 to maxVolume()
 	muted                 bool

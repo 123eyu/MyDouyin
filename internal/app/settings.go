@@ -232,6 +232,7 @@ type settings struct {
 	UIBoldMax             int           `json:"uiBoldMax,omitempty"`             // 界面粗体字重: the heaviest text gets, 600 or 500; 0 for as designed (#1545)
 	YTQuality             int           `json:"ytQuality,omitempty"`             // MyYouTube's 固定画质, a height of ytQualities; 0 for 自动 (#128)
 	YTTheater             bool          `json:"ytTheater,omitempty"`             // MyYouTube opens videos in 剧场 (#130)
+	YTTheaterPanel        bool          `json:"ytTheaterPanel,omitempty"`        // with its comments open (#1843)
 	YTSubtitles           *bool         `json:"ytSubtitles,omitempty"`           // Subtitles for MyYouTube; nil, from before it had its own, follows that (#758)
 	YTSubTranslate        *bool         `json:"ytSubTranslate,omitempty"`        // SubTranslate for MyYouTube, nil as YTSubtitles
 	YTSubTransOnly        bool          `json:"ytSubTransOnly,omitempty"`        // MyYouTube's 仅显示译文 (#758)
@@ -599,6 +600,7 @@ func (s settings) equal(other settings) bool {
 		s.UIBoldMax == other.UIBoldMax &&
 		s.YTQuality == other.YTQuality &&
 		s.YTTheater == other.YTTheater &&
+		s.YTTheaterPanel == other.YTTheaterPanel &&
 		s.YTAnonymousPlay == other.YTAnonymousPlay &&
 		eqAISub(s.AISub, other.AISub) &&
 		s.AISubAuto == other.AISubAuto &&
@@ -1258,6 +1260,7 @@ func (a *app) applySettings(s settings, load bool, file string) {
 		a.ytQuality = s.YTQuality
 	}
 	a.ytTheater = s.YTTheater
+	a.ytTheaterPanel = s.YTTheaterPanel
 	a.ytAnonymous.Store(s.YTAnonymousPlay)
 	var aiSub aisub.Config
 	if s.AISub != nil {
@@ -1605,6 +1608,7 @@ func (a *app) current() settings {
 		UIBoldMax:             int(uiBoldMax.Load()),
 		YTQuality:             a.ytQuality,
 		YTTheater:             a.ytTheater,
+		YTTheaterPanel:        a.ytTheaterPanel,
 		YTAnonymousPlay:       a.ytAnonymous.Load(),
 		AISub:                 aiSubCfg,
 		AISubAuto:             a.aiSub.autoEnable,
@@ -3211,6 +3215,28 @@ func (a *app) settingsModeSection(s *settingsUI, m appMode, isCurrent, collapsib
 			s.row("YouTube 默认剧场模式", "打开视频自动铺满窗口并收起侧栏", func() {
 				ui.Switch(c.Key("ytTheater"), &a.ytTheater).Label(tl("默认剧场模式开关"))
 			})
+			s.row("剧场模式同时展开评论区", "以剧场模式打开视频时，评论栏一并展开", func() {
+				ui.Switch(c.Key("ytTheaterPanel"), &a.ytTheaterPanel).Label(tl("剧场模式同时展开评论区开关"))
+			})
+			prefs := readYTPrefs(a.ytDir()) // before YouTube has opened
+			if a.yt != nil {
+				prefs = a.yt.prefs
+			}
+			s.row("隐藏 Shorts", "首页和订阅不显示 Shorts 短视频", func() {
+				if ui.Switch(c.Key("yt-hide-shorts"), &prefs.HideShorts).Label(tl("隐藏 Shorts 开关")).Changed() {
+					y := a.ensureYT()
+					a.ytSetPrefs(prefs)
+					if y.subs.loaded {
+						a.ytLoadSubs(true)
+					}
+				}
+			})
+			s.row("隐藏首页直播", "首页不显示直播栏目，左侧「直播」页不受影响", func() {
+				if ui.Switch(c.Key("yt-hide-live"), &prefs.HideLive).Label(tl("隐藏首页直播开关")).Changed() {
+					a.ensureYT()
+					a.ytSetPrefs(prefs)
+				}
+			})
 			s.row("播放时携带 YouTube 登录态", "Premium 会员免前贴片广告等待、可用增强画质；取流失败时自动改用匿名播放。关闭后只在 YouTube 要求验证时使用", func() {
 				signed := !a.ytAnonymous.Load()
 				if ui.Switch(c.Key("ytSignedPlay"), &signed).Label(tl("播放时携带 YouTube 登录态开关")).Changed() {
@@ -3219,10 +3245,6 @@ func (a *app) settingsModeSection(s *settingsUI, m appMode, isCurrent, collapsib
 			})
 			a.ytBlockedRow(c, s.row)
 			s.row("YouTube 空降助手", "按 SponsorBlock 社区标注跳过赞助、片头片尾，各类别的处理与 B 站空降助手共用", func() {
-				prefs := readYTPrefs(a.ytDir()) // before YouTube has opened
-				if a.yt != nil {
-					prefs = a.yt.prefs
-				}
 				if ui.Switch(c.Key("yt-sponsor"), &prefs.Sponsor).Label(tl("YouTube 空降助手开关")).Changed() {
 					a.ensureYT()
 					a.ytSetPrefs(prefs)
