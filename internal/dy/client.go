@@ -74,7 +74,6 @@ type Client struct {
 	appCommentsMu      sync.Mutex
 	appComments        appCommentAPI // anonymous App comment reader (app_comments.go)
 	appCommentFallback atomic.Bool
-	pageFirstSearch    atomic.Bool // route signed-in search directly through live pageGet
 
 	musicVisitorMu    sync.Mutex
 	musicVisitorLogin login // who a music's page is read as without a login (musicVisitor)
@@ -110,20 +109,6 @@ func (c *Client) KeepReplyPage() {
 // captcha at that size, which Douyin's captcha keeps and fails as [5014][502]
 // (#34). The app's verification asks it from a page laid out instead.
 func (c *Client) onPage() bool { return c.now().UnixNano() < c.replyPageUntil.Load() }
-
-// EnablePageFirstSearch routes signed-in search requests directly through the
-// live douyin.com WebView page instead of first firing a Go net/http request
-// with a different TLS/UA fingerprint that can trip verify_check on the session.
-func (c *Client) EnablePageFirstSearch() {
-	c.pageFirstSearch.Store(true)
-}
-
-func (c *Client) usePageForSearch() bool {
-	if c == nil || c.web == nil {
-		return false
-	}
-	return c.onPage() || (c.pageFirstSearch.Load() && c.SignedIn())
-}
 
 // RepliesOnPage is onPage for the app, which keeps the page while it lasts.
 func (c *Client) RepliesOnPage() bool { return c.onPage() }
@@ -1126,6 +1111,10 @@ func (c *Client) callWithLoginContext(ctx context.Context, l login, method, path
 	if extra != "" {
 		q += "&" + extra
 	}
+	isSearch := strings.Contains(path, "/search/")
+	if isSearch && l.uifid != "" && !strings.Contains(q, "uifid=") {
+		q += "&uifid=" + url.QueryEscape(l.uifid)
+	}
 	ms := l.msToken
 	if ms == "" {
 		ms = randString(107, token)
@@ -1140,7 +1129,13 @@ func (c *Client) callWithLoginContext(ctx context.Context, l login, method, path
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8")
 	}
 	req.Header.Set("User-Agent", ua)
-	req.Header.Set("Referer", "https://www.douyin.com/")
+	if isSearch {
+		req.Header.Set("Referer", "https://www.douyin.com/search/")
+		req.Header.Set("Accept", "application/json, text/plain, */*")
+		req.Header.Set("Accept-Language", "zh-CN,zh;q=0.9")
+	} else {
+		req.Header.Set("Referer", "https://www.douyin.com/")
+	}
 	req.Header.Set("Cookie", l.cookie)
 	if l.uifid != "" {
 		// Douyin's gateway (ArgusSecurityPlugin) refuses a user's posts with 403
@@ -2388,30 +2383,24 @@ func searchPager[T any](c *Client, path string, query func(offset int) string, k
 			q += "&search_id=" + url.QueryEscape(id)
 		}
 		var usedPage bool
-		var keepCooldown bool
 		var err error
-		if c.usePageForSearch() {
+		if c.web != nil && c.onPage() {
 			usedPage = true
-			keepCooldown = c.onPage()
 			var pb []byte
 			pb, err = c.pageGet(path, q)
 			err = decodeReply(path, pb, err, &r)
 		} else {
 			usedPage, err = c.getJSONOrPageTracked(path, q, &r)
-			keepCooldown = usedPage
 		}
 		if !usedPage && c.web != nil && (errors.Is(err, ErrVerify) || (err == nil && r.heldBack())) {
-			// Direct Go HTTP (Go TLS + Go a_bogus) is held back by Douyin search far
-			// more often than the live douyin.com page signed by official bdms/securitySDK.
-			// Ask the live page first before surfacing ErrVerify; pageFetch aborts cleanly
-			// if the page itself is challenged.
+			// Direct Go HTTP was held back: try lightweight readSignPage before
+			// surfacing ErrVerify; pageFetch aborts cleanly if challenged too.
 			var pr searchResp
 			if pb, perr := c.pageGet(path, q); perr == nil {
 				if derr := decodeReply(path, pb, nil, &pr); derr == nil && !pr.heldBack() {
 					r = pr
 					err = nil
 					usedPage = true
-					keepCooldown = true
 				}
 			}
 		}
@@ -2421,7 +2410,7 @@ func searchPager[T any](c *Client, path string, query func(offset int) string, k
 		if r.heldBack() {
 			return nil, false, ErrVerify
 		}
-		if keepCooldown {
+		if usedPage {
 			c.KeepReplyPage()
 		}
 		out := keep(append(r.Data, r.List...))
@@ -2483,17 +2472,14 @@ func (c *Client) searchUsers(keyword string) ([]User, bool, error) {
 	const path = "/aweme/v1/web/discover/search/"
 	q := "search_channel=aweme_user_web&search_source=normal_search&query_correct_type=1&is_filter_search=0&from_group_id=&offset=0&count=10&keyword=" + url.QueryEscape(keyword)
 	var usedPage bool
-	var keepCooldown bool
 	var err error
-	if c.usePageForSearch() {
+	if c.web != nil && c.onPage() {
 		usedPage = true
-		keepCooldown = c.onPage()
 		var pb []byte
 		pb, err = c.pageGet(path, q)
 		err = decodeReply(path, pb, err, &r)
 	} else {
 		usedPage, err = c.getJSONOrPageTracked(path, q, &r)
-		keepCooldown = usedPage
 	}
 	if !usedPage && c.web != nil && (errors.Is(err, ErrVerify) || (err == nil && r.heldBack())) {
 		var pr usersResp
@@ -2502,7 +2488,6 @@ func (c *Client) searchUsers(keyword string) ([]User, bool, error) {
 				r = pr
 				err = nil
 				usedPage = true
-				keepCooldown = true
 			}
 		}
 	}
@@ -2512,7 +2497,7 @@ func (c *Client) searchUsers(keyword string) ([]User, bool, error) {
 	if r.heldBack() {
 		return nil, false, ErrVerify
 	}
-	if keepCooldown {
+	if usedPage {
 		c.KeepReplyPage()
 	}
 	out := make([]User, len(r.List))

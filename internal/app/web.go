@@ -32,6 +32,7 @@ type web struct {
 	a        *app
 	v        *mygo.WebView
 	openFn   func(string) error // test hook overriding NewWebView
+	readOnly bool               // loaded lightweight readSignPage (bdms-only) rather than full douyinHome
 	layout   bool               // laid out under the app, for a script that finds things by their place
 	idle     *time.Timer
 	idleGen  int
@@ -119,6 +120,7 @@ func (w *web) open(url string) error {
 	defer w.touch()
 	if w.v != nil {
 		if url != "" {
+			w.readOnly = false
 			w.docWant.Store(w.docs.Load() + 1)
 			return w.v.Page().LoadURL(url)
 		}
@@ -141,6 +143,7 @@ func (w *web) open(url string) error {
 	v.Page().SetAudioMuted(true)
 	v.Page().OnDidNavigate(func(string) { w.docs.Add(1) })
 	w.v = v
+	w.readOnly = false
 	w.a.win.Invalidate()
 	return nil
 }
@@ -191,7 +194,7 @@ func (w *web) warm() {
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		defer cancel()
-		w.page(ctx)
+		w.page(ctx, false)
 	}()
 }
 
@@ -200,6 +203,7 @@ func (w *web) destroy() {
 		w.v.Destroy()
 		w.v = nil
 	}
+	w.readOnly = false
 	w.touch()
 }
 
@@ -219,6 +223,13 @@ func (w *web) use() func() {
 	}
 }
 
+const readSignPageCheckJS = `
+if (!location.hostname.endsWith("douyin.com") || document.readyState !== "complete") return "wait";
+if (typeof window.bdms !== "object") return "wait";
+if (innerWidth > 0 && innerHeight > 0) return "ready";
+return "bdms-only";
+`
+
 // fullPageCheckJS waits for Douyin's live bdms plus its bundled securitySDK
 // and DTraitSDK (or legacy ucSecureConsumerSDK) and a real non-zero viewport.
 // Returning "bdms-only" lets web.page bound the extra wait so a minimized window
@@ -231,25 +242,54 @@ if (innerWidth > 0 && innerHeight > 0 && ((typeof window.securitySDK === "object
 return "bdms-only";
 `
 
-const fullPageSDKWait = 4 * time.Second
+const (
+	fullPageSDKWait     = 4 * time.Second
+	readSignPageTimeout = 5 * time.Second
+)
 
-// page returns the live Douyin page once its security SDKs are ready. When no
-// page exists yet it loads douyinHome directly so reads and writes carry
-// Douyin's live bdms, securitySDK, and DTraitSDK environment.
-func (w *web) page(ctx context.Context) (*mygo.Page, error) {
+// evalNeedsFullPage reports whether a dy.Web Eval script needs Douyin's full
+// douyinHome bundle (live securitySDK + DTraitSDK + localStorage keys for writes,
+// IM, guard refresh, or login/captcha checks). Read-only pageGet calls only need
+// bdms and run on lightweight readSignPage (~60-80 MB vs ~500 MB).
+func evalNeedsFullPage(js string) bool {
+	return strings.Contains(js, "window.DTraitSDK") ||
+		strings.Contains(js, "security-sdk/") ||
+		strings.Contains(js, "x-tt-verify-passport-decision") ||
+		strings.Contains(js, "/v1/message/send")
+}
+
+// page returns a Douyin page once its required security SDKs are ready.
+// When needFull is false and no page exists yet, it loads lightweight
+// readSignPage (bdms only, ~60-80 MB, 0% CPU) and falls back to full
+// douyinHome if bdms does not boot in time. When needFull is true, it loads
+// (or upgrades from readSignPage to) full douyinHome so writes carry live
+// securitySDK and DTraitSDK.
+func (w *web) page(ctx context.Context, needFull bool) (*mygo.Page, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
 	var p *mygo.Page
 	var err error
+	var startedReadOnly bool
+	var wantFull bool
 	w.a.call(func() {
 		if err = ctx.Err(); err != nil {
 			return
 		}
-		if w.v == nil {
+		switch {
+		case w.v == nil && !needFull:
+			if err = w.open(""); err == nil {
+				w.readOnly = true
+				startedReadOnly = true
+				w.v.Page().LoadHTML(readSignPage, douyinHome)
+			}
+		case w.v == nil:
+			err = w.open(douyinHome)
+		case needFull && w.readOnly:
 			err = w.open(douyinHome)
 		}
 		if err == nil {
+			wantFull = !w.readOnly
 			w.touch()
 			if w.v != nil {
 				p = w.v.Page()
@@ -263,12 +303,17 @@ func (w *web) page(ctx context.Context) (*mygo.Page, error) {
 		return nil, errors.New("抖音页面没载入")
 	}
 	startAt := time.Now()
+	fallbackAt := startAt.Add(readSignPageTimeout)
 	var bdmsReadyAt time.Time
 	for {
+		checkJS := readSignPageCheckJS
+		if wantFull {
+			checkJS = fullPageCheckJS
+		}
 		var state any
 		var err error
 		if w.docs.Load() >= w.docWant.Load() {
-			state, err = p.EvalContext(ctx, fullPageCheckJS)
+			state, err = p.EvalContext(ctx, checkJS)
 		}
 		if err == nil {
 			switch state {
@@ -290,6 +335,16 @@ func (w *web) page(ctx context.Context) (*mygo.Page, error) {
 				}
 			}
 		}
+		if startedReadOnly && time.Now().After(fallbackAt) && ctx.Err() == nil {
+			startedReadOnly = false
+			wantFull = true
+			bdmsReadyAt = time.Time{}
+			w.a.call(func() {
+				if ctx.Err() == nil {
+					_ = w.open(douyinHome)
+				}
+			})
+		}
 		poll := 150 * time.Millisecond
 		if time.Since(startAt) < time.Second {
 			poll = 60 * time.Millisecond
@@ -304,7 +359,7 @@ func (w *web) page(ctx context.Context) (*mygo.Page, error) {
 
 func (w *web) Eval(ctx context.Context, js string) ([]byte, error) {
 	defer w.use()()
-	p, err := w.page(ctx)
+	p, err := w.page(ctx, evalNeedsFullPage(js))
 	if err != nil {
 		return nil, err
 	}
@@ -321,6 +376,8 @@ func (w *web) evalFullPageNow(ctx context.Context, js string) ([]byte, error) {
 		switch {
 		case w.v == nil:
 			err = errors.New("抖音页面没打开")
+		case w.readOnly:
+			err = errors.New("当前为轻量签名页")
 		default:
 			w.touch()
 			p = w.v.Page()
@@ -352,7 +409,7 @@ func (w *web) Load(ctx context.Context, url string, layout bool) error {
 		w.layout = layout
 		// There already, as a video's page is once its share panel opened or
 		// after one friend it went to (#134): Eval waits for it, not a reload.
-		if url != "" && w.v != nil {
+		if url != "" && w.v != nil && !w.readOnly {
 			at, _, _ := strings.Cut(w.v.Page().URL(), "?") // the page may add a query of its own
 			there = at == url
 		}
@@ -363,7 +420,7 @@ func (w *web) Load(ctx context.Context, url string, layout bool) error {
 	if err != nil || url == "" || there {
 		return err
 	}
-	_, err = w.page(ctx)
+	_, err = w.page(ctx, true)
 	return err
 }
 

@@ -180,6 +180,22 @@ func TestSearchPageDoesNotPinHiddenWebView(t *testing.T) {
 	}
 }
 
+func TestEvalNeedsFullPageDistinguishesReadsAndWrites(t *testing.T) {
+	t.Parallel()
+	if evalNeedsFullPage(`if (window.__mdSignPage) {}; fetch("/aweme/v1/web/general/search/single/")`) {
+		t.Fatal("read-only pageGet should use lightweight readSignPage")
+	}
+	for _, js := range []string{
+		`window.bdms && window.DTraitSDK`,
+		`localStorage.getItem("security-sdk/s_sdk_crypt_sdk")`,
+		`r.headers.get("x-tt-verify-passport-decision")`,
+	} {
+		if !evalNeedsFullPage(js) {
+			t.Fatalf("write/guard script %q must require full douyinHome", js)
+		}
+	}
+}
+
 func TestFullPageCheckWaitsForLiveSecuritySDK(t *testing.T) {
 	t.Parallel()
 	for _, want := range []string{`if (window.__mdSignPage) return "wait"`, `window.securitySDK`, `window.DTraitSDK`, `return "bdms-only"`} {
@@ -470,7 +486,7 @@ func TestPageDoesNotReopenAfterCancel(t *testing.T) {
 
 	done := make(chan error, 1)
 	go func() {
-		_, err := a.web.page(ctx)
+		_, err := a.web.page(ctx, true)
 		done <- err
 	}()
 	// Simulate the UI goroutine cancelling ctx and destroying a.web right before
