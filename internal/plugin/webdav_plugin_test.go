@@ -371,6 +371,48 @@ func TestWebDAVNoMediaFolder(t *testing.T) {
 	}
 }
 
+func TestWebDAVCatalogOrder(t *testing.T) {
+	alist, _ := newAlist(t, map[string]string{
+		"/目录2/片10.mp4": "a", "/目录2/片2.mp4": "b", "/目录10/片1.mp4": "c",
+	})
+	inst := openTestWebDAV(t, RegistryOptions{})
+	ctx := context.Background()
+	webdavAction(t, inst, "test_and_save", map[string]string{"server_url": alist.URL, "username": "alice", "password": "密码 pw"})
+	browse := func(kind, order, want string) []CatalogCard {
+		t.Helper()
+		page, err := inst.BrowseCatalog(ctx, BrowseQuery{Kind: kind, Sort: order, Page: 1})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var names []string
+		for _, card := range page.Cards {
+			names = append(names, card.Title)
+		}
+		if got := strings.Join(names, "|"); got != want {
+			t.Errorf("%s/%s: got %q, want %q", kind, order, got, want)
+		}
+		return page.Cards
+	}
+	browse("movies", "name", "片1|片2|片10")
+	browse("movies", "folder", "片2|片10|片1")
+	root := browse("folders", "name_desc", "目录10|目录2")
+	browse(cardNamed(t, root, "目录2").ID, "", "片10|片2")
+	browse("movies", "", "片2|片10|片1")
+	channels, err := inst.Channels(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, ch := range channels {
+		if want := map[string]string{"movies": "folder", "folders": "name_desc", "series": "updated"}[ch.ID]; want != "" && ch.Filters[0].Options[0].Value != want {
+			t.Errorf("%s default = %s", ch.ID, ch.Filters[0].Options[0].Value)
+		}
+	}
+	home, err := inst.HomeFeed(ctx, "")
+	if err != nil || len(home.Sections) != 1 || home.Sections[0].Cards[0].Title != "片2" {
+		t.Fatal(home, err)
+	}
+}
+
 func TestWebDAVSeasonPoster(t *testing.T) {
 	alist, _ := newAlist(t, map[string]string{
 		"/是,大臣 S02/是,大臣.S02E01.mkv": "one",

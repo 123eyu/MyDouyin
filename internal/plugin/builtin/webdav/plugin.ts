@@ -252,37 +252,43 @@ async function workCards(placed: Placed[]) {
 export async function channels() {
   const home = { id: "home", title: "首页", kind: "shelves" };
   if (enabledServers().length === 0) return [home];
-  const sort = {
-    key: "sort",
-    label: "排序",
-    options: [
-      { value: "updated", label: "最近更新" },
-      { value: "name", label: "名称" },
-      { value: "year", label: "年份" },
-      { value: "score", label: "评分" },
-    ],
-  };
   return [
     home,
-    { id: "series", title: "剧集", kind: "grid", cardAspect: "2:3", filters: [sort] },
-    { id: "movies", title: "电影", kind: "grid", cardAspect: "2:3", filters: [sort] },
-    {
-      id: "folders",
-      title: "文件夹",
-      kind: "grid",
-      cardAspect: "16:9",
-      filters: [
-        {
-          key: "sort",
-          label: "排序",
-          options: [
-            { value: "name", label: "名称" },
-            { value: "updated", label: "最近更新" },
-          ],
-        },
-      ],
-    },
+    ...["series", "movies", "folders"].map((id, i) => ({
+      id, title: ["剧集", "电影", "文件夹"][i], kind: "grid",
+      cardAspect: id === "folders" ? "16:9" : "2:3",
+      filters: [{ key: "sort", label: "排序", options: sortOptions(id) }],
+    })),
   ];
+}
+
+function sortOptions(list: string) {
+  const labels: Record<string, string> = {
+    name: "名称升序", name_desc: "名称降序", updated: "修改时间↓", oldest: "修改时间↑",
+    folder: "按文件夹", year: "年份", score: "评分",
+  };
+  const values = list === "folders" ? ["name", "name_desc", "updated", "oldest"]
+    : ["updated", "oldest", "name", "name_desc", "folder", "year", "score"];
+  const saved = host.kvGet("sort:" + list);
+  if (saved && values.includes(saved)) values.unshift(...values.splice(values.indexOf(saved), 1));
+  return values.map((value) => ({ value, label: labels[value] }));
+}
+
+function sortWorks(works: Placed[], sort: string, metas: Record<string, Meta>) {
+  const title = (p: Placed) => metas[metaKey(p.work)]?.title || p.work.title;
+  const dir = (p: Placed) => p.srv.name + splitPath(p.work.episodes[0].files[0]).dir;
+  const score = (p: Placed) => metas[metaKey(p.work)]?.score || 0;
+  works.sort((a, b) => {
+    let delta = 0;
+    switch (sort) {
+      case "updated": delta = b.work.mtime - a.work.mtime; break;
+      case "oldest": delta = a.work.mtime - b.work.mtime; break;
+      case "folder": delta = naturalCompare(dir(a), dir(b)); break;
+      case "year": delta = b.work.year - a.work.year; break;
+      case "score": delta = score(b) - score(a); break;
+    }
+    return delta || (sort === "name_desc" ? -1 : 1) * naturalCompare(title(a), title(b));
+  });
 }
 
 // scanLibrary goes on with every server's scan for a while and tells whether
@@ -345,12 +351,17 @@ export async function homeFeed(cursor: string) {
   const works = allWorks();
   const series = works.filter((p) => p.work.series);
   const movies = works.filter((p) => !p.work.series);
+  const metas = keptMeta();
+  const seriesOrder = sortOptions("series")[0];
+  const movieOrder = sortOptions("movies")[0];
+  sortWorks(series, seriesOrder.value, metas);
+  sortWorks(movies, movieOrder.value, metas);
   const cards = await workCards([...series.slice(0, SHELF_CARDS), ...movies.slice(0, SHELF_CARDS)]);
   const seriesShown = Math.min(series.length, SHELF_CARDS);
   const sections = [
     { id: "resume", title: "继续观看", more: "resume", card_aspect: "16:9", cards: cursor ? [] : await withPosters(resumeCards().slice(0, SHELF_CARDS)) },
-    { id: "series", title: "最近更新的剧集", more: "series", card_aspect: "2:3", cards: cards.slice(0, seriesShown) },
-    { id: "movies", title: "最近添加的电影", more: "movies", card_aspect: "2:3", cards: cards.slice(seriesShown) },
+    { id: "series", title: `剧集 · ${seriesOrder.label}`, more: "series", card_aspect: "2:3", cards: cards.slice(0, seriesShown) },
+    { id: "movies", title: `电影 · ${movieOrder.label}`, more: "movies", card_aspect: "2:3", cards: cards.slice(seriesShown) },
   ].filter((s) => s.cards.length > 0);
   // The next page of an unfinished library is the rest of its scan.
   const scanned = enabledServers().reduce((n, srv) => n + scannedFolders(srv), 0);
@@ -371,7 +382,7 @@ async function folderCards(srv: Server, path: string, sort: string) {
   if (all.some((e) => e.dir)) {
     for (const [dir, files] of getIndex(srv)?.dirs || []) {
       if (splitPath(dir).dir !== path) continue;
-      const art = files.find((f) => f[3])?.[3];
+      const art = files.find((f) => f[3] && /^(poster|folder|cover)\./i.test(f[3]))?.[3] || files.find((f) => f[3])?.[3];
       if (art) folderPosters.set(dir, fileUrl(srv, `${dir}/${art}`));
     }
   }
@@ -379,7 +390,9 @@ async function folderCards(srv: Server, path: string, sort: string) {
   const entries = all.filter((e) => (e.dir ? !/^[.@#$]/.test(e.name) : covers.has(e.name) || (isImage(e.name) && !shown.includes(e.name))));
   entries.sort(
     (a, b) =>
-      Number(b.dir) - Number(a.dir) || (sort === "updated" ? b.mtime - a.mtime : 0) || naturalCompare(a.name, b.name),
+      Number(b.dir) - Number(a.dir) ||
+      (sort === "updated" ? b.mtime - a.mtime : sort === "oldest" ? a.mtime - b.mtime : 0) ||
+      (sort === "name_desc" ? -1 : 1) * naturalCompare(a.name, b.name),
   );
   const progress = getProgress();
   return entries.map((e) => {
@@ -411,8 +424,14 @@ export async function browseCatalog(q: {
   const page = Math.max(1, q?.page || 1);
   const limit = Math.max(1, Math.min(100, q?.limit || 24));
   const list = q?.filters?.list || q?.kind || "";
-  const sort = q?.filters?.sort || q?.sort || "";
+  let sort = q?.filters?.sort || q?.sort || "";
   const term = titleKey(q?.query || "");
+  const channel = list.startsWith("d:") ? "folders" : list;
+  if (!term && ["folders", "movies", "series"].includes(channel)) {
+    const options = sortOptions(channel);
+    if (!options.some((o) => o.value === sort)) sort = options[0].value;
+    else if (page === 1 && sort !== options[0].value) host.kvSet("sort:" + channel, sort);
+  }
 
   if (!term && (list === "folders" || list.startsWith("d:"))) {
     const servers = enabledServers();
@@ -435,12 +454,7 @@ export async function browseCatalog(q: {
   let works = allWorks();
   if (term) works = works.filter(({ work }) => matches(work, metas[metaKey(work)], term));
   else if (list === "series" || list === "movies") works = works.filter(({ work }) => work.series === (list === "series"));
-  if (sort === "name") works.sort((a, b) => naturalCompare(a.work.title, b.work.title));
-  else if (sort === "year") works.sort((a, b) => b.work.year - a.work.year);
-  else if (sort === "score") {
-    const score = (p: Placed) => metas[metaKey(p.work)]?.score || 0;
-    works.sort((a, b) => score(b) - score(a));
-  }
+  if (sort) sortWorks(works, sort, metas);
   const p = paged(works, page, limit);
   return { cards: await workCards(p.items), page, has_more: p.has_more, card_aspect: "2:3" };
 }

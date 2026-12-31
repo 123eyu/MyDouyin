@@ -1395,6 +1395,17 @@ func (a *app) pluginCatalogView(c *ui.Context, p *pluginApp) {
 						o := opt
 						if a.pluginPill(c, fmt.Sprintf("%s-fopt:%s:%s", barPrefix, group.Key, o.Value), o.Label, curVal == o.Value) && curVal != o.Value {
 							p.catFilters[group.Key] = o.Value
+							if p.id == "webdav" && group.Key == "sort" {
+								// The plugin saves the order for next launch. Channels are cached for this session.
+								if p.catalogSort == nil {
+									p.catalogSort = make(map[string]string)
+								}
+								p.catalogSort[activeCh.ID] = o.Value
+								if activeCh.ID != "folders" {
+									p.homeLoaded = false
+								}
+								p.catalog.reset()
+							}
 							pluginResetScrollAndSticky(&p.catalog.scroll, &p.catalog.sticky)
 							a.pluginLoadCatalogFor(p, false)
 						}
