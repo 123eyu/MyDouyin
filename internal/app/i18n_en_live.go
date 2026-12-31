@@ -8,6 +8,8 @@ var enTextLive = map[string]string{
 	"切换抖音 / 红果短剧 / TikTok / 哔哩哔哩 / YouTube / 人人视频 / MyTV / 番茄小说 / 聚合直播": "Switch Douyin / Hongguo / TikTok / Bilibili / YouTube / Renren / MyTV / Fanqie / MyLive",
 	"独听对应画面（其他画面静音，再按恢复）":                                               "Solo audio on that pane (mutes others; press again to restore)",
 	"当前选中画面静音 / 恢复声音":                                                   "Mute / unmute focused pane",
+	"当前选中画面顺时针旋转 90°":                                                   "Rotate focused pane 90° clockwise",
+	"当前选中画面回正":                                                          "Reset focused pane rotation",
 	"重新连接当前选中画面直播流":                                                     "Reconnect focused pane stream",
 	"依次切换当前选中的多屏画面":                                                     "Cycle focused pane",
 	"立即刷新全部关注主播开播状态":                                                    "Refresh live statuses of all followed streamers",
