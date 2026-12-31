@@ -139,6 +139,8 @@ import dev.margbug.mydouyin.tv.player.SponsorCategory
 import dev.margbug.mydouyin.tv.player.SponsorPolicy
 import dev.margbug.mydouyin.tv.player.coloredSegments
 import dev.margbug.mydouyin.tv.player.listenTitleFor
+import dev.margbug.mydouyin.tv.core.musicId
+import dev.margbug.mydouyin.tv.core.musicTitle
 import dev.margbug.mydouyin.tv.player.metadata
 import dev.margbug.mydouyin.tv.player.saveVideo
 import dev.margbug.mydouyin.tv.player.sessionShareUrl
@@ -372,8 +374,11 @@ data class CreatorUi(
     val folder: MediaCard? = null,
     /** 推特's page on a phone or tablet: a waterfall that opens on the author's videos (#1402). */
     val videoWaterfall: Boolean = false,
+    /** The 抖音 music whose posts this page lists instead of an author's (#1886). */
+    val musicId: String = "",
 ) {
     val channel: String get() = when {
+        musicId.isNotEmpty() -> "music:$musicId"
         folder != null -> "folder:${folder.id}"
         authorToken.isEmpty() -> "author:$authorId"
         else -> "author:$authorId:$authorToken"
@@ -3675,6 +3680,19 @@ class AppViewModel internal constructor(
         beginPhoneRoute()
         creator = ui
         if (touchRouting) phoneNav.push(PhoneRoute.Creator(ui))
+        intent(UiIntent.OpenCreator)
+        ensureCreatorFeed(ui)
+    }
+
+    /** 同音乐作品 (#1886): the posts that use [card]'s music, over the video it was opened from. */
+    internal fun openMusic(card: MediaCard) {
+        val id = card.musicId
+        if (!touchRouting || id.isEmpty()) return
+        stopFeedListening() // the feed goes on from the track heard, should the viewer come back
+        val ui = CreatorUi(card.source, authorId = "", initialName = card.musicTitle, musicId = id)
+        beginPhoneRoute()
+        creator = ui
+        phoneNav.push(PhoneRoute.Creator(ui))
         intent(UiIntent.OpenCreator)
         ensureCreatorFeed(ui)
     }

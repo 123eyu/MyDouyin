@@ -665,8 +665,8 @@ internal fun SettingsSliderRow(
 
 /** A pushed page's bar: a back button and the centred title. */
 @Composable
-internal fun SettingsSubpageHeader(title: String, onBack: () -> Unit) {
-    Box(Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 12.dp)) {
+internal fun SettingsSubpageHeader(title: String, onBack: () -> Unit, modifier: Modifier = Modifier) {
+    Box(modifier.fillMaxWidth().height(52.dp).padding(horizontal = 12.dp)) {
         PhoneIconButton(icon = PhoneIcons.ArrowLeft, contentDescription = "返回", onClick = onBack, modifier = Modifier.align(Alignment.CenterStart))
         PhoneText(
             title,
