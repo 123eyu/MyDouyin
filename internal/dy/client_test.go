@@ -707,6 +707,9 @@ func TestEnablePageFirstSearchSkipsDirectHTTPWhenSignedIn(t *testing.T) {
 	if directCalls != 0 {
 		t.Fatalf("expected 0 direct Go HTTP calls with EnablePageFirstSearch, got %d", directCalls)
 	}
+	if c.RepliesOnPage() {
+		t.Fatal("routine page-first search should not turn on RepliesOnPage and pin the WebView for comments")
+	}
 }
 
 // liveSearchReply is the live search's answer in the shape recorded

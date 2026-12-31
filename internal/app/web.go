@@ -10,6 +10,7 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -99,6 +100,17 @@ func (a *app) call(fn func()) {
 	<-done
 }
 
+var douyinWebRules = sync.OnceValues(func() (*mygo.ContentRules, error) {
+	// The native player owns all media playback; blocking video/audio media on
+	// the hidden signing/search WebView prevents douyinHome from decoding
+	// background previews while keeping QR codes, captchas, and security SDKs intact.
+	return mygo.CompileContentRules("mydouyin-web-media", `[
+		{"trigger":{"url-filter":".*","resource-type":["media"]},"action":{"type":"block"}},
+		{"trigger":{"url-filter":"^https?://[^/]*douyinvod\\.com/"},"action":{"type":"block"}},
+		{"trigger":{"url-filter":"^https?://pull-"},"action":{"type":"block"}}
+	]`)
+})
+
 // open makes the page at url, unless there is one: there it goes to url.
 func (w *web) open(url string) error {
 	if w.closed {
@@ -118,7 +130,11 @@ func (w *web) open(url string) error {
 	if w.a == nil || w.a.win == nil {
 		return errors.New("窗口还没打开")
 	}
-	v, err := newWebView(w.a.win, mygo.WebViewOptions{URL: url, Page: mygo.PageOptions{UserAgentSuffix: safariUA, Session: w.session.Load(), PreloadScript: pointerSeenJS}})
+	pageOpts := mygo.PageOptions{UserAgentSuffix: safariUA, Session: w.session.Load(), PreloadScript: pointerSeenJS}
+	if rules, err := douyinWebRules(); err == nil && rules != nil {
+		pageOpts.ContentRules = []*mygo.ContentRules{rules}
+	}
+	v, err := newWebView(w.a.win, mygo.WebViewOptions{URL: url, Page: pageOpts})
 	if err != nil {
 		return err
 	}
@@ -150,7 +166,7 @@ func (w *web) expire(gen int) {
 	if gen != w.idleGen || w.v == nil {
 		return
 	}
-	if w.busy > 0 || w.a.loginOpen || w.layout || w.a.pageKeptWarm() {
+	if w.busy > 0 || w.a.loginOpen || w.layout || w.a.commentsOnPage() {
 		w.touch()
 		return
 	}
@@ -160,19 +176,10 @@ func (w *web) expire(gen int) {
 // commentsOnPage reports whether the comments show, logged in, while Douyin
 // takes their reads from the page that passed its verification alone
 // (dy.Client.KeepReplyPage): a page let go then has it ask again (#645).
+// Search pages intentionally do not pin the WebView past webIdle so the full
+// douyinHome WebContent process (~500 MB) is freed 10s after search finishes.
 func (a *app) commentsOnPage() bool {
 	return a.sheet != nil && a.signedIn && a.c != nil && a.c.RepliesOnPage()
-}
-
-// pageKeptWarm reports whether a comment sheet or search page is open while
-// Douyin reads are routed through the live page (dy.Client.KeepReplyPage):
-// destroying the page after 10s idle forces a cold reload on the next scroll
-// or search (#645). Leaving search/comments lets webIdle release the page.
-func (a *app) pageKeptWarm() bool {
-	if a.commentsOnPage() {
-		return true
-	}
-	return a.signedIn && a.c != nil && a.c.RepliesOnPage() && len(a.pages) > 0 && a.cur().query != ""
 }
 
 // warm makes the page before it is asked for, so that what goes through it

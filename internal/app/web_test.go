@@ -170,20 +170,13 @@ func TestWatchedPiggybacksOnWarmWeb(t *testing.T) {
 	}
 }
 
-func TestPageKeptWarmDuringSearchAndComments(t *testing.T) {
+func TestSearchPageDoesNotPinHiddenWebView(t *testing.T) {
 	t.Parallel()
 	c := &dy.Client{}
-	a := &app{c: c, signedIn: true, pages: []*page{{title: "搜索：猫", query: "猫"}}}
-	if a.pageKeptWarm() {
-		t.Fatal("should not keep warm outside RepliesOnPage cooldown")
-	}
 	c.KeepReplyPage()
-	if !a.pageKeptWarm() {
-		t.Fatal("expected search page to stay warm during RepliesOnPage cooldown")
-	}
-	a.pages = []*page{{title: "推荐"}}
-	if a.pageKeptWarm() {
-		t.Fatal("should not keep warm after leaving search with no comment sheet")
+	a := &app{c: c, signedIn: true, pages: []*page{{title: "搜索：猫", query: "猫"}}}
+	if a.commentsOnPage() {
+		t.Fatal("search page without comment sheet must not pin hidden WebView past webIdle")
 	}
 }
 

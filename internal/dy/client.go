@@ -2388,14 +2388,17 @@ func searchPager[T any](c *Client, path string, query func(offset int) string, k
 			q += "&search_id=" + url.QueryEscape(id)
 		}
 		var usedPage bool
+		var keepCooldown bool
 		var err error
 		if c.usePageForSearch() {
 			usedPage = true
+			keepCooldown = c.onPage()
 			var pb []byte
 			pb, err = c.pageGet(path, q)
 			err = decodeReply(path, pb, err, &r)
 		} else {
 			usedPage, err = c.getJSONOrPageTracked(path, q, &r)
+			keepCooldown = usedPage
 		}
 		if !usedPage && c.web != nil && (errors.Is(err, ErrVerify) || (err == nil && r.heldBack())) {
 			// Direct Go HTTP (Go TLS + Go a_bogus) is held back by Douyin search far
@@ -2408,6 +2411,7 @@ func searchPager[T any](c *Client, path string, query func(offset int) string, k
 					r = pr
 					err = nil
 					usedPage = true
+					keepCooldown = true
 				}
 			}
 		}
@@ -2417,7 +2421,7 @@ func searchPager[T any](c *Client, path string, query func(offset int) string, k
 		if r.heldBack() {
 			return nil, false, ErrVerify
 		}
-		if usedPage {
+		if keepCooldown {
 			c.KeepReplyPage()
 		}
 		out := keep(append(r.Data, r.List...))
@@ -2479,14 +2483,17 @@ func (c *Client) searchUsers(keyword string) ([]User, bool, error) {
 	const path = "/aweme/v1/web/discover/search/"
 	q := "search_channel=aweme_user_web&search_source=normal_search&query_correct_type=1&is_filter_search=0&from_group_id=&offset=0&count=10&keyword=" + url.QueryEscape(keyword)
 	var usedPage bool
+	var keepCooldown bool
 	var err error
 	if c.usePageForSearch() {
 		usedPage = true
+		keepCooldown = c.onPage()
 		var pb []byte
 		pb, err = c.pageGet(path, q)
 		err = decodeReply(path, pb, err, &r)
 	} else {
 		usedPage, err = c.getJSONOrPageTracked(path, q, &r)
+		keepCooldown = usedPage
 	}
 	if !usedPage && c.web != nil && (errors.Is(err, ErrVerify) || (err == nil && r.heldBack())) {
 		var pr usersResp
@@ -2495,6 +2502,7 @@ func (c *Client) searchUsers(keyword string) ([]User, bool, error) {
 				r = pr
 				err = nil
 				usedPage = true
+				keepCooldown = true
 			}
 		}
 	}
@@ -2504,7 +2512,7 @@ func (c *Client) searchUsers(keyword string) ([]User, bool, error) {
 	if r.heldBack() {
 		return nil, false, ErrVerify
 	}
-	if usedPage {
+	if keepCooldown {
 		c.KeepReplyPage()
 	}
 	out := make([]User, len(r.List))
