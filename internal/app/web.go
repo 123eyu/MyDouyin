@@ -179,7 +179,7 @@ func (w *web) expire(gen int) {
 // Search pages intentionally do not pin the WebView past webIdle so the full
 // douyinHome WebContent process (~500 MB) is freed 10s after search finishes.
 func (a *app) commentsOnPage() bool {
-	return a.sheet != nil && a.signedIn && a.c != nil && a.c.RepliesOnPage()
+	return a.sheet != nil && a.signedIn && a.c != nil && a.c.RepliesOnPage() && !a.c.AppCommentFallbackEnabled()
 }
 
 // warm makes the page before it is asked for, so that what goes through it
