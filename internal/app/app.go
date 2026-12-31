@@ -1119,6 +1119,9 @@ type app struct {
 	// ytAnonymous has MyYouTube play without its logins until YouTube wants
 	// one: 播放时携带 YouTube 登录态 off (#1349). Watch reads it off the UI thread.
 	ytAnonymous atomic.Bool
+	// ytLocale is the content language and region YouTube is asked for, read
+	// off the UI thread too (#1863).
+	ytLocale atomic.Pointer[[2]string]
 
 	newYTService  func(yt.Config) yt.Service // test hook for lazy YouTube service creation
 	openYTStream  func(ctx context.Context, rawURL string, opts media.StreamOptions, native bool) (players, error)

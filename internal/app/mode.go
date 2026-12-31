@@ -528,7 +528,26 @@ func (a *app) ytConfig() yt.Config {
 		WebCookies: a.ytWebSignIn,
 
 		AnonymousFirst: a.ytAnonymous.Load,
+		Locale:         a.ytContentLocale,
 	}
+}
+
+func (a *app) ytContentLocale() (language, region string) {
+	if l := a.ytLocale.Load(); l != nil {
+		return l[0], l[1]
+	}
+	return "", ""
+}
+
+// ytSetLocale stores what the settings picked, 自动 for codes not offered.
+func (a *app) ytSetLocale(language, region string) {
+	if !yt.HasLocale(yt.Languages, language) {
+		language = ""
+	}
+	if !yt.HasLocale(yt.Regions, region) {
+		region = ""
+	}
+	a.ytLocale.Store(&[2]string{language, region})
 }
 
 // ensureYT lazily creates the MyYouTube state and pure-Go YouTube client on

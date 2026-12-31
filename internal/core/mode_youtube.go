@@ -112,6 +112,10 @@ func newYTMode(e *env) (adapter, error) {
 		PreferH264: !av1,
 
 		AnonymousFirst: func() bool { return !e.settings.Get().YouTubeSignedPlay },
+		Locale: func() (string, string) {
+			s := e.settings.Get()
+			return s.YouTubeLanguage, s.YouTubeRegion
+		},
 	}
 	svc := newYTService(cfg)
 	return &ytMode{
@@ -714,9 +718,9 @@ func (m *ytMode) TranslateTexts(ctx context.Context, texts []string) ([]string, 
 // countText is the first number of a count's text: its digits, thousands set
 // apart by commas or spaces, a fraction, and a unit. A letter unit is not
 // one that begins a word, as in 12 Kommentare.
-var countText = regexp.MustCompile(`(\d+(?:[, \x{a0}\x{202f}]\d{3})*)(?:[.,](\d+))?[ \x{a0}\x{202f}]*(?:([KkMmBb])(?:\P{Latin}|$)|([万萬亿億]))?`)
+var countText = regexp.MustCompile(`(\d+(?:[, \x{a0}\x{202f}]\d{3})*)(?:[.,](\d+))?[ \x{a0}\x{202f}]*(?:([KkMmBb])(?:\P{Latin}|$)|([万萬亿億천만억]))?`)
 
-var countUnits = map[string]float64{"": 1, "K": 1e3, "M": 1e6, "B": 1e9, "万": 1e4, "萬": 1e4, "亿": 1e8, "億": 1e8}
+var countUnits = map[string]float64{"": 1, "K": 1e3, "M": 1e6, "B": 1e9, "万": 1e4, "萬": 1e4, "亿": 1e8, "億": 1e8, "천": 1e3, "만": 1e4, "억": 1e8}
 
 // parseCountText reads a count as sites print it, whatever words go with it:
 // 1234, 1.2K, 3.4M, 1.2万 条评论, 4,532 Comments; 0 for text with none.

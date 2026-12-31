@@ -240,6 +240,8 @@ type settings struct {
 	YTSubTranslate        *bool         `json:"ytSubTranslate,omitempty"`        // SubTranslate for MyYouTube, nil as YTSubtitles
 	YTSubTransOnly        bool          `json:"ytSubTransOnly,omitempty"`        // MyYouTube's 仅显示译文 (#758)
 	YTAnonymousPlay       bool          `json:"ytAnonymousPlay,omitempty"`       // 播放时携带 YouTube 登录态 is off (#1349)
+	YTLanguage            string        `json:"youtubeLanguage,omitempty"`       // YouTube 内容语言, of yt.Languages; the core's name for it (#1863)
+	YTRegion              string        `json:"youtubeRegion,omitempty"`         // YouTube 内容地区, of yt.Regions
 	AISub                 *aisub.Config `json:"aiSub,omitempty"`                 // AI 实时字幕接口与本地模型配置
 	AISubAuto             bool          `json:"aiSubAuto,omitempty"`             // 无自带字幕时自动启用 AI 字幕
 	Lang                  string        `json:"lang,omitempty"`                  // 界面语言: "" for Simplified Chinese, "zh-Hant" for Traditional (#1866), "en" for English (#228)
@@ -609,6 +611,8 @@ func (s settings) equal(other settings) bool {
 		s.YTTheater == other.YTTheater &&
 		s.YTTheaterPanel == other.YTTheaterPanel &&
 		s.YTAnonymousPlay == other.YTAnonymousPlay &&
+		s.YTLanguage == other.YTLanguage &&
+		s.YTRegion == other.YTRegion &&
 		eqAISub(s.AISub, other.AISub) &&
 		s.AISubAuto == other.AISubAuto &&
 		s.Lang == other.Lang &&
@@ -1272,6 +1276,7 @@ func (a *app) applySettings(s settings, load bool, file string) {
 	a.ytTheater = s.YTTheater
 	a.ytTheaterPanel = s.YTTheaterPanel
 	a.ytAnonymous.Store(s.YTAnonymousPlay)
+	a.ytSetLocale(s.YTLanguage, s.YTRegion)
 	var aiSub aisub.Config
 	if s.AISub != nil {
 		aiSub = s.AISub.Normalized()
@@ -1389,6 +1394,7 @@ func (a *app) current() settings {
 		f := false
 		fqParaBubbles = &f
 	}
+	ytLang, ytRegion := a.ytContentLocale()
 	var aiSubCfg *aisub.Config
 	if norm := a.aiSub.cfg.Normalized(); !norm.IsZero() {
 		aiSubCfg = &norm
@@ -1624,6 +1630,8 @@ func (a *app) current() settings {
 		YTTheater:             a.ytTheater,
 		YTTheaterPanel:        a.ytTheaterPanel,
 		YTAnonymousPlay:       a.ytAnonymous.Load(),
+		YTLanguage:            ytLang,
+		YTRegion:              ytRegion,
 		AISub:                 aiSubCfg,
 		AISubAuto:             a.aiSub.autoEnable,
 		Lang:                  uiLang(),
@@ -3265,6 +3273,28 @@ func (a *app) settingsModeSection(s *settingsUI, m appMode, isCurrent, collapsib
 					a.ytAnonymous.Store(!signed)
 				}
 			})
+			lang, region := a.ytContentLocale()
+			pick := func(key, title, desc string, opts []yt.LocaleOption, code *string) {
+				s.row(title, desc, func() {
+					labels := make([]string, len(opts))
+					label := ""
+					for i, o := range opts {
+						labels[i] = o.Label
+						if o.Code == *code {
+							label = o.Label
+						}
+					}
+					if trSelect(c.Key(key), &label, labels).Width(116).Label(tl(title)).Changed() {
+						*code = opts[slices.Index(labels, label)].Code
+						a.ytSetLocale(lang, region)
+						if a.yt != nil && a.yt.home.loaded {
+							a.ytLoadHome(true)
+						}
+					}
+				})
+			}
+			pick("ytLanguage", "YouTube 内容语言", "标题和推荐使用的语言，自动为简体中文", yt.Languages, &lang)
+			pick("ytRegion", "YouTube 内容地区", "推荐内容所属的地区，自动时登录后由 YouTube 按网络位置判断", yt.Regions, &region)
 			a.ytBlockedRow(c, s.row)
 			s.row("YouTube 空降助手", "按 SponsorBlock 社区标注跳过赞助、片头片尾，各类别的处理与 B 站空降助手共用", func() {
 				if ui.Switch(c.Key("yt-sponsor"), &prefs.Sponsor).Label(tl("YouTube 空降助手开关")).Changed() {
