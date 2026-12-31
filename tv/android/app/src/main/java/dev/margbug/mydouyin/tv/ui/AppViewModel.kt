@@ -7410,7 +7410,9 @@ class AppViewModel internal constructor(
         scheduleDailySleep()
         val reopen = playback.reopenRequestAfterSuspend()
         if (reopen != null) {
-            if (!sleepTimer.state.isExpired) resolve(reopen.first, reopen.second)
+            // Opened again the video plays, over the feed being listened to (#1899): 返回看视频 opens it.
+            val listening = audio.queue?.kind == AudioLaneKind.FEED
+            if (!sleepTimer.state.isExpired && !listening) resolve(reopen.first, reopen.second)
         } else {
             playback.resume()
         }
