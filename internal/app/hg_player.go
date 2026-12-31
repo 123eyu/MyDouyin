@@ -2674,7 +2674,8 @@ func (a *app) hgStage(c *ui.Context, h *hgApp, hp *hgPlayer) {
 		pinned := hp.paused || hp.dragging ||
 			(len(hp.episodes) == 0 && (hp.series.IsUpcoming() || hp.listLoaded)) ||
 			hp.errInfo.Kind != hg.ErrKindNone || hp.listErr.Kind != hg.ErrKindNone ||
-			hp.qualityOpen || hp.speedOpen || hp.volumeOpen || hp.subtitleOpen || hp.dmSettingsOpen || overBar || overOverlay
+			hp.qualityOpen || hp.speedOpen || hp.volumeOpen || hp.subtitleOpen || hp.dmSettingsOpen ||
+			c.Focused(hp.dmBox) || overBar || overOverlay // hidden, the bar would take the box and its focus away (#1905)
 		epKey := hp.epKey(hp.epIdx)
 		wantControls, hideIn := hp.hud.want(now, px, py, over, pinned)
 		a.clearStage = true
