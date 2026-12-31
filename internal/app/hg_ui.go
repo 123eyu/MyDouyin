@@ -1539,9 +1539,6 @@ func (a *app) hgDetailView(c *ui.Context, h *hgApp, p *hgPage) {
 		// Related works: source novel -> adaptations & parallel same-genre comics (#423)
 		a.hgDetailRelatedSection(c, h, p)
 
-		// Series reviews section
-		a.hgDetailReviewsSection(c, h, p)
-
 		// Related recommendations (excluding cards already shown above)
 		if recs := hgDetailRemainingRecommends(p); len(recs) > 0 {
 			ui.Column(c.Key("hg-recs")).Gap(12).Children(func() {
@@ -1553,6 +1550,9 @@ func (a *app) hgDetailView(c *ui.Context, h *hgApp, p *hgPage) {
 				})
 			})
 		}
+
+		// Series reviews come last: they load without end as one scrolls (#1888)
+		a.hgDetailReviewsSection(c, h, p)
 	})
 }
 
