@@ -519,7 +519,7 @@ private fun ModePickerOverlay(vm: AppViewModel) {
         PhoneModeDeckSheet(vm) { vm.onKey(KeyInput(RemoteKey.BACK, KeyPhase.DOWN)) }
         return
     }
-    TvModePickerOverlay(vm)
+    ZoomedWithText { TvModePickerOverlay(vm) }
 }
 
 @Composable

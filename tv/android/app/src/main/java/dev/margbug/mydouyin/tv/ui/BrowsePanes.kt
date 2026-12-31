@@ -84,6 +84,10 @@ import dev.margbug.mydouyin.tv.ui.theme.TvColors
 @OptIn(ExperimentalFoundationApi::class)
 private val ColumnPivot = PivotSpec(0.42f)
 
+/** Under 远距离 a card can be taller than what the filters leave of the page: its title shows then. */
+@OptIn(ExperimentalFoundationApi::class)
+private val FarColumnPivot = PivotSpec(0.42f, showEnd = true)
+
 @OptIn(ExperimentalFoundationApi::class)
 private val RowPivot = PivotSpec(0.2f)
 
@@ -283,12 +287,14 @@ fun HeroBackdrop(vm: AppViewModel) {
 
 @Composable
 private fun HeroHeader(card: MediaCard?, compact: Boolean = false) {
-    Column(Modifier.fillMaxWidth().height(if (compact) 136.dp else 176.dp).padding(top = 4.dp, end = 280.dp), verticalArrangement = Arrangement.Bottom) {
+    // Under 远距离 the rows below need the height more.
+    val far = LocalUiSize.current.far
+    Column(Modifier.fillMaxWidth().height(if (compact || far) 136.dp else 176.dp).padding(top = 4.dp, end = 280.dp), verticalArrangement = Arrangement.Bottom) {
         if (card == null) return@Column
         Text(card.title, style = MaterialTheme.typography.headlineMedium, color = TvColors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
         val meta = listOf(card.score.takeIf { it.isNotEmpty() }?.let { "评分 $it" }, card.badge, card.author, card.subtitle)
             .filter { !it.isNullOrEmpty() }.joinToString("  ·  ")
-        if (meta.isNotEmpty()) Text(meta, style = MaterialTheme.typography.bodyMedium, color = TvColors.textDim, maxLines = 2, modifier = Modifier.padding(top = 6.dp))
+        if (meta.isNotEmpty()) Text(meta, style = MaterialTheme.typography.bodyMedium, color = TvColors.textDim, maxLines = if (far) 1 else 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
         if (card.progressSec > 0) {
             val verb = if (card.source == Mode.XIMALAYA) "听到" else "看到"
             Text(
@@ -388,7 +394,7 @@ private fun ShelvesFeed(
         val listState = rememberLazyListState()
         // Keyed by the rows shown, not the cursor: a page that only lengthens a row must not load the next at once.
         if (page.hasMore && page.items.isEmpty()) LoadMoreNearEnd(listState, key, "${page.shelves.size}") { vm.loadMore(vm.mode, channel) }
-        CompositionLocalProvider(LocalBringIntoViewSpec provides ColumnPivot) {
+        CompositionLocalProvider(LocalBringIntoViewSpec provides if (LocalUiSize.current.far) FarColumnPivot else ColumnPivot) {
             LazyColumn(
                 Modifier.fillMaxSize().focusRestorer(),
                 state = listState,
@@ -456,10 +462,10 @@ internal fun gridFeedAspect(
     else -> Aspect.LANDSCAPE
 }
 
-internal fun hongguoColumns(width: Dp, isTv: Boolean, list: Boolean): Int {
+internal fun hongguoColumns(width: Dp, isTv: Boolean, list: Boolean, size: UiSize = UiSize()): Int {
     val minWidth = when {
         list -> if (isTv) 320.dp else 272.dp
-        isTv -> 120.dp
+        isTv -> size.forCard(120.dp)
         else -> 90.dp
     }
     return tabletColumns(width, minWidth, 12.dp)
@@ -472,13 +478,19 @@ internal fun hongguoColumns(width: Dp, isTv: Boolean, list: Boolean): Int {
  */
 internal fun feedGridColumns(
     mode: Mode, width: Dp, inset: Dp, aspect: Aspect, isTv: Boolean, hongguoList: Boolean, youtubeList: Boolean, spacing: Dp,
-    shortCoversLarge: Boolean = false,
+    shortCoversLarge: Boolean = false, size: UiSize = UiSize(),
 ): Int = when {
-    mode == Mode.HONGGUO -> hongguoColumns(width - inset * 2, isTv, hongguoList)
+    mode == Mode.HONGGUO -> hongguoColumns(width - inset * 2, isTv, hongguoList, size)
     mode == Mode.YOUTUBE && youtubeList -> 1
-    isTv -> if (aspect == Aspect.LANDSCAPE) 4 else 6
+    isTv -> tvGridColumns(aspect, size)
     aspect == Aspect.VERTICAL && !shortCoversLarge && width >= DenseShortGridMinWidth && width < CompactTouchWidth -> 3
     else -> touchGridColumns(width, aspect, spacing)
+}
+
+/** Cards per row of a TV's page-wide grid. */
+internal fun tvGridColumns(aspect: Aspect, size: UiSize): Int = when {
+    aspect == Aspect.LANDSCAPE -> if (size.far) 3 else 4
+    else -> if (size.far) 4 else 6
 }
 
 /** Below this a phone keeps two columns of 9:16 covers: three would leave a title too few characters a line. */
@@ -537,7 +549,7 @@ internal fun GridFilters(
         @Composable
         fun FilterRow(group: FilterGroup, showToggle: Boolean = false) {
             Row(Modifier.filterRowFocus(groups.indexOf(group)), verticalAlignment = Alignment.CenterVertically) {
-                Text(group.label, style = MaterialTheme.typography.labelMedium, color = TvColors.textDim, modifier = Modifier.width(56.dp))
+                Text(group.label, style = MaterialTheme.typography.labelMedium, color = TvColors.textDim, modifier = Modifier.width(LocalUiSize.current.forText(56.dp)))
                 if (showToggle) {
                     val count = activeExtraFilterCount(groups, filter)
                     val label = when {
@@ -654,7 +666,7 @@ private fun GridFeed(
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val inset = if (LocalCompactTouch.current) 0.dp else 6.dp
             val list = hongguo && vm.hongguoList
-            val columns = feedGridColumns(mode, maxWidth, inset, aspect, isTv, vm.hongguoList, vm.youtubeList, if (hongguo) 12.dp else 16.dp, vm.shortCoversLarge)
+            val columns = feedGridColumns(mode, maxWidth, inset, aspect, isTv, vm.hongguoList, vm.youtubeList, if (hongguo) 12.dp else 16.dp, vm.shortCoversLarge, LocalUiSize.current)
             val dense = !isTv && aspect == Aspect.VERTICAL && columns >= 3 && maxWidth < CompactTouchWidth
             val spacing = if (hongguo) 12.dp else if (dense) 8.dp else 16.dp
             val grid = rememberLazyGridState()
@@ -679,7 +691,7 @@ private fun GridFeed(
                     }
                 }
             }
-            CompositionLocalProvider(LocalBringIntoViewSpec provides ColumnPivot) {
+            CompositionLocalProvider(LocalBringIntoViewSpec provides if (LocalUiSize.current.far) FarColumnPivot else ColumnPivot) {
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(columns),
                     modifier = Modifier.fillMaxSize().focusRestorer(),

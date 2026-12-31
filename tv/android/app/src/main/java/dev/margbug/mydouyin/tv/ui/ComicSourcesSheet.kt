@@ -68,7 +68,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
@@ -1024,7 +1023,7 @@ private fun TvComicSourcesDialog(
     var sourceUrl by remember { mutableStateOf("") }
     var allowLocal by remember { mutableStateOf(false) }
 
-    Dialog(onDismissRequest = vm::closeComicSources, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    ScaledDialog(onDismissRequest = vm::closeComicSources, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         LaunchedEffect(Unit) {
             repeat(3) {
                 withFrameNanos { }

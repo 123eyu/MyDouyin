@@ -34,7 +34,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
@@ -95,7 +94,7 @@ fun WebLoginDialog(vm: AppViewModel) {
         var currentUrl by remember { mutableStateOf(login.startUrl) }
         var webView by remember { mutableStateOf<WebView?>(null) }
         val remote = remember { WebDialogRemote() }
-        Dialog(onDismissRequest = vm::closeWebLogin, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        ScaledDialog(onDismissRequest = vm::closeWebLogin, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             Column(
                 Modifier.widthIn(max = 1000.dp).fillMaxWidth(0.95f).fillMaxHeight(0.94f)
                     .background(TvColors.surface, RoundedCornerShape(20.dp)).padding(16.dp),

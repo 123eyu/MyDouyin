@@ -405,6 +405,8 @@ private const val PREF_YOUTUBE_HIDE_SHORTS = "youtubeHideShorts"
 private const val PREF_YOUTUBE_SPONSOR_BLOCK = "youtubeSponsorBlock"
 private const val PREF_LIQUID_GLASS_DOCK = "liquidGlassDock"
 private const val PREF_UI_SCALE = "uiScale"
+private const val PREF_TV_FAR_VIEW = "tvFarView"
+private const val PREF_TV_TEXT_SCALE = "tvTextScale"
 private const val PREF_SHORT_COVERS_LARGE = "shortCoversLarge"
 private const val PREF_DOUYIN_RECOMMEND_GRID = "douyinRecommendGrid"
 private const val PREF_DOUYIN_GRID_ASPECT = "douyinGridAspect"
@@ -1173,6 +1175,24 @@ class AppViewModel internal constructor(
     internal fun chooseUiScale(scale: Float) {
         uiScale = scale
         modePreferences.edit().putFloat(PREF_UI_SCALE, scale).apply()
+    }
+
+    /** 远距离 (#1941): a TV's pages laid out to be read from the sofa. Off, everything is 标准 again. */
+    internal var tvFarView by mutableStateOf(modePreferences.getBoolean(PREF_TV_FAR_VIEW, false))
+        private set
+
+    internal fun toggleTvFarView() {
+        tvFarView = !tvFarView
+        modePreferences.edit().putBoolean(PREF_TV_FAR_VIEW, tvFarView).apply()
+    }
+
+    /** 界面字号 under [tvFarView], kept while it is off. */
+    internal var tvTextScale by mutableStateOf(modePreferences.getFloat(PREF_TV_TEXT_SCALE, 1.25f))
+        private set
+
+    internal fun cycleTvTextScale() {
+        tvTextScale = FAR_TEXT_SCALES.let { it[(it.indexOf(tvTextScale) + 1) % it.size] }
+        modePreferences.edit().putFloat(PREF_TV_TEXT_SCALE, tvTextScale).apply()
     }
 
     internal var appIcon by mutableStateOf(AppIcon.current(app))
