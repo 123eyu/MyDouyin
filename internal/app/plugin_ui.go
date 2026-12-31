@@ -964,6 +964,9 @@ func (a *app) pluginPosterCardWithAspect(
 	posterH := pluginPosterHeight(p, card, cardW, scopeAspects...)
 	btn := ui.ButtonBase(c.Key(key)).Column().Width(cardW).Gap(7).AlignItems(ui.Stretch).
 		FocusRing(false).Label(rawStr(title))
+	if card.Tooltip != "" {
+		btn.Tooltip(rawStr(card.Tooltip))
+	}
 	var tabOpener func(bool)
 	if p != nil && strings.TrimSpace(card.ID) != "" {
 		if openInTab != nil {

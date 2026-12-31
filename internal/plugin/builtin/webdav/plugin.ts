@@ -154,6 +154,7 @@ function workCard(srv: Server, w: Work, meta?: Meta) {
     id: workId(srv, w),
     work_id: workId(srv, w),
     title: meta?.title || w.title,
+    tooltip: splitPath(w.episodes[0].files[0]).name,
     content_kind: w.series ? "series" : "movie",
     kind_label: w.series ? "剧集" : "电影",
     year: w.year || meta?.year || 0,
@@ -173,6 +174,7 @@ function fileCard(srv: Server, path: string, size: number, p?: Progress) {
   return {
     id: fileId(srv, path),
     title: stem(name),
+    tooltip: name,
     content_kind: "video",
     remarks: [extension(name).toUpperCase(), sizeLabel(size)].filter((s) => s !== "").join(" · "),
     playable: true,
@@ -186,6 +188,7 @@ function imageCard(srv: Server, path: string, size: number) {
   return {
     id: fileId(srv, path),
     title: stem(name),
+    tooltip: name,
     content_kind: "gallery",
     remarks: [extension(name).toUpperCase(), sizeLabel(size)].filter((s) => s !== "").join(" · "),
     cover_aspect: "16:9",
@@ -335,6 +338,7 @@ function resumeCards(): Filmed<object>[] {
     const meta = metas[metaKey(work)];
     const episode = {
       ...workCard(srv, work, meta),
+      tooltip: card.tooltip,
       ...progressFields(p),
       poster_url: meta?.backdrop || meta?.poster || "",
       cover_aspect: "16:9",
@@ -407,7 +411,7 @@ async function folderCards(srv: Server, path: string, sort: string) {
       return { ...imageCard(srv, child, e.size), poster_url };
     }
     return {
-      id: folderId(srv, child), title: e.name, content_kind: "list", remarks: "文件夹", cover_aspect: "16:9",
+      id: folderId(srv, child), title: e.name, tooltip: e.name, content_kind: "list", remarks: "文件夹", cover_aspect: "16:9",
       poster_url: folderPosters.get(child) || thumbs[e.name],
     };
   });
