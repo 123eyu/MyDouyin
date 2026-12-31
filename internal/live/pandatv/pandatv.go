@@ -77,6 +77,7 @@ type media struct {
 	Category  string `json:"category"`
 	Viewers   int64  `json:"user"`
 	IsLive    bool   `json:"isLive"`
+	StartTime string `json:"startTime"` // Korea's clock
 	OnAirType string `json:"onAirType"` // "live", or "rec" for a rerun on air
 	Thumb     string `json:"thumbUrl"`
 	Avatar    string `json:"userImg"`
@@ -177,6 +178,7 @@ func (c *Client) CheckStatus(ctx context.Context, roomID string) (live.RoomStatu
 		Cover:      m.Thumb,
 		Avatar:     data.BJInfo.Thumb,
 		State:      m.state(),
+		StartedAt:  live.StartClock(m.StartTime, 9),
 		CheckedAt:  time.Now(),
 	}, nil
 }

@@ -419,8 +419,10 @@ type liveApp struct {
 	discoverResults    []livepkg.SearchRoom
 	discoverList       ui.ListState
 
-	hot  liveHot  // live_hot_1494.go
-	hall liveHall // live_hall_1680.go
+	shelf       int     // what the sidebar lists: liveDockFollows, liveDockHot or liveDockHistory
+	hot         liveHot // live_hot_1494.go
+	historyList ui.ListState
+	hall        liveHall // live_hall_1680.go
 
 	// Drag-to-partition state
 	drag liveChanDragTrack
@@ -809,13 +811,13 @@ func (a *app) liveEnsureActiveLoaded() {
 	l := a.ensureLive()
 	wasSuspended := l.modeSuspended
 	l.modeSuspended = false
-	if !l.discoverOpen && !l.hot.open {
+	if !l.discoverOpen && l.shelf != liveDockHot {
 		if l.initialLoaded {
 			a.landInstance(l)
 		} else {
 			a.startInstance(l)
 		}
-		if l.hot.open { // 启动页, or 我的订阅 is hidden
+		if l.shelf == liveDockHot { // 启动页, or 我的订阅 is hidden
 			a.liveReloadHot(l)
 		}
 	}
@@ -2002,7 +2004,13 @@ func (a *app) liveSidebar(c *ui.Context, l *liveApp) {
 				ui.Row(c.Key("live-discover-bar")).Height(26).AlignItems(ui.Center).Gap(6).Children(func() {
 					ui.Icon(c, iconSearch).Size(12, 12).TextColor(pal.accent)
 					rawText(c, l.discoverKeyword).FontSize(12).FontWeight(boldWeight(600)).TextColor(pal.strong).SingleLine().Grow(1).Shrink(1).MinWidth(0)
-					back := onOff(l.hot.open, "返回热门", "返回订阅")
+					back := "返回订阅"
+					switch l.shelf {
+					case liveDockHot:
+						back = "返回热门"
+					case liveDockHistory:
+						back = "返回历史"
+					}
 					backBtn := ui.ButtonBase(c.Key("live-discover-close")).Row().Height(24).PaddingX(8).Gap(4).Radius(6).
 						AlignItems(ui.Center).FocusRing(false).Background(pal.pillBg).Border(1, pal.pillBorder).
 						Label(tl(back))
@@ -2018,7 +2026,11 @@ func (a *app) liveSidebar(c *ui.Context, l *liveApp) {
 				})
 				return
 			}
-			if l.hot.open {
+			if l.shelf == liveDockHistory {
+				a.liveHistoryBar(c, l)
+				return
+			}
+			if l.shelf == liveDockHot {
 				ui.Row(c.Key("live-hot-bar")).Height(24).AlignItems(ui.Center).Children(func() {
 					ui.Text(c, tl("各平台正在热播，点击即看")).FontSize(11.5).TextColor(pal.muted).SingleLine().Grow(1).Shrink(1).MinWidth(0)
 					if iconButton(c.Key("live-hot-refresh"), iconRefresh, 12, pal.muted, "刷新热门直播").Clicked() {
@@ -2094,8 +2106,10 @@ func (a *app) liveSidebar(c *ui.Context, l *liveApp) {
 		// 3. Scrollable Shelf: Live Cross-Platform Search Results OR Followed Channels
 		if l.discoverOpen {
 			a.liveDiscoverShelf(c, l)
-		} else if l.hot.open {
+		} else if l.shelf == liveDockHot {
 			a.liveHotShelf(c, l)
+		} else if l.shelf == liveDockHistory {
+			a.liveHistoryShelf(c, l)
 		} else {
 			a.liveAccountNotices(c, l)
 			a.liveGroupedChannels(c, l)
@@ -2294,7 +2308,7 @@ func (a *app) liveDiscoverRow(c *ui.Context, l *liveApp, rm livepkg.SearchRoom) 
 			Drag(dragPayload).ContextMenu(a.liveRoomMenu(dragPayload))
 		a.browserCardInput(openBtn, openInTab)
 		openBtn.Children(func() {
-			if l.hot.open && !l.discoverOpen {
+			if l.shelf == liveDockHot && !l.discoverOpen {
 				liveRoomThumb(c, l, rm)
 			} else {
 				liveAnchorFace(c, l, rm.Platform, rm.Avatar, 34, isLive, isLive)
@@ -2352,6 +2366,13 @@ func (a *app) liveChannelRow(c *ui.Context, l *liveApp, ch livepkg.Channel) {
 	playing := l.isChannelPlaying(ch)
 	isLive := st.State == livepkg.StateLive
 	isReplay := st.State == livepkg.StateReplay
+	onAirFor := ""
+	tip := tl("点击切换，或拖动到右侧画面自动分屏")
+	if isLive {
+		if onAirFor = liveOnAirFor(st.StartedAt, a.clockNow()); onAirFor != "" {
+			tip = tl(st.StartedAt.Local().Format("15:04")+" 开播") + " · " + tip
+		}
+	}
 
 	if l.editingChanID == ch.ID {
 		ui.Column(c.Key("chan-edit:"+ch.ID)).Margin(2, 0).Padding(8, 10).Gap(7).Radius(9).
@@ -2427,7 +2448,7 @@ func (a *app) liveChannelRow(c *ui.Context, l *liveApp, ch livepkg.Channel) {
 		mainBtn := ui.ButtonBase(c.Key("chan-open:" + ch.ID)).Row().Grow(1).MinWidth(0).Height(46).Gap(9).
 			AlignItems(ui.Center).Justify(ui.Start).FocusRing(false).
 			Label(rawStr(ch.Name)).
-			Tooltip(tl("点击切换，或拖动到右侧画面自动分屏")).
+			Tooltip(rawStr(tip)).
 			Drag(dragPayload).ContextMenu(a.liveRoomMenu(dragPayload))
 		a.browserCardInput(mainBtn, openInTab)
 		mainBtn.Children(func() {
@@ -2485,6 +2506,12 @@ func (a *app) liveChannelRow(c *ui.Context, l *liveApp, ch livepkg.Channel) {
 			})
 		} else {
 			switch {
+			case onAirFor != "": // about as wide as 未开播, for the name to keep its room
+				ui.Column(c.Key("chan-since:" + ch.ID)).Shrink(0).Gap(2).AlignItems(ui.End).Children(func() {
+					ui.Text(c, tl(onOff(playing, "播放中", "已播"))).FontSize(10.5).FontWeight(boldWeight(onOff(playing, 600, 400))).
+						TextColor(onOff(playing, pal.accent, pal.faint)).SingleLine()
+					rawText(c, onAirFor).FontSize(10.5).FontWeight(boldWeight(600)).FontFeatures(digitFeatures(c)).TextColor(ui.Hex("#10b981")).SingleLine()
+				})
 			case playing:
 				ui.Text(c, tl("播放中")).FontSize(10.5).FontWeight(boldWeight(600)).TextColor(pal.accent).SingleLine().Shrink(0)
 			case isReplay:

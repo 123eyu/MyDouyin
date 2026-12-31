@@ -3275,7 +3275,7 @@ func (a *app) liveEmptyCellStage(c *ui.Context, l *liveApp, slotIdx int, stage u
 				l.focusedSlot = slotIdx
 				a.liveToggleHall()
 			}
-			if !l.hot.open && ui.Button(c.Key(fmt.Sprintf("empty-hot-%d", slotIdx)), tl("逛逛热门直播")).Clicked() {
+			if l.shelf != liveDockHot && ui.Button(c.Key(fmt.Sprintf("empty-hot-%d", slotIdx)), tl("逛逛热门直播")).Clicked() {
 				l.focusedSlot = slotIdx
 				a.liveOpenHot()
 			}

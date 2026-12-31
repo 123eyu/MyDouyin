@@ -86,6 +86,7 @@ type channel struct {
 	Livestream *struct {
 		SessionTitle string `json:"session_title"`
 		IsLive       bool   `json:"is_live"`
+		StartTime    string `json:"start_time"` // UTC
 		ViewerCount  int64  `json:"viewer_count"`
 		Thumbnail    struct {
 			URL string `json:"url"`
@@ -102,9 +103,11 @@ type channel struct {
 func (ch channel) roomStatus(roomID string) live.RoomStatus {
 	state := live.StateOffline
 	var title, category, cover string
+	var started time.Time
 	if ch.Livestream != nil && ch.Livestream.IsLive {
 		state = live.StateLive
 		title = ch.Livestream.SessionTitle
+		started = live.StartClock(ch.Livestream.StartTime, 0)
 		cover = ch.Livestream.Thumbnail.URL
 		if len(ch.Livestream.Categories) > 0 {
 			category = ch.Livestream.Categories[0].Name
@@ -120,6 +123,7 @@ func (ch channel) roomStatus(roomID string) live.RoomStatus {
 		Cover:      cover,
 		Avatar:     ch.User.ProfilePic,
 		State:      state,
+		StartedAt:  started,
 		CheckedAt:  time.Now(),
 	}
 }
