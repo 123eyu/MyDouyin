@@ -361,7 +361,10 @@ private fun ShortFeedContent(vm: AppViewModel, host: ShortFeedHost, slots: Short
     val openPage = playerCreatorOpener(vm)
     var clean by rememberSaveable { mutableStateOf(false) }
     // The tap that does not pause hides the controls, and shows them again (#868).
-    var hidden by rememberSaveable { mutableStateOf(false) }
+    var videoHidden by rememberSaveable { mutableStateOf(false) }
+    // A live room's single tap always does, so its choice ends with the room: under 单击暂停 the tap on the next video
+    // only pauses, and the controls seemed gone for good (#1930).
+    var roomHidden by rememberSaveable(session?.sessionId) { mutableStateOf<Boolean?>(null) }
     // 锁屏 (#1119): locked, the feed takes no touch but the one that brings up the unlock key.
     val onTop = if (host.embedded) vm.remote is RemoteState.Browse else vm.remote is RemoteState.ShortFeed
     var lock by remember { mutableStateOf(TouchLock.OPEN) }
@@ -375,6 +378,10 @@ private fun ShortFeedContent(vm: AppViewModel, host: ShortFeedHost, slots: Short
     val locked = lock.locked
     val mode = shortCellMode(session, card, embedded = host.embedded)
     val live = session?.isLive == true
+    val hidden = roomHidden.takeIf { live } ?: videoHidden
+    fun hideControls(on: Boolean) {
+        if (live) roomHidden = on else videoHidden = on
+    }
     val slides = rememberPhotoSlides(session, pb.isPlaying && !pb.switching, with(LocalDensity.current) { 40.dp.toPx() }, vm::onPlaybackEnded)
     // One picture has nowhere to turn: sideways swipes stay the feed's.
     val turning = slides?.takeIf { it.pager.pageCount > 1 }
@@ -413,10 +420,11 @@ private fun ShortFeedContent(vm: AppViewModel, host: ShortFeedHost, slots: Short
     fun setClean(on: Boolean) {
         if (clean == on) return
         clean = on
+        if (!on) hideControls(false)
         vm.showToast(if (on) "已进入清屏，双指捏合可退出" else "已退出清屏")
     }
     fun toggleControls() {
-        if (clean) setClean(false) else hidden = !hidden
+        if (clean) setClean(false) else hideControls(!hidden)
     }
     fun lockScreen() {
         lock = TouchLock.OPEN.iconTapped()
@@ -661,7 +669,7 @@ private fun ShortFeedContent(vm: AppViewModel, host: ShortFeedHost, slots: Short
             running = autoHide && canShowControls && pb.isPlaying && scrubMs == null && !pb.boosted,
             restart = if (autoHide) touches to session?.sessionId else null,
         ) {
-            if (douyinLandscape) landscapeControls = LandscapeControls.HIDDEN else hidden = true
+            if (douyinLandscape) landscapeControls = LandscapeControls.HIDDEN else hideControls(true)
         }
         val controlsOpacity = look.effectiveControlsAlpha()
         val paused = userPaused || !pb.isPlaying && pb.player?.playWhenReady == false
@@ -804,7 +812,7 @@ private fun ShortFeedContent(vm: AppViewModel, host: ShortFeedHost, slots: Short
         if (!inPip) {
             PhoneScreenLock(lock, controlsShown = false) { next ->
                 if (locked && !next.locked) {
-                    hidden = false
+                    hideControls(false)
                     vm.showToast("已解锁屏幕")
                 }
                 lock = next
