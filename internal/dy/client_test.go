@@ -682,6 +682,33 @@ func TestSearchHeldBack(t *testing.T) {
 	}
 }
 
+func TestEnablePageFirstSearchSkipsDirectHTTPWhenSignedIn(t *testing.T) {
+	t.Parallel()
+	directCalls := 0
+	c := &Client{http: &http.Client{Transport: funcRT(func(*http.Request) (*http.Response, error) {
+		directCalls++
+		return &http.Response{StatusCode: 200, Status: "200 OK", Body: io.NopCloser(strings.NewReader(searchHeld))}, nil
+	})}, signer: sign.New(ua)}
+	c.login.Store(&login{cookie: "sessionid=s", signedIn: true})
+	okVideo := reply(`{"status_code":0,"data":[{"aweme_info":{"aweme_id":"9","desc":"猫","video":{"play_addr":{"url_list":["https://x/aweme/v1/play/?9"]}}}}],"has_more":0,"cursor":10}`)
+	okUser := reply(`{"status_code":0,"has_more":0,"user_list":[{"user_info":{"sec_uid":"u9","nickname":"猫主"}}]}`)
+	w := &fakeWeb{replies: []string{okVideo, okUser}}
+	c.SetWeb(w)
+	c.EnablePageFirstSearch()
+
+	vs, err := c.SearchGeneral("猫", SearchFilter{})()
+	if err != nil || len(vs) != 1 || vs[0].ID != "9" {
+		t.Fatalf("page-first general search: vs=%v err=%v", vs, err)
+	}
+	us, _, err := c.searchUsers("猫")
+	if err != nil || len(us) != 1 || us[0].ID != "u9" {
+		t.Fatalf("page-first user search: us=%v err=%v", us, err)
+	}
+	if directCalls != 0 {
+		t.Fatalf("expected 0 direct Go HTTP calls with EnablePageFirstSearch, got %d", directCalls)
+	}
+}
+
 // liveSearchReply is the live search's answer in the shape recorded
 // 2026-12-03: each room is a JSON string in lives.rawdata; one has ended.
 func liveSearchReply(rooms ...string) string {
