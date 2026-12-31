@@ -140,6 +140,7 @@ internal enum class SettingsSubpage(val title: String) {
     GESTURES("四象限自定义手势"),
     LOCKS("平台密码锁"),
     INCOGNITO("按平台设置无痕模式"),
+    SAVE_NAMING("保存文件命名"),
 }
 
 // ------------------------------------------------------------------ option pickers

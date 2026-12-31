@@ -63,6 +63,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.margbug.mydouyin.tv.R
+import dev.margbug.mydouyin.tv.image.savedPost
 import dev.margbug.mydouyin.tv.core.Aspect
 import dev.margbug.mydouyin.tv.core.ChannelKind
 import dev.margbug.mydouyin.tv.core.ChannelTab
@@ -993,7 +994,7 @@ private fun runCardAction(vm: AppViewModel, action: PhoneCardAction, target: Car
         PhoneCardAction.COLLECT -> vm.toggleCollectCard(card)
         PhoneCardAction.BOOKMARK -> vm.toggleBookmark(card)
         PhoneCardAction.CREATOR -> vm.openCreator(card)
-        PhoneCardAction.COVER -> vm.downloadCover(vm.coverUrl(card))
+        PhoneCardAction.COVER -> vm.downloadCover(vm.coverUrl(card), vm.savedPost(card))
         PhoneCardAction.DISLIKE -> vm.dislikeDouyinVideo(card)
         PhoneCardAction.BLOCK_AUTHOR -> vm.blockDouyinAuthor(card)
         PhoneCardAction.NOT_INTERESTED -> vm.hideYouTube(card, channel = false)

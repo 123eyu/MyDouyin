@@ -122,6 +122,7 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import dev.margbug.mydouyin.tv.image.savedPost
 import dev.margbug.mydouyin.tv.LocalPipController
 import dev.margbug.mydouyin.tv.core.CoreClient
 import dev.margbug.mydouyin.tv.core.DanmakuItem
@@ -1703,7 +1704,7 @@ private fun MoreSheet(vm: AppViewModel, s: PlaySession, card: MediaCard?, grid: 
                 if (!s.isLive) PhoneSecondaryButton("离线下载", { enqueueLongDownload(vm, s, card); close() }, leadingIcon = PhoneIcons.Download)
                 if (canSavePost(s, vm.modeInfo(s.source))) PhoneSecondaryButton("保存视频", { vm.savePost(s); close() }, leadingIcon = PhoneIcons.Download)
                 PhoneSecondaryButton("分享", { shareSession(context, s, card); close() }, leadingIcon = PhoneIcons.Share)
-                if (s.cover.isNotBlank()) PhoneSecondaryButton("下载封面", { vm.downloadCover(vm.sessionCoverUrl(s)); close() }, leadingIcon = PhoneIcons.Download)
+                if (s.cover.isNotBlank()) PhoneSecondaryButton("下载封面", { vm.downloadCover(vm.sessionCoverUrl(s), vm.savedPost(s)); close() }, leadingIcon = PhoneIcons.Download)
             }
             Spacer(Modifier.height(8.dp))
         }

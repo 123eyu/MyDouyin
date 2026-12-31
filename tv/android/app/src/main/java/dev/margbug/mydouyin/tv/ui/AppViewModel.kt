@@ -139,6 +139,8 @@ import dev.margbug.mydouyin.tv.player.SponsorCategory
 import dev.margbug.mydouyin.tv.player.SponsorPolicy
 import dev.margbug.mydouyin.tv.player.coloredSegments
 import dev.margbug.mydouyin.tv.player.listenTitleFor
+import dev.margbug.mydouyin.tv.image.SaveNaming
+import dev.margbug.mydouyin.tv.image.savedPost
 import dev.margbug.mydouyin.tv.core.musicId
 import dev.margbug.mydouyin.tv.core.musicTitle
 import dev.margbug.mydouyin.tv.player.metadata
@@ -406,6 +408,8 @@ private const val PREF_DOUYIN_RECOMMEND_GRID = "douyinRecommendGrid"
 private const val PREF_DOUYIN_GRID_ASPECT = "douyinGridAspect"
 private const val PREF_COMMENT_SWIPE_GESTURES = "commentSwipeGestures"
 private const val PREF_LEFT_SWIPE_OPENS_AUTHOR = "leftSwipeOpensAuthor"
+private const val PREF_SAVE_NAME_TEMPLATE = "saveNameTemplate"
+private const val PREF_SAVE_TITLE_MAX = "saveTitleMax"
 private const val PREF_DOUYIN_RECOMMEND_HIDES_LIVE = "douyinRecommendHidesLive"
 private const val PREF_DOUYIN_CITY = "douyinCity"
 private const val PREF_DOUYIN_RECOMMEND_ORIENT = "douyinRecommendOrient"
@@ -1240,6 +1244,20 @@ class AppViewModel internal constructor(
     fun updateLeftSwipeOpensAuthor(on: Boolean) {
         leftSwipeOpensAuthor = on
         modePreferences.edit().putBoolean(PREF_LEFT_SWIPE_OPENS_AUTHOR, on).apply()
+    }
+
+    /** 保存文件命名 (#1890). */
+    internal var saveNaming by mutableStateOf(
+        SaveNaming(
+            modePreferences.getString(PREF_SAVE_NAME_TEMPLATE, null) ?: SaveNaming.DEFAULT_TEMPLATE,
+            modePreferences.getInt(PREF_SAVE_TITLE_MAX, SaveNaming.DEFAULT_TITLE_MAX),
+        ),
+    )
+        private set
+
+    internal fun updateSaveNaming(naming: SaveNaming) {
+        saveNaming = naming
+        modePreferences.edit().putString(PREF_SAVE_NAME_TEMPLATE, naming.template).putInt(PREF_SAVE_TITLE_MAX, naming.titleMax).apply()
     }
 
     /** 推荐过滤直播 (#989): Douyin 推荐 leaves its live rooms out, swipe feed and grid alike. Off by default. */
@@ -5150,15 +5168,15 @@ class AppViewModel internal constructor(
         val c = client ?: return
         videoDownloadRefusal(s)?.let { return showToast(it, ToastLevel.WARN) }
         val title = s.title.ifBlank { s.author }
+        val post = savedPost(s)
         videoDownload = VideoDownload(s.sessionId, title)
         showToast("开始下载：${title.ifBlank { "视频" }}")
         videoDownloadJob = viewModelScope.launch {
             var own: PlaySession? = null
             try {
                 val fresh = c.play(r).also { own = it }
-                val name = videoFileName(title, "MyDouyin_${System.currentTimeMillis()}")
                 val path = withContext(Dispatchers.IO) {
-                    saveVideo(getApplication(), c, fresh, name) { p ->
+                    saveVideo(getApplication(), c, fresh, saveNaming.name(post)) { p ->
                         withContext(Dispatchers.Main) { videoDownload = videoDownload?.copy(progress = p) }
                     }
                 }

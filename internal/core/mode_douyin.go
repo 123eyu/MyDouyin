@@ -2912,6 +2912,13 @@ func shortCard(e *env, mode Mode, v dy.Video) MediaCard {
 	if words := relatedSearches(v); len(words) > 0 {
 		extra["relatedSearches"] = words
 	}
+	// Who the author is to a reader, for a client naming a file: AuthorID is Douyin's long sec_uid (#1890).
+	if v.AuthorHandle != "" {
+		extra["authorHandle"] = v.AuthorHandle
+	}
+	if v.AuthorUID != "" {
+		extra["authorUid"] = v.AuthorUID
+	}
 	if v.Avatar != "" {
 		extra["authorAvatar"] = e.ImageURL(mode, v.Avatar)
 	}
