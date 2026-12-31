@@ -985,7 +985,8 @@ type app struct {
 	brandMenuDown         bool
 	brandMenuHover        map[string]bool // by modeGroup.key
 	quitConfirmOpen       bool
-	brandHoverAt          time.Time               // last pointer hover over brand-cluster for quick sibling tab linger
+	brandQuickOpen        bool
+	brandQuickCloseAt     time.Time
 	groupLast             map[string]appMode      // the mode last used of each group, by modeGroup.key
 	modes                 modeLayout              // their order, their groups and the ones hidden from the lists (#197, #1737)
 	groupNaming           string                  // what 频道顺序与显示 takes a group name for: a modeGroup.key
