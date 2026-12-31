@@ -3457,7 +3457,7 @@ class AppViewModel internal constructor(
     private fun coveredShortFeed(): PhoneRoute.ShortFeed? {
         val base = (remote as? RemoteState.Modal)?.returnTo ?: remote
         val queue = playbackQueue
-        if (!touchRouting || base !is RemoteState.ShortFeed || queue == null) return null
+        if (base !is RemoteState.ShortFeed || queue == null) return null
         val opened = playback.request?.takeIf { it.source == queue.current.source && it.id == queue.current.id }
         return PhoneRoute.ShortFeed(queue, opened, (playback.positionMs() / 1000).toInt())
     }

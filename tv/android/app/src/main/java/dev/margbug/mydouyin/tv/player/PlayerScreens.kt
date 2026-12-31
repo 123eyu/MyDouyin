@@ -196,6 +196,8 @@ import dev.margbug.mydouyin.tv.ui.VideoDownload
 import dev.margbug.mydouyin.tv.ui.WATCHED_LABEL
 import dev.margbug.mydouyin.tv.ui.replyThreadKey
 import dev.margbug.mydouyin.tv.ui.ShortDrawerTab
+import dev.margbug.mydouyin.tv.ui.phone.mixEpisode
+import dev.margbug.mydouyin.tv.ui.phone.mixEpisodeMeta
 import dev.margbug.mydouyin.tv.ui.SleepTimerPreset
 import dev.margbug.mydouyin.tv.ui.SleepTimerState
 import dev.margbug.mydouyin.tv.ui.StatusMessage
@@ -2333,10 +2335,18 @@ private fun SideDrawer(vm: AppViewModel, s: PlaySession) {
     val tabs = remember(s.source, s.episodes.size, vm.playback.cues != null, relatedCount > 0) {
         shortDrawerTabs(s, vm.playback.cues != null, s.source == Mode.HONGGUO || relatedCount > 0)
     }
-    val activeTab = if (tabs.isNotEmpty()) {
-        vm.shortDrawerTab.takeIf { it in tabs } ?: tabs.first()
-    } else {
-        null
+    val mix = s.douyinMix
+    val mixList = mix?.takeIf { !it.active && vm.shortDrawerTab == ShortDrawerTab.MIX }
+    val activeTab = when {
+        mixList != null -> ShortDrawerTab.MIX
+        tabs.isNotEmpty() -> vm.shortDrawerTab.takeIf { it in tabs } ?: tabs.first()
+        else -> null
+    }
+    var mixAttempt by remember { mutableIntStateOf(0) }
+    var mixEpisodes by remember { mutableStateOf<Load<List<MediaCard>>>(Load.Loading) }
+    if (mixList != null) LaunchedEffect(mixList.id, mixAttempt) {
+        mixEpisodes = Load.Loading
+        mixEpisodes = vm.loadMix(mixList.id)
     }
     // ← walks left through the episode grid or tab row; only with nothing left of the focus does it close the drawer (#222).
     // A held ← stops at the edge instead of closing.
@@ -2355,14 +2365,13 @@ private fun SideDrawer(vm: AppViewModel, s: PlaySession) {
         Modifier
     }
     Column(Modifier.fillMaxSize().background(Color(0xE6101014), RoundedCornerShape(16.dp)).padding(16.dp).then(leftEdgeCloses)) {
-        val mix = s.douyinMix
-        if (mix != null) {
+        if (mix != null && mixList == null) {
             PillButton("从本集连播 · ${mix.name}", {
                 vm.switchRoute(mix.id)
                 vm.intent(UiIntent.PickedFromList)
             }, if (isTv) Modifier.focusRequester(first) else Modifier)
         }
-        if (tabs.size > 1) {
+        if (tabs.size > 1 && mixList == null) {
             LazyRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 contentPadding = PaddingValues(bottom = 12.dp),
@@ -2383,6 +2392,40 @@ private fun SideDrawer(vm: AppViewModel, s: PlaySession) {
             }
         }
         when {
+            mixList != null -> when (val shown = mixEpisodes) {
+                is Load.Ready -> {
+                    val cards = shown.value
+                    val playing = cards.indexOfFirst { it.id == s.id }
+                    Text(
+                        "${mixList.name} · 共 ${cards.size} 集",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = TvColors.text,
+                        maxLines = 1,
+                        overflow = TextOverflow.MiddleEllipsis,
+                        modifier = Modifier.padding(bottom = 10.dp),
+                    )
+                    LazyColumn(
+                        listModifier,
+                        state = rememberLazyListState((playing - 1).coerceAtLeast(0)),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        itemsIndexed(cards, key = { i, card -> "${card.id}:$i" }) { i, card ->
+                            RelatedWorkRow(
+                                card,
+                                if (isTv && i == playing.coerceAtLeast(0)) Modifier.focusRequester(first) else Modifier,
+                                title = card.title.ifBlank { card.mixEpisode.orEmpty() },
+                                meta = mixEpisodeMeta(card, i == playing),
+                                current = i == playing,
+                            ) { if (i == playing) vm.intent(UiIntent.PickedFromList) else vm.playMixEpisode(mixList.id, cards, i) }
+                        }
+                    }
+                }
+                is Load.Failed -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("合集加载失败：${shown.error.message}", color = TvColors.textDim)
+                    PillButton("重试", { mixAttempt++ }, if (isTv) Modifier.focusRequester(first) else Modifier)
+                }
+                Load.Loading -> Text("加载合集…", color = TvColors.textDim)
+            }
             activeTab == ShortDrawerTab.RELATED -> {
                 LaunchedEffect(s.id) { vm.loadRelatedWorks() }
                 if (tabs.size <= 1) {
@@ -2447,7 +2490,7 @@ private fun SideDrawer(vm: AppViewModel, s: PlaySession) {
             }
         }
     }
-    if (isTv) LaunchedEffect(s.sessionId, vm.comments?.load is Load.Ready, vm.relatedWorks is Load.Ready) {
+    if (isTv) LaunchedEffect(s.sessionId, vm.comments?.load is Load.Ready, vm.relatedWorks is Load.Ready, mixEpisodes) {
         if (!drawerHasFocus || panelFocused) {
             withFrameNanos { }
             if (!runCatching { first.requestFocus(FocusDirection.Enter) }.getOrDefault(false)) {
@@ -2458,9 +2501,21 @@ private fun SideDrawer(vm: AppViewModel, s: PlaySession) {
 }
 
 @Composable
-private fun RelatedWorkRow(card: MediaCard, modifier: Modifier, onClick: () -> Unit) {
+private fun RelatedWorkRow(
+    card: MediaCard,
+    modifier: Modifier,
+    title: String = card.title,
+    meta: String = cardMeta(card),
+    current: Boolean = false,
+    onClick: () -> Unit,
+) {
     val accent = LocalAccent.current
-    dev.margbug.mydouyin.tv.ui.TvSurface(onClick = onClick, modifier = modifier.fillMaxWidth(), shape = RoundedCornerShape(10.dp)) {
+    dev.margbug.mydouyin.tv.ui.TvSurface(
+        onClick = onClick,
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(10.dp),
+        container = if (current) accent.copy(alpha = 0.3f) else TvColors.surface,
+    ) {
         Row(
             Modifier.fillMaxWidth().padding(8.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -2496,8 +2551,7 @@ private fun RelatedWorkRow(card: MediaCard, modifier: Modifier, onClick: () -> U
                         }
                     }
                 }
-                Text(card.title, style = MaterialTheme.typography.labelLarge, color = TvColors.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                val meta = cardMeta(card)
+                Text(title, style = MaterialTheme.typography.labelLarge, color = TvColors.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (meta.isNotEmpty()) {
                     Text(meta, style = MaterialTheme.typography.bodySmall, color = TvColors.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
@@ -2934,6 +2988,10 @@ internal fun shortDrawerButtons(s: PlaySession?, hasCues: Boolean, speed: Float)
     if (s.episodes.size <= 1 || ShortDrawerTab.COMMENTS in shortDrawerTabs(s, hasCues, hasRelated = false)) {
         val text = if (s.source == Mode.TIKTOK && hasCues) "双语文案" else commentTabLabel(s.actions.commentCount)
         add(DockButton("评论", DockAction.OpenDrawer(ShortDrawerTab.COMMENTS), text = text))
+    }
+    s.douyinMix?.takeIf { !it.active }?.let {
+        val name = if (it.name.length > 14) it.name.take(13) + "…" else it.name
+        add(DockButton("合集", DockAction.OpenDrawer(ShortDrawerTab.MIX), text = "合集：$name（合集列表）"))
     }
 }
 
