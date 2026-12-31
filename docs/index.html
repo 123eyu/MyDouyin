@@ -367,6 +367,7 @@
       gap: 3px;
       overflow-x: auto;
       scrollbar-width: none;
+      min-width: 0;
       max-width: 100%;
     }
     .brand-switcher::-webkit-scrollbar { display: none; }
@@ -1044,7 +1045,7 @@
     }
 
     /* Keep padding/margins off hidden=until-found panels directly; place them on .mode-panel-inner */
-    .mode-panels { display: grid; align-items: start; }
+    .mode-panels { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; }
     .mode-panel { grid-area: 1 / 1; position: relative; z-index: 1; }
     .mode-panel[hidden] { pointer-events: none; z-index: 0; }
     .mode-panel-inner {
@@ -1291,16 +1292,17 @@
       border-block-end: 2px solid var(--accent);
     }
     /* Keep padding/margins off hidden=until-found panels directly; place them on .os-pane-inner */
-    .os-panels { display: grid; align-items: start; }
+    /* minmax(0, …): long commands and URLs must not widen the column past the phone screen */
+    .os-panels { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; }
     .os-pane { grid-area: 1 / 1; position: relative; z-index: 1; }
     .os-pane[hidden] { pointer-events: none; z-index: 0; }
     .os-pane-inner {
       display: grid;
-      grid-template-columns: 1.12fr 1fr;
+      grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
       gap: 24px;
       align-items: start;
     }
-    .dl-list { display: grid; gap: 10px; }
+    .dl-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
     .dl-card {
       display: flex;
       align-items: center;
@@ -1313,6 +1315,7 @@
       transition: border-color 0.2s, transform 0.2s var(--ease);
     }
     .dl-card:hover { border-color: var(--accent); transform: translateY(-1px); }
+    .dl-card > div { min-width: 0; overflow-wrap: anywhere; }
     .dl-card strong { display: block; font-size: 14px; }
     .dl-card div span { display: block; font-size: 12px; color: var(--ink-3); font-family: var(--font-mono); }
     .dl-arrow {
@@ -1510,23 +1513,31 @@
     @media (max-width: 960px) {
       .nav-links { display: none; }
       .spec-grid, .pillar-grid { grid-template-columns: repeat(2, 1fr); }
-      .pillar-shot, .credits-grid, .os-pane-inner { grid-template-columns: 1fr; }
+      .pillar-shot, .credits-grid, .os-pane-inner { grid-template-columns: minmax(0, 1fr); }
     }
     @media (max-width: 640px) {
       .topbar { padding: 6px 8px; gap: 6px; }
-      .brand-switcher { gap: 2px; }
-      .brand-btn { padding: 0 5px; height: 30px; }
-      .brand-btn[aria-pressed="true"] { padding: 0 5px; }
+      .brand-switcher { gap: 0; }
+      .brand-btn { padding: 0 4px; height: 30px; }
+      .brand-btn[aria-pressed="true"] { padding: 0 4px; }
       .brand-btn[aria-pressed="true"] .brand-label { display: none; }
       .brand-btn img { width: 20px; height: 20px; }
+      #langBtn { padding: 0 6px; }
+      .icon-pill.gh-link { width: 32px; padding: 0; }
+      .icon-pill.gh-link span { display: none; }
       .family-strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; padding: 8px; width: 100%; overflow-x: visible; }
       .family-icon-btn { padding: 5px 4px; }
       .family-icon-btn img { width: 36px; height: 36px; border-radius: 9px; }
       .family-icon-btn span { font-size: 10.5px; }
       .spec-grid, .pillar-grid { grid-template-columns: 1fr; }
+      table.cmp { min-width: 640px; }
+      table.cmp th, table.cmp td { padding: 12px; }
+      table.cmp td:first-child { width: 96px; white-space: normal; }
+      .install-box { padding: 20px 16px; }
       .hero { padding-top: 18px; }
       .split-hint { display: none; }
       .split-tag { font-size: 11px; padding: 4px 9px; bottom: 10px; }
+      .split-tag-detail { display: none; }
       .stage-hud { display: none; }
     }
     @media (prefers-reduced-motion: reduce) {
@@ -1584,7 +1595,7 @@
         <button type="button" class="icon-pill icon-only" id="themeBtn" title="切换极净瓷白 / 纯黑黑洞主题" aria-label="切换主题">
           <span id="themeIcon" aria-hidden="true">☾</span>
         </button>
-        <a class="icon-pill gh-link" href="https://github.com/margbug01/MyDouyin" target="_blank" rel="noopener">
+        <a class="icon-pill gh-link" aria-label="GitHub" href="https://github.com/margbug01/MyDouyin" target="_blank" rel="noopener">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.57.1.78-.25.78-.55v-2.16c-3.2.7-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.23-1.28-5.23-5.68 0-1.25.45-2.28 1.18-3.08-.12-.29-.51-1.46.11-3.04 0 0 .97-.31 3.16 1.18a10.9 10.9 0 0 1 5.76 0c2.19-1.49 3.16-1.18 3.16-1.18.62 1.58.23 2.75.11 3.04.74.8 1.18 1.83 1.18 3.08 0 4.41-2.69 5.38-5.25 5.67.42.36.79 1.07.79 2.15v3.19c0 .31.21.66.79.55A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/></svg>
           <span>GitHub</span>
         </a>
@@ -1705,10 +1716,10 @@
                 </div>
                 <div class="split-hint" data-i18n="splitHint">↔ 左右拖动切幕，体验同一窗口里的原生双主题与模式切换</div>
                 <div class="split-tag left">
-                  <img src="douyin-icon.png" alt=""><span>MyDouyin · <em style="font-style:normal" data-i18n="orbitLabel">抖音引力场</em></span>
+                  <img src="douyin-icon.png" alt=""><span>MyDouyin<span class="split-tag-detail"> · <em style="font-style:normal" data-i18n="orbitLabel">抖音引力场</em></span></span>
                 </div>
                 <div class="split-tag right">
-                  <img src="hongguo-icon.png" alt=""><span>MyHongguo · <em style="font-style:normal" data-i18n="dualOrbitLabel">红果双星引力场</em></span>
+                  <img src="hongguo-icon.png" alt=""><span>MyHongguo<span class="split-tag-detail"> · <em style="font-style:normal" data-i18n="dualOrbitLabel">红果双星引力场</em></span></span>
                 </div>
               </div>
             </div>
