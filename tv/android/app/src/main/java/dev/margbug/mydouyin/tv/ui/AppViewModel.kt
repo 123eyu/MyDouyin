@@ -1806,6 +1806,7 @@ class AppViewModel internal constructor(
     internal var cloudSyncClockMs: () -> Long = { SystemClock.elapsedRealtime() }
     private var lastHongguoCloudSyncMs: Long = Long.MIN_VALUE
     private var hongguoCloudSyncJob: Job? = null
+    private var hongguoGeneration = 0
     private var hongguoUpdatePlayJob: Job? = null
     private var hongguoUpdateCheckJob: Job? = null
     private var lastHongguoUpdateCheckMs = Long.MIN_VALUE
@@ -2190,7 +2191,11 @@ class AppViewModel internal constructor(
             is CoreEvent.AuthUpdated -> {
                 modes = modes.map { if (it.id == event.mode) it.copy(signedIn = event.signedIn, needsLogin = !event.signedIn && it.needsLogin) else it }
                 if (event.signedIn) showToast("${event.mode.fallbackLabel} 已登录 ${event.account}")
-                if (login?.mode == event.mode && event.signedIn) closeLogin()
+                if (login?.mode == event.mode && event.signedIn) {
+                    val reopen = addingAccount == event.mode
+                    closeLogin()
+                    if (reopen) openAccount(event.mode)
+                }
                 if (phoneRemoteLoginMode == event.mode && event.signedIn) closeModal()
                 viewModelScope.launch { refreshAuth() }
                 invalidateMode(event.mode)
@@ -2483,6 +2488,7 @@ class AppViewModel internal constructor(
         if (last != Long.MIN_VALUE && SystemClock.elapsedRealtime() - last < HONGGUO_UPDATE_CHECK_DEBOUNCE_MS) return
         hongguoUpdateCheckJob = viewModelScope.launch {
             val checked = runCatching { c.checkHongguoUpdates() }.isSuccess
+            ensureActive()
             lastHongguoUpdateCheckMs = SystemClock.elapsedRealtime()
             if (checked && feeds[key]?.load is Load.Ready) refreshFeed(Mode.HONGGUO, "track")
         }
@@ -2496,10 +2502,12 @@ class AppViewModel internal constructor(
         if (st.refreshing) return
         val previous = st.load.valueOrNull
         // Dropping loadingMore makes an append still in flight stand down instead of landing on the new page.
+        val generation = hongguoGeneration
         feeds[key] = st.copy(refreshing = true, loadingMore = false)
         viewModelScope.launch {
             val r = runCatching { c.feed(m, channel, "", st.filter) }
             val now = feeds[key]?.takeIf { it.refreshing } ?: return@launch
+            if (m == Mode.HONGGUO && generation != hongguoGeneration) return@launch
             feeds[key] = r.fold(
                 {
                     val page = if (m == Mode.BILI && channel == "home" && st.filter.isEmpty() && previous != null) {
@@ -2641,9 +2649,11 @@ class AppViewModel internal constructor(
         val shelf = st.load.valueOrNull?.shelves?.firstOrNull { it.id == shelfId } ?: return
         if (!shelf.hasMore || shelf.cursor.isEmpty() || !loadingShelves.add("$key|$shelfId")) return
         val cursor = shelf.cursor
+        val generation = hongguoGeneration
         viewModelScope.launch {
             val next = runCatching { c.feed(m, channel, cursor, st.filter) }
             loadingShelves.remove("$key|$shelfId")
+            if (m == Mode.HONGGUO && generation != hongguoGeneration) return@launch
             val current = feeds[key] ?: return@launch
             val page = current.load.valueOrNull ?: return@launch
             val p = next.getOrElse { return@launch showError(it) }
@@ -2662,6 +2672,7 @@ class AppViewModel internal constructor(
         val st = feeds[key] ?: return
         val pageNow = st.load.valueOrNull ?: return
         if (!pageNow.hasMore || st.loadingMore || st.refreshing) return
+        val generation = hongguoGeneration
         val pending = st.copy(loadingMore = true, loadMoreError = null)
         feeds[key] = pending
         viewModelScope.launch {
@@ -2679,6 +2690,7 @@ class AppViewModel internal constructor(
             val base = current.load.valueOrNull ?: return@launch
             // A dislike can remove cards while this one-use cursor is in flight.
             // So can a page of newer works go above the ones shown, or 关注 change the author (#1459).
+            if (m == Mode.HONGGUO && generation != hongguoGeneration) return@launch
             val additions = if (current === pending) {
                 next?.items.orEmpty()
             } else {
@@ -2715,6 +2727,29 @@ class AppViewModel internal constructor(
     }
 
     internal fun invalidateMode(m: Mode) {
+        if (m == Mode.HONGGUO) {
+            hongguoGeneration++
+            hongguoUpdatePlayJob?.cancel()
+            hongguoUpdateCheckJob?.cancel()
+            lastHongguoUpdateCheckMs = Long.MIN_VALUE
+            downloads.refresh(hongguoChanged = true)
+            hongguoCloudSyncJob?.cancel()
+            hongguoCloudSyncJob = null
+            lastHongguoCloudSyncMs = Long.MIN_VALUE
+            if (hero?.source == m) hero = null
+            if (detail?.card?.source == m) detail = null
+            if (playback.session?.source == m || playbackQueue?.current?.source == m) {
+                resolveJob?.cancel()
+                relatedWorksJob?.cancel()
+                playback.lastReport?.cancel()
+                playback.close(report = false)
+                offlineDrama = null
+                playbackQueue = null
+            }
+            dropHistory { it.source == m }
+            refreshHistory()
+            syncHongguoCloud(force = true)
+        }
         feeds.keys.filter { it.startsWith("${m.id}/") }.forEach(feeds::remove)
         myPage.forget(m)
         if (m == Mode.FANQIE) {
@@ -6853,11 +6888,13 @@ class AppViewModel internal constructor(
 
     private fun changeAccount(m: Mode, done: String, change: suspend (CoreClient) -> List<SavedAccount>) {
         val c = client ?: return
+        val active = savedAccounts.firstOrNull { it.active }?.id
         viewModelScope.launch {
             runCatching { change(c) }.onSuccess { left ->
                 savedAccounts = left
                 if (left.isEmpty() && (remote as? RemoteState.Modal)?.kind == ModalKind.LOGOUT) closeModal()
                 showToast(done)
+                if (m == Mode.HONGGUO && active != null && left.any { it.active && it.id == active }) return@onSuccess
                 refreshAuth()
                 loadModes()
                 invalidateMode(m)

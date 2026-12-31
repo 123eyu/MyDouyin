@@ -586,8 +586,8 @@ class PlaybackController(
         resumePlaying = true
     }
 
-    fun close() {
-        if (!switching && !endedFired) reportProgress(flush = true)
+    fun close(report: Boolean = true) {
+        if (report && !switching && !endedFired) reportProgress(flush = true)
         backgroundHold?.cancel()
         backgroundHold = null
         progressJob?.cancel()
