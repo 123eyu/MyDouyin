@@ -367,6 +367,14 @@ async function folderCards(srv: Server, path: string, sort: string) {
   const images = all.filter((e) => !e.dir && isImage(e.name)).map((e) => e.name);
   const covers = new Map(all.filter((e) => !e.dir && isVideo(e.name)).map((e) => [e.name, coverOf(e.name, images)]));
   const thumbs = images.length > 0 || covers.size > 0 ? await listThumbs(srv, path) : {};
+  const folderPosters = new Map<string, string>();
+  if (all.some((e) => e.dir)) {
+    for (const [dir, files] of getIndex(srv)?.dirs || []) {
+      if (splitPath(dir).dir !== path) continue;
+      const art = files.find((f) => f[3])?.[3];
+      if (art) folderPosters.set(dir, fileUrl(srv, `${dir}/${art}`));
+    }
+  }
   const shown = [...covers.values()]; // on their video's card, not as cards of their own
   const entries = all.filter((e) => (e.dir ? !/^[.@#$]/.test(e.name) : covers.has(e.name) || (isImage(e.name) && !shown.includes(e.name))));
   entries.sort(
@@ -385,7 +393,10 @@ async function folderCards(srv: Server, path: string, sort: string) {
       const poster_url = thumbs[e.name] || (e.size <= MAX_IMAGE_BYTES ? fileUrl(srv, child) : "");
       return { ...imageCard(srv, child, e.size), poster_url };
     }
-    return { id: folderId(srv, child), title: e.name, content_kind: "list", remarks: "文件夹", cover_aspect: "16:9" };
+    return {
+      id: folderId(srv, child), title: e.name, content_kind: "list", remarks: "文件夹", cover_aspect: "16:9",
+      poster_url: folderPosters.get(child) || thumbs[e.name],
+    };
   });
 }
 
@@ -852,7 +863,7 @@ export function settingsSchema() {
           key: "tmdb_key",
           kind: "password",
           label: "TMDB API 密钥（可选）",
-          description: "填写后自动补全海报、简介、评分与演职员；不填按文件名展示",
+          description: "填写后自动匹配影视海报、简介和评分。也可在视频旁放同名图片或 poster.jpg、folder.jpg、cover.jpg，重新整理后显示。Alist / OpenList 可提供缩略图，普通 WebDAV 不自动截帧。",
           placeholder: hasTmdbKey ? "已保存 TMDB 密钥（留空不变）" : "填写 TMDB API Key",
           value: "",
           has_secret: hasTmdbKey,
