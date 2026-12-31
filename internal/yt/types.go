@@ -287,6 +287,7 @@ type VideoDetail struct {
 	Related         []Video
 	Playlist        Playlist
 	CommentsToken   string
+	CommentsText    string // how many comments, as the page's comments panel says
 }
 
 // ChannelInfo holds a YouTube channel header and its initial videos tab.

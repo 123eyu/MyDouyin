@@ -73,6 +73,7 @@ type ytMode struct {
 	mu       sync.Mutex
 	devCodes map[string]string // QR session → device code
 	comments tokenCache        // video → its comments' first token
+	totals   tokenCache        // video → how many comments its page says it has
 	replies  tokenCache        // comment ID → its replies' first token
 	channels []yt.SubChannel   // the subscribed channels, 订阅's channel filter
 	tokens   tokenCache        // video → its card's feedback token (yt.Video.FeedbackToken)
@@ -560,13 +561,16 @@ func (m *ytMode) Detail(ctx context.Context, q DetailQuery) (Detail, error) {
 	if d.ID == "" {
 		d.ID = q.ID
 	}
-	m.noteComments(d.ID, d.CommentsToken)
+	m.noteComments(d.ID, d)
 	card := m.cardWithCover(d.Video, d.Video.Cover)
 	if d.SubCountText != "" {
 		card.Extra["authorFans"] = d.SubCountText
 	}
 	if likes := parseCountText(d.LikesText); likes > 0 {
 		card.Extra["likeCount"] = likes
+	}
+	if n := parseCountText(d.CommentsText); n > 0 {
+		card.Extra["commentCount"] = n
 	}
 	signed := m.svc.HasSession()
 	var tags []string
@@ -596,13 +600,15 @@ func (m *ytMode) Detail(ctx context.Context, q DetailQuery) (Detail, error) {
 	}, nil
 }
 
-func (m *ytMode) noteComments(id, token string) {
-	if token == "" {
-		return
-	}
+func (m *ytMode) noteComments(id string, d yt.VideoDetail) {
 	m.mu.Lock()
-	m.comments.put(id, token, 200)
-	m.mu.Unlock()
+	defer m.mu.Unlock()
+	if d.CommentsToken != "" {
+		m.comments.put(id, d.CommentsToken, 200)
+	}
+	if d.CommentsText != "" {
+		m.totals.put(id, d.CommentsText, 200)
+	}
 }
 
 func (m *ytMode) noteReplyToken(commentID, token string) {
@@ -628,7 +634,7 @@ func (m *ytMode) Comments(ctx context.Context, id, cursor string) (CommentPage, 
 				return CommentPage{}, m.err(err)
 			}
 			token = d.CommentsToken
-			m.noteComments(id, token)
+			m.noteComments(id, d)
 		}
 		if token == "" {
 			return CommentPage{Items: []Comment{}}, nil
@@ -643,6 +649,11 @@ func (m *ytMode) Comments(ctx context.Context, id, cursor string) (CommentPage, 
 		Total:      parseCountText(p.TotalText),
 		NextCursor: p.Continuation,
 		HasMore:    p.Continuation != "",
+	}
+	if cursor == "" && out.Total == 0 {
+		m.mu.Lock()
+		out.Total = parseCountText(m.totals.m[id])
+		m.mu.Unlock()
 	}
 	for _, c := range p.Items {
 		m.noteReplyToken(c.ID, c.ReplyToken)
@@ -846,7 +857,7 @@ func (m *ytMode) Play(ctx context.Context, scope *PlayScope, req PlayRequest) (P
 		return PlaySession{}, ErrUnsupported("YouTube 提示：" + ws.PlayabilityErr)
 	}
 	d := ws.Detail
-	m.noteComments(id, d.CommentsToken)
+	m.noteComments(id, d)
 	var segments func() []SkipSegment
 	if !ws.IsLive {
 		segments = m.skipSegments(id)
@@ -859,7 +870,7 @@ func (m *ytMode) Play(ctx context.Context, scope *PlayScope, req PlayRequest) (P
 		Subtitle: joinNonEmpty(" · ", d.ViewText, d.PublishText),
 		Actions: PlayActions{
 			CanLike: signed, Liked: d.Liked, CanCollect: signed, CanFollow: signed && d.ChannelID != "",
-			Followed: d.Subscribed, LikeCount: parseCountText(d.LikesText),
+			Followed: d.Subscribed, LikeCount: parseCountText(d.LikesText), CommentCount: parseCountText(d.CommentsText),
 		},
 		Qualities: []Quality{}, Routes: []RouteRef{}, Episodes: []Episode{}, Subtitles: []Subtitle{},
 	}
