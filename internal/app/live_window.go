@@ -26,6 +26,7 @@ type liveWindow struct {
 	chatOver, buttonsHide   bool // 互动 lies over the picture; see syncButtons
 	winBg, toast            string
 	blurClick               blurResumeClick
+	press                   livePress
 	closed                  bool
 }
 
@@ -341,6 +342,56 @@ func (lw *liveWindow) toggleFullScreen() {
 	if lw.win != nil {
 		lw.win.SetFullScreen(lw.winFS)
 	}
+}
+
+// livePress is a press on the picture. dragged outlives it, for the next
+// press not to count as the second click of a double one.
+type livePress struct {
+	x, y          float32
+	down, dragged bool
+}
+
+var liveSystemDrag = startPipSystemDrag
+
+// pictureDrag moves the window by its picture (#1914), as 小窗's does: from
+// 4 px on the system moves it, or SetPosition where it cannot.
+func (lw *liveWindow) pictureDrag(ev ui.InputEvent) bool {
+	p := &lw.press
+	if ev.Button != 0 {
+		return false
+	}
+	switch ev.Kind {
+	case ui.InputPointerDown:
+		*p = livePress{x: ev.X, y: ev.Y, down: !lw.fullScreen()}
+		return p.down
+	case ui.InputPointerUp:
+		took := p.down
+		p.down = false
+		return took
+	case ui.InputPointerMove:
+		if !p.down {
+			return false
+		}
+		dx, dy := ev.X-p.x, ev.Y-p.y
+		if !p.dragged {
+			if dx*dx+dy*dy < 16 {
+				return true
+			}
+			// The system can send a canceled release while it takes the drag.
+			p.down, p.dragged = false, true
+			if liveSystemDrag(lw.win) {
+				return true
+			}
+			p.down = true
+		}
+		if lw.win != nil {
+			zoom := lw.app.fitZoom()
+			x, y := lw.win.Position()
+			lw.win.SetPosition(x+int(math.Round(float64(dx*zoom))), y+int(math.Round(float64(dy*zoom))))
+		}
+		return true
+	}
+	return false
 }
 
 func (lw *liveWindow) togglePin() {

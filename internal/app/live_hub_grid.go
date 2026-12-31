@@ -2336,7 +2336,7 @@ func (a *app) liveCellStage(c *ui.Context, l *liveApp, cell *liveCell, paneKey s
 	// grid; the wheel turns its sound. Ctrl/Cmd+Wheel and a pinch zoom the
 	// picture, as on Douyin's stage, and zoomed in, a drag moves it (#933).
 	zoom := &cell.zoom
-	stage.HandleInput(func(ev ui.InputEvent) bool {
+	input := func(ev ui.InputEvent) bool {
 		if a.windowWheel(ev) {
 			return true
 		}
@@ -2403,7 +2403,8 @@ func (a *app) liveCellStage(c *ui.Context, l *liveApp, cell *liveCell, paneKey s
 			return true
 		}
 		return false
-	})
+	}
+	stage.HandleInput(input)
 	if hasRoom && zoom.zoomed() {
 		stage.Cursor(onOff(zoom.dragging, ui.CursorGrabbing, ui.CursorGrab))
 	}
@@ -2474,6 +2475,16 @@ func (a *app) liveCellStage(c *ui.Context, l *liveApp, cell *liveCell, paneKey s
 				}
 				ui.Image(c, bmp).Absolute().Top(0).Left(0).Right(0).Bottom(0).Fit(ui.Cover).Opacity(alpha)
 			}
+		}
+		// The picture under every control: a press here is on none of them, so
+		// a drag of it can move the window (#1914).
+		if lw != nil {
+			ui.Box(c.Key(paneKey + "-picture")).Absolute().Top(0).Left(0).Right(0).Bottom(0).HandleInput(func(ev ui.InputEvent) bool {
+				if ev.Kind == ui.InputPointerDown && ev.Clicks == 2 && lw.press.dragged {
+					ev.Clicks = 1 // the press before moved the window
+				}
+				return input(ev) || lw.pictureDrag(ev)
+			})
 		}
 		waitingPicture := cell.pl.vp != nil && !cell.paused && cell.errMsg == "" && cell.state != livepkg.StateOffline && !ready
 		// Flying colored danmaku overlay
@@ -2554,8 +2565,8 @@ func (a *app) liveCellStage(c *ui.Context, l *liveApp, cell *liveCell, paneKey s
 				ui.Text(c, tl(msg)).FontSize(12).TextColor(ui.RGBA(255, 255, 255, 0.86))
 			})
 		case cell.state == livepkg.StateOffline:
-			ui.Column(c).Absolute().Top(0).Left(0).Right(0).Bottom(0).Center().Gap(8).Padding(16).Children(func() {
-				ui.Text(c, tl("主播当前未开播")).FontSize(14).FontWeight(boldWeight(600)).TextColor(white)
+			ui.Column(c).Absolute().Top(0).Left(0).Right(0).Bottom(0).Center().Gap(8).Padding(16).PassThrough().Children(func() {
+				ui.Text(c, tl("主播当前未开播")).FontSize(14).FontWeight(boldWeight(600)).TextColor(white).PassThrough()
 				if cell.platform == livepkg.PlatformYouTube && ui.Button(c.Key(paneKey+"-offline-browser"), tl("在浏览器中观看")).Clicked() {
 					a.liveOpenBrowser(cell)
 				}
@@ -2565,9 +2576,9 @@ func (a *app) liveCellStage(c *ui.Context, l *liveApp, cell *liveCell, paneKey s
 				}
 			})
 		case cell.errMsg != "":
-			ui.Column(c).Absolute().Top(0).Left(0).Right(0).Bottom(0).Center().Gap(8).Padding(16).Children(func() {
-				ui.Text(c, tl("直播流连接失败")).FontSize(13.5).FontWeight(boldWeight(600)).TextColor(white)
-				rawText(c, cell.errMsg).FontSize(11.5).TextColor(ui.RGBA(255, 255, 255, 0.78)).TextAlign(ui.Center).MaxLines(3)
+			ui.Column(c).Absolute().Top(0).Left(0).Right(0).Bottom(0).Center().Gap(8).Padding(16).PassThrough().Children(func() {
+				ui.Text(c, tl("直播流连接失败")).FontSize(13.5).FontWeight(boldWeight(600)).TextColor(white).PassThrough()
+				rawText(c, cell.errMsg).FontSize(11.5).TextColor(ui.RGBA(255, 255, 255, 0.78)).TextAlign(ui.Center).MaxLines(3).PassThrough()
 				ui.Row(c).Gap(8).Children(func() {
 					if ui.Button(c.Key(paneKey+"-retry"), tl("重试连接")).Clicked() {
 						l.focusCell(cell)
@@ -2585,7 +2596,7 @@ func (a *app) liveCellStage(c *ui.Context, l *liveApp, cell *liveCell, paneKey s
 				})
 			})
 		case cell.paused:
-			ui.Column(c).Absolute().Top(0).Left(0).Right(0).Bottom(0).Center().Children(func() {
+			ui.Column(c).Absolute().Top(0).Left(0).Right(0).Bottom(0).Center().PassThrough().Children(func() {
 				playBtn := ui.ButtonBase(c.Key(paneKey+"-center-play")).Size(52, 52).Radius(26).Center().
 					FocusRing(false).Background(ui.RGBA(0, 0, 0, 0.62)).Border(1, ui.RGBA(255, 255, 255, 0.25)).
 					Label(tl("继续播放"))
