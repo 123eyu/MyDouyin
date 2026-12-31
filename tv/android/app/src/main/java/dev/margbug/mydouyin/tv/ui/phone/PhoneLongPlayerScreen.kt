@@ -145,7 +145,9 @@ import dev.margbug.mydouyin.tv.player.PipButton
 import dev.margbug.mydouyin.tv.player.PlaybackController
 import dev.margbug.mydouyin.tv.player.SpeedBoostBadge
 import dev.margbug.mydouyin.tv.player.StageTap
+import dev.margbug.mydouyin.tv.player.LyricsColumn
 import dev.margbug.mydouyin.tv.player.SubtitleLayer
+import dev.margbug.mydouyin.tv.player.rememberLyrics
 import dev.margbug.mydouyin.tv.player.TouchLock
 import dev.margbug.mydouyin.tv.player.TouchPlayerOrientation
 import dev.margbug.mydouyin.tv.player.TouchPlayerSurface
@@ -420,6 +422,7 @@ fun PhoneLongPlayerScreen(vm: AppViewModel, state: RemoteState.LongPlayer) {
     // The detail carries what the play session does not: description, tags, related, the author's profile.
     val card = vm.currentPlayerCard()
     val station = card.isAudioStation()
+    val lyrics = rememberLyrics(vm, session.takeIf { station }).takeIf { fullscreen }.orEmpty()
     var detail by remember(session?.source, session?.id) { mutableStateOf<Detail?>(null) }
     LaunchedEffect(session?.source, session?.id) {
         val c = vm.client ?: return@LaunchedEffect
@@ -606,7 +609,7 @@ fun PhoneLongPlayerScreen(vm: AppViewModel, state: RemoteState.LongPlayer) {
                         val cover = vm.sessionCoverUrl(session).ifBlank { card?.cover.orEmpty() }
                         RadioStage(
                             radioStageInfo(session, card, cover, pb.isPlaying, pb.buffering),
-                            LocalAccent.current, vm.settings.oledPureBlack, Modifier.matchParentSize(),
+                            LocalAccent.current, vm.settings.oledPureBlack, Modifier.matchParentSize(), lyrics = lyrics.isNotEmpty(),
                         )
                     } else pb.switchingTo.let { next -> StageCover(vm, session.takeIf { next == null }, next ?: card) }
                     if (!pb.biliAudioOnly) {
@@ -615,7 +618,7 @@ fun PhoneLongPlayerScreen(vm: AppViewModel, state: RemoteState.LongPlayer) {
                             Modifier.align(Alignment.TopCenter).padding(top = if (fullscreen || sideBySide) 12.dp else 4.dp),
                             paused = !pb.isPlaying,
                         )
-                        SubtitleLayer(
+                        if (lyrics.isEmpty()) SubtitleLayer(
                             pb, vm.settings,
                             Modifier.align(Alignment.BottomCenter)
                                 .padding(bottom = if (hud) (if (fullscreen) 104.dp else 52.dp) else 12.dp, start = 16.dp, end = 16.dp),
@@ -655,6 +658,7 @@ fun PhoneLongPlayerScreen(vm: AppViewModel, state: RemoteState.LongPlayer) {
                             onLongPress = haptics::longPress,
                         )
                     }
+                    if (lyrics.isNotEmpty()) RadioLyrics(Modifier.matchParentSize()) { LyricsColumn(lyrics, pb, large = tablet, modifier = it, seekable = !lock.locked) }
                     // A station's card already says it is connecting or buffering; only an error covers it.
                     if (!station || pb.error != null) StageStatus(vm, pb, state.live, Modifier.align(Alignment.Center))
                     if (pb.boosted) {

@@ -217,6 +217,7 @@ import dev.margbug.mydouyin.tv.ui.phone.PhoneLongPlayerScreen
 import dev.margbug.mydouyin.tv.ui.phone.PhoneShortFeedScreen
 import dev.margbug.mydouyin.tv.ui.phone.ShortStageSlots
 import dev.margbug.mydouyin.tv.ui.phone.hasSkip
+import dev.margbug.mydouyin.tv.ui.phone.isAudioStation
 import dev.margbug.mydouyin.tv.ui.phone.shortPostedText
 import dev.margbug.mydouyin.tv.ui.phone.skipSummary
 import dev.margbug.mydouyin.tv.ui.phone.stepsEpisodes
@@ -626,7 +627,9 @@ fun LongPlayerScreen(vm: AppViewModel, state: RemoteState.LongPlayer) {
     }
     val pb = vm.playback
     val session = pb.session
-    val audio = audioStageInfo(session, vm.playOrigin, vm.sessionCoverUrl(session), pb.isPlaying, pb.buffering, pb.biliAudioOnly)
+    val song = session?.lyricsTrack != null && vm.currentPlayerCard().isAudioStation()
+    val audio = audioStageInfo(session, vm.playOrigin, vm.sessionCoverUrl(session), pb.isPlaying, pb.buffering, pb.biliAudioOnly, song)
+    val lyrics = rememberLyrics(vm, session.takeIf { audio != null })
     val root = remember { FocusRequester() }
     val phase = state.phase
     val overlayBlocking = vm.remote is RemoteState.Modal || vm.sleepTimer.state.isExpired
@@ -669,7 +672,9 @@ fun LongPlayerScreen(vm: AppViewModel, state: RemoteState.LongPlayer) {
                     if (vm.settings.subtitlesEnabled) EmbeddedSubtitleLayer(pb, vm.settings, Modifier.align(alignment).size(video))
                 } else {
                     val station = vm.currentPlayerCard()?.takeIf { session?.source?.id == "radio" }
-                    AudioPlayerStage(audio, vm.settings.oledPureBlack, Modifier.fillMaxSize()) {
+                    val words: (@Composable (Modifier) -> Unit)? =
+                        if (lyrics.isEmpty()) null else { m -> LyricsColumn(lyrics, pb, large = true, modifier = m) }
+                    AudioPlayerStage(audio, vm.settings.oledPureBlack, Modifier.fillMaxSize(), words) {
                         // The stage has no buttons to focus, so it names the key that reaches 本地收藏 (#1403).
                         if (station != null) KeyHint("菜单", vm.bookmarkLabel(station), onClick = vm::togglePlayerBookmark)
                     }
@@ -677,7 +682,7 @@ fun LongPlayerScreen(vm: AppViewModel, state: RemoteState.LongPlayer) {
                 if (showFloatingDanmaku && !pb.biliAudioOnly) {
                     DanmakuLayer(pb, vm.settings, state.live, Modifier.align(Alignment.TopCenter).padding(top = TvDims.overscanV))
                 }
-                if (!pb.biliAudioOnly) SubtitleLayer(pb, vm.settings, Modifier.align(Alignment.BottomCenter).padding(bottom = if (phase == LongPhase.BottomDrawer) 230.dp else 64.dp, start = 96.dp, end = 96.dp))
+                if (!pb.biliAudioOnly && lyrics.isEmpty()) SubtitleLayer(pb, vm.settings, Modifier.align(Alignment.BottomCenter).padding(bottom = if (phase == LongPhase.BottomDrawer) 230.dp else 64.dp, start = 96.dp, end = 96.dp))
                 if (session == null) {
                     if (audio == null) StatusMessage("正在解析播放地址…", Modifier.align(Alignment.Center))
                 } else {
@@ -835,9 +840,11 @@ internal fun audioStageInfo(
     isPlaying: Boolean,
     buffering: Boolean,
     biliAudioOnly: Boolean = false,
+    /** An audio plugin's song with lyrics (#1918). */
+    song: Boolean = false,
 ): AudioStageInfo? {
     val source = session?.source ?: origin?.source
-    if (!biliAudioOnly && source != Mode.XIMALAYA && source?.id != "radio") return null
+    if (!biliAudioOnly && !song && source != Mode.XIMALAYA && source?.id != "radio") return null
     val album = session?.title?.takeIf { it.isNotBlank() }
         ?: origin?.title?.takeIf { it.isNotBlank() }
         ?: if (source?.id == "radio") "网络电台" else source?.fallbackLabel.orEmpty()
@@ -848,7 +855,7 @@ internal fun audioStageInfo(
             .orEmpty()
     val episode = if (rawEp == album) "" else rawEp
     val author = (session?.author?.takeIf { it.isNotBlank() } ?: origin?.author.orEmpty())
-        .let { if (biliAudioOnly || it.isBlank()) it else "主播 · $it" }
+        .let { if (biliAudioOnly || song || it.isBlank()) it else "主播 · $it" }
     val status = when {
         session == null -> "正在解析音频…"
         buffering -> "缓冲中…"
@@ -875,7 +882,13 @@ internal fun audioStageInfo(
 internal const val TV_AUDIO_STAGE_TAG = "tv_audio_stage"
 
 @Composable
-private fun AudioPlayerStage(info: AudioStageInfo, oledPureBlack: Boolean, modifier: Modifier = Modifier, hint: @Composable () -> Unit = {}) {
+private fun AudioPlayerStage(
+    info: AudioStageInfo,
+    oledPureBlack: Boolean,
+    modifier: Modifier = Modifier,
+    lyrics: (@Composable (Modifier) -> Unit)? = null,
+    hint: @Composable () -> Unit = {},
+) {
     val coral = Color(0xFFF86442)
     BoxWithConstraints(modifier.testTag(TV_AUDIO_STAGE_TAG).background(Color(0xFF0A0706))) {
         if (!oledPureBlack && info.coverUrl.isNotEmpty()) {
@@ -901,7 +914,17 @@ private fun AudioPlayerStage(info: AudioStageInfo, oledPureBlack: Boolean, modif
             )
         }
         val wide = maxWidth >= 540.dp && maxHeight >= 300.dp
-        if (wide) {
+        if (lyrics != null) {
+            Row(
+                Modifier.fillMaxSize().padding(horizontal = TvDims.overscanH),
+                horizontalArrangement = Arrangement.spacedBy(40.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                AudioStageStack(info, minOf(212.dp, this@BoxWithConstraints.maxHeight * 0.36f), coral, Modifier.weight(0.38f), hint)
+                // Clear of the progress bar and key hints below.
+                lyrics(Modifier.weight(0.62f).fillMaxHeight().padding(top = TvDims.overscanV, bottom = 108.dp))
+            }
+        } else if (wide) {
             val artSize = minOf(188.dp, maxHeight * 0.36f).coerceAtLeast(112.dp)
             Row(
                 Modifier.align(Alignment.Center)
@@ -944,43 +967,46 @@ private fun AudioPlayerStage(info: AudioStageInfo, oledPureBlack: Boolean, modif
             }
         } else {
             val artSize = minOf(212.dp, maxWidth * 0.54f, maxHeight * 0.34f).coerceAtLeast(108.dp)
-            Column(
-                Modifier.align(Alignment.Center).safeDrawingPadding().padding(horizontal = 28.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                AudioArtworkCard(info.coverUrl, artSize, showVinyl = false)
-                AudioStatusRow(info, coral)
-                Text(
-                    info.albumTitle,
-                    style = MaterialTheme.typography.titleLarge,
-                    color = Color.White,
-                    textAlign = TextAlign.Center,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (info.episodeTitle.isNotEmpty()) {
-                    Text(
-                        info.episodeTitle,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = Color(0xFFFFD8C9),
-                        textAlign = TextAlign.Center,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                if (info.authorLine.isNotEmpty()) {
-                    Text(
-                        info.authorLine,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = TvColors.textDim,
-                        textAlign = TextAlign.Center,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
+            AudioStageStack(info, artSize, coral, Modifier.align(Alignment.Center).safeDrawingPadding().padding(horizontal = 28.dp))
         }
+    }
+}
+
+/** The artwork over its titles, centred. */
+@Composable
+private fun AudioStageStack(info: AudioStageInfo, artSize: Dp, coral: Color, modifier: Modifier, hint: @Composable () -> Unit = {}) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        AudioArtworkCard(info.coverUrl, artSize, showVinyl = false)
+        AudioStatusRow(info, coral)
+        Text(
+            info.albumTitle,
+            style = MaterialTheme.typography.titleLarge,
+            color = Color.White,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (info.episodeTitle.isNotEmpty()) {
+            Text(
+                info.episodeTitle,
+                style = MaterialTheme.typography.titleMedium,
+                color = Color(0xFFFFD8C9),
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        if (info.authorLine.isNotEmpty()) {
+            Text(
+                info.authorLine,
+                style = MaterialTheme.typography.bodyMedium,
+                color = TvColors.textDim,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        hint()
     }
 }
 
