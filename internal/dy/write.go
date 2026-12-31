@@ -489,6 +489,11 @@ return await new Promise((resolve, reject) => {
     if (hasCaptcha()) finish({ http: 200, text: "", verify: true });
   }, 200);
   const to = setTimeout(() => finish({ http: 200, text: "", verify: true }), 10000);
+  if (!guardHeaders.Accept) guardHeaders.Accept = "application/json, text/plain, */*";
+  if (!guardHeaders.uifid && typeof document.cookie === "string") {
+    const um = document.cookie.match(/(?:^|; )UIFID=([^;]*)/);
+    if (um && um[1]) guardHeaders.uifid = decodeURIComponent(um[1]);
+  }
   fetch(url, { method: "`+method+`", credentials: "include", headers: guardHeaders }).then(async (r) => {
     const text = await r.text();
     finish({ http: r.status, text, verifyHeader: r.headers.get("x-vc-bdturing-parameters") || "", unsigned: signingReady && !signed });
