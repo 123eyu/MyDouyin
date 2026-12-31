@@ -488,15 +488,44 @@ return await new Promise((resolve, reject) => {
   const iv = setInterval(() => {
     if (hasCaptcha()) finish({ http: 200, text: "", verify: true });
   }, 200);
-  const to = setTimeout(() => finish({ http: 200, text: "", verify: true }), 10000);
+  const to = setTimeout(() => finish({ http: 200, text: "", verify: true, innerW: typeof innerWidth === "number" ? innerWidth : 0, innerH: typeof innerHeight === "number" ? innerHeight : 0 }), 10000);
   if (!guardHeaders.Accept) guardHeaders.Accept = "application/json, text/plain, */*";
-  if (!guardHeaders.uifid && typeof document.cookie === "string") {
-    const um = document.cookie.match(/(?:^|; )UIFID=([^;]*)/);
-    if (um && um[1]) guardHeaders.uifid = decodeURIComponent(um[1]);
+  const getCk = (k) => {
+    if (typeof document.cookie !== "string") return "";
+    const m = document.cookie.match(new RegExp("(?:^|; )" + k + "=([^;]*)"));
+    return m && m[1] ? decodeURIComponent(m[1]) : "";
+  };
+  const ckUifid = getCk("UIFID");
+  if (!guardHeaders.uifid && ckUifid) guardHeaders.uifid = ckUifid;
+  let reqUrl = url;
+  if (typeof URL === "function" && reqUrl.includes("/search/")) {
+    try {
+      const u = new URL(reqUrl);
+      const setIf = (k, v) => { if (v && !u.searchParams.has(k)) u.searchParams.set(k, v); };
+      setIf("update_version_code", "170400");
+      setIf("pc_client_type", "1");
+      setIf("version_code", "190600");
+      setIf("version_name", "19.6.0");
+      setIf("cookie_enabled", "true");
+      if (typeof screen === "object" && screen) {
+        if (screen.width) setIf("screen_width", String(screen.width));
+        if (screen.height) setIf("screen_height", String(screen.height));
+      }
+      if (typeof performance === "object" && performance && typeof performance.getEntriesByType === "function") {
+        for (const pe of performance.getEntriesByType("resource")) {
+          const wm = pe.name && pe.name.match(/[?&]webid=(\d+)/);
+          if (wm && wm[1]) { setIf("webid", wm[1]); break; }
+        }
+      }
+      if (ckUifid) setIf("uifid", ckUifid);
+      const ckFp = getCk("s_v_web_id");
+      if (ckFp) { setIf("verifyFp", ckFp); setIf("fp", ckFp); }
+      reqUrl = u.toString();
+    } catch {}
   }
-  fetch(url, { method: "`+method+`", credentials: "include", headers: guardHeaders }).then(async (r) => {
+  fetch(reqUrl, { method: "`+method+`", credentials: "include", headers: guardHeaders }).then(async (r) => {
     const text = await r.text();
-    finish({ http: r.status, text, verifyHeader: r.headers.get("x-vc-bdturing-parameters") || "", unsigned: signingReady && !signed });
+    finish({ http: r.status, text, verifyHeader: r.headers.get("x-vc-bdturing-parameters") || "", unsigned: signingReady && !signed, innerW: typeof innerWidth === "number" ? innerWidth : 0, innerH: typeof innerHeight === "number" ? innerHeight : 0 });
   }).catch((e) => {
     if (!done) {
       done = true;
@@ -515,9 +544,14 @@ return await new Promise((resolve, reject) => {
 		Verify       bool
 		VerifyHeader string `json:"verifyHeader"`
 		Unsigned     bool
+		InnerW       int `json:"innerW"`
+		InnerH       int `json:"innerH"`
 	}
 	if err := json.Unmarshal(b, &r); err != nil {
 		return nil, err
+	}
+	if strings.Contains(path, "/search/") {
+		log.Printf("dy: pageGet %s http=%d len=%d verify=%t bdt=%t inner=%dx%d", path, r.HTTP, len(r.Text), r.Verify, strings.TrimSpace(r.VerifyHeader) != "", r.InnerW, r.InnerH)
 	}
 	switch {
 	case r.Verify || strings.TrimSpace(r.VerifyHeader) != "":

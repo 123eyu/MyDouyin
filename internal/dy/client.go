@@ -74,6 +74,7 @@ type Client struct {
 	appCommentsMu      sync.Mutex
 	appComments        appCommentAPI // anonymous App comment reader (app_comments.go)
 	appCommentFallback atomic.Bool
+	pageFirstSearch    atomic.Bool // route signed-in search directly through live pageGet
 
 	musicVisitorMu    sync.Mutex
 	musicVisitorLogin login // who a music's page is read as without a login (musicVisitor)
@@ -109,6 +110,20 @@ func (c *Client) KeepReplyPage() {
 // captcha at that size, which Douyin's captcha keeps and fails as [5014][502]
 // (#34). The app's verification asks it from a page laid out instead.
 func (c *Client) onPage() bool { return c.now().UnixNano() < c.replyPageUntil.Load() }
+
+// EnablePageFirstSearch routes signed-in search requests directly through the
+// live douyin.com WebView page instead of first firing a Go net/http request
+// with a different TLS/UA fingerprint that can trip verify_check on the session.
+func (c *Client) EnablePageFirstSearch() {
+	c.pageFirstSearch.Store(true)
+}
+
+func (c *Client) usePageForSearch() bool {
+	if c == nil || c.web == nil {
+		return false
+	}
+	return c.onPage() || (c.pageFirstSearch.Load() && c.SignedIn())
+}
 
 // RepliesOnPage is onPage for the app, which keeps the page while it lasts.
 func (c *Client) RepliesOnPage() bool { return c.onPage() }
@@ -2374,7 +2389,7 @@ func searchPager[T any](c *Client, path string, query func(offset int) string, k
 		}
 		var usedPage bool
 		var err error
-		if c.web != nil && c.onPage() {
+		if c.usePageForSearch() {
 			usedPage = true
 			var pb []byte
 			pb, err = c.pageGet(path, q)
@@ -2465,7 +2480,7 @@ func (c *Client) searchUsers(keyword string) ([]User, bool, error) {
 	q := "search_channel=aweme_user_web&search_source=normal_search&query_correct_type=1&is_filter_search=0&from_group_id=&offset=0&count=10&keyword=" + url.QueryEscape(keyword)
 	var usedPage bool
 	var err error
-	if c.web != nil && c.onPage() {
+	if c.usePageForSearch() {
 		usedPage = true
 		var pb []byte
 		pb, err = c.pageGet(path, q)

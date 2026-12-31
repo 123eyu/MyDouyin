@@ -125,6 +125,7 @@ func (w *web) open(url string) error {
 	v.Page().SetAudioMuted(true)
 	v.Page().OnDidNavigate(func(string) { w.docs.Add(1) })
 	w.v = v
+	w.a.win.Invalidate()
 	return nil
 }
 
@@ -212,13 +213,14 @@ func (w *web) use() func() {
 }
 
 // fullPageCheckJS waits for Douyin's live bdms plus its bundled securitySDK
-// and DTraitSDK (or legacy ucSecureConsumerSDK). Returning "bdms-only" lets
-// web.page bound the extra wait so a future global rename never deadlocks.
+// and DTraitSDK (or legacy ucSecureConsumerSDK) and a real non-zero viewport.
+// Returning "bdms-only" lets web.page bound the extra wait so a minimized window
+// or future global rename never deadlocks.
 const fullPageCheckJS = `
 if (!location.hostname.endsWith("douyin.com") || document.readyState !== "complete") return "wait";
 if (window.__mdSignPage) return "wait";
 if (typeof window.bdms !== "object") return "wait";
-if ((typeof window.securitySDK === "object" && typeof window.DTraitSDK !== "undefined") || typeof window.ucSecureConsumerSDK === "object") return "ready";
+if (innerWidth > 0 && innerHeight > 0 && ((typeof window.securitySDK === "object" && typeof window.DTraitSDK !== "undefined") || typeof window.ucSecureConsumerSDK === "object")) return "ready";
 return "bdms-only";
 `
 

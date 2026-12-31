@@ -7511,6 +7511,7 @@ func Run() error {
 	a.ytWeb.a = a
 	c.SetWeb(&a.web)
 	c.EnableAppCommentFallback()
+	c.EnablePageFirstSearch()
 	if cliDevDirs, _, derr := extractPluginDevArgs(filterSystemArgs(os.Args[1:])); derr == nil {
 		a.pluginDevDirs = collectPluginDevDirs(cliDevDirs)
 	} else {
