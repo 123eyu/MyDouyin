@@ -719,7 +719,7 @@ private fun GridFeed(
                             else -> null
                         }
                         MediaCardView(
-                            card = card,
+                            card = vm.hongguoReservations.marked(card),
                             aspect = if (youtubeList) Aspect.LANDSCAPE else aspect,
                             width = null,
                             compactRow = list,

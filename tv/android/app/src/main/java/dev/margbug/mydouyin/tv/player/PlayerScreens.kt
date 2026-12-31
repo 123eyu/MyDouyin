@@ -2476,7 +2476,7 @@ private fun SideDrawer(vm: AppViewModel, s: PlaySession) {
                         LazyColumn(listModifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             itemsIndexed(rel.value, key = { i, it -> "${it.source.id}:${it.id}:$i" }) { i, card ->
                                 RelatedWorkRow(
-                                    card,
+                                    vm.hongguoReservations.marked(card),
                                     if (isTv && i == 0) Modifier.focusRequester(first) else Modifier,
                                 ) { vm.playRelatedCard(card) }
                             }

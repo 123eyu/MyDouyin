@@ -1536,6 +1536,7 @@ class AppViewModel internal constructor(
     private var coreChannels by mutableStateOf<Load<List<ChannelTab>>>(Load.Loading)
     internal val tabLayouts = TabLayouts(modePreferences)
     internal val modeOrder = ModeOrder(modePreferences)
+    internal val hongguoReservations = HongguoReservations(this, modePreferences, viewModelScope)
 
     /** The top bar's tabs, arranged as the user left them (#1494). */
     val channels: Load<List<ChannelTab>>
@@ -1912,6 +1913,10 @@ class AppViewModel internal constructor(
                     syncHongguoCloud(force = true)
                     launch { refreshCompanion() }
                     refreshRemoteUrl()
+                    while (true) {
+                        delay(RESERVATION_CHECK_EVERY_MS)
+                        hongguoReservations.checkWaiting()
+                    }
                 }
             }
         }
@@ -2108,9 +2113,9 @@ class AppViewModel internal constructor(
             dynamicPost = null
         }
         // Left up after its sheet, a 抖音 login kept every like and comment waiting for it (#1762).
-        if (prev.holdsLogin && !t.state.holdsLogin) endLogin()
-        if (prev is RemoteState.Modal &&
-            (prev.kind == ModalKind.CONTEXT_MENU || prev.kind == ModalKind.DYNAMIC_POST) &&
+        if (prev.holds(ModalKind.LOGIN) && !t.state.holds(ModalKind.LOGIN)) endLogin()
+        if (prev.holds(ModalKind.HONGGUO_RESERVATION) && !t.state.holds(ModalKind.HONGGUO_RESERVATION)) hongguoReservations.dialog = null
+        if (prev is RemoteState.Modal && prev.kind in CARD_MODALS &&
             t.state == RemoteState.BrowseContent && restoreFocusKey == null
         ) {
             val card = focusedTarget as? FocusedTarget.Card
@@ -2419,6 +2424,7 @@ class AppViewModel internal constructor(
         }
         if (focusedTarget is FocusedTarget.Card) focusedTarget = FocusedTarget.ContentOther
         page = Page.FEED
+        if (m == Mode.HONGGUO) hongguoReservations.check()
     }
 
     internal fun loadChannels(m: Mode) {
@@ -2808,7 +2814,11 @@ class AppViewModel internal constructor(
             hongguoCloudSyncJob = null
             lastHongguoCloudSyncMs = Long.MIN_VALUE
             if (hero?.source == m) hero = null
-            if (detail?.card?.source == m) detail = null
+            if (detail?.card?.source == m) {
+                // Signed in from the page's 预约: the page is still under the dialog.
+                if (hongguoReservations.dialog != null && phoneChainRoot(remote) == RemoteState.DetailSheet) refreshDetail() else detail = null
+            }
+            hongguoReservations.recheck()
             if (playback.session?.source == m || playbackQueue?.current?.source == m) {
                 resolveJob?.cancel()
                 relatedWorksJob?.cancel()
@@ -2967,6 +2977,7 @@ class AppViewModel internal constructor(
     /** OK on a card. [list] is its row or grid, used for adjacent videos or live channels. */
     fun openCard(card: MediaCard, list: List<MediaCard> = listOf(card), feedKey: String? = null) {
         if (touchRouting) return openCardForPhone(card, list, feedKey)
+        if (card.hongguoUpcoming) return hongguoReservations.open(card)
         if (card.reservationOnly()) {
             showToast("这部短剧还未上线")
             return
@@ -3809,6 +3820,7 @@ class AppViewModel internal constructor(
 
     /** Plays [card] immediately from a context menu action, bypassing the detail sheet when possible. */
     fun playCardImmediately(card: MediaCard, list: List<MediaCard> = listOf(card), feedKey: String? = null) {
+        if (!touchRouting && card.hongguoUpcoming) return hongguoReservations.open(card)
         if (card.reservationOnly()) {
             showToast("这部短剧还未上线")
             return
@@ -3867,10 +3879,10 @@ class AppViewModel internal constructor(
         intent(UiIntent.OpenModePicker)
     }
 
-    /** Dismisses ContextMenuModal without emitting a conflicting focus restore before navigating away. */
+    /** Dismisses ContextMenuModal, or the reminder of a reserved drama, without emitting a conflicting focus restore before navigating away. */
     internal fun dismissContextMenuForAction() {
         val m = remote as? RemoteState.Modal ?: return
-        if (m.kind == ModalKind.CONTEXT_MENU) {
+        if (m.kind == ModalKind.CONTEXT_MENU || m.kind == ModalKind.HONGGUO_RELEASE) {
             remote = m.returnTo
         }
     }
@@ -4668,7 +4680,7 @@ class AppViewModel internal constructor(
 
     fun openCastModal() = openPlayerModal(ModalKind.CAST)
 
-    private fun openPlayerModal(kind: ModalKind) {
+    internal fun openPlayerModal(kind: ModalKind) {
         val st = remote
         if (st is RemoteState.ShortFeed && st.phase != ShortPhase.FEED_PLAYING) {
             intent(UiIntent.PickedFromList)
@@ -5318,6 +5330,7 @@ class AppViewModel internal constructor(
 
     /** Switches the active vertical drama player straight to a related version/season card (#399). */
     fun playRelatedCard(card: MediaCard) {
+        if (!touchRouting && card.hongguoUpcoming) return hongguoReservations.open(card)
         if (card.reservationOnly()) {
             showToast("这部短剧还未上线")
             return
@@ -6064,25 +6077,30 @@ class AppViewModel internal constructor(
         viewModelScope.launch {
             runCatching { c.deleteHongguoReservation(itemId = itemId, seriesId = card.id, online = online) }
                 .onSuccess {
-                    val key = feedKey(Mode.HONGGUO, "track")
-                    feeds[key]?.let { st ->
-                        val ready = st.load.valueOrNull
-                        if (ready != null && st.filter["track"] == "reservations") {
-                            feeds[key] = st.copy(
-                                load = Load.Ready(
-                                    ready.copy(
-                                        items = ready.items.filterNot {
-                                            it.id == card.id || it.hongguoSubscribeItemId == itemId
-                                        },
-                                    ),
-                                ),
-                            )
-                        }
-                    }
+                    hongguoReservations.forget(card)
+                    dropHongguoReservationCard(card)
                     showToast(if (online) "已从「已上线」移除「${card.title}」" else "已取消预约「${card.title}」")
                 }
                 .onFailure(::showError)
         }
+    }
+
+    /** Takes a cancelled reservation out of 我的预约 as shown. */
+    internal fun dropHongguoReservationCard(card: MediaCard) {
+        val key = feedKey(Mode.HONGGUO, "track")
+        val st = feeds[key]?.takeIf { it.filter["track"] == "reservations" } ?: return
+        val ready = st.load.valueOrNull ?: return
+        val items = ready.items.filterNot { it.id == card.id || it.hongguoSubscribeItemId == card.hongguoSubscribeItemId }
+        // The remote stood on the card that goes: it moves to the first one left (#1795).
+        val stoodOn = (focusedTarget as? FocusedTarget.Card)?.takeIf { it.feedKey == key }
+        if (!touchRouting && remote == RemoteState.BrowseContent && stoodOn != null && items.none { it.id == stoodOn.card.id }) {
+            restoreFocusKey = FOCUS_FIRST
+        }
+        feeds[key] = st.copy(load = Load.Ready(ready.copy(items = items)))
+    }
+
+    internal fun refreshHongguoReservationTab() {
+        if (feeds[feedKey(Mode.HONGGUO, "track")]?.filter?.get("track") == "reservations") refreshFeed(Mode.HONGGUO, "track")
     }
 
     /** Whether [list] is the 稍后观看 shelf of YouTube's 媒体库. */
@@ -6458,6 +6476,7 @@ class AppViewModel internal constructor(
             }
         }
         syncHongguoCloud(force = false)
+        hongguoReservations.checkWaiting()
     }
 
     // ---------------------------------------------------------------- settings & accounts
@@ -6804,7 +6823,7 @@ class AppViewModel internal constructor(
         else -> status
     }
 
-    private val RemoteState.holdsLogin: Boolean get() = this is RemoteState.Modal && (kind == ModalKind.LOGIN || returnTo.holdsLogin)
+    private fun RemoteState.holds(modal: ModalKind): Boolean = this is RemoteState.Modal && (kind == modal || returnTo.holds(modal))
 
     private fun endLogin() {
         loginJob?.cancel()
@@ -7528,6 +7547,9 @@ class AppViewModel internal constructor(
     }
 
     companion object {
+        /** The dialogs a card opens or that come up over one: closed, the focus is back on it. */
+        private val CARD_MODALS = setOf(ModalKind.CONTEXT_MENU, ModalKind.DYNAMIC_POST, ModalKind.HONGGUO_RESERVATION, ModalKind.HONGGUO_RELEASE)
+        internal const val RESERVATION_CHECK_EVERY_MS = 60 * 60_000L
         internal const val HONGGUO_CLOUD_SYNC_DEBOUNCE_MS = 45_000L
         internal const val HONGGUO_UPDATE_CHECK_DEBOUNCE_MS = 45_000L
         internal const val COMIC_PROMPT_POLL_MS = 600L

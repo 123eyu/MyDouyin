@@ -296,7 +296,12 @@ private fun androidx.compose.foundation.lazy.LazyListScope.detailBody(
     val unopened = det.routes.isEmpty() && det.sources.isNotEmpty()
     if (!unopened) item("actions") {
         DetailActions {
-            PillButton(
+            if (isTv && card.hongguoUpcoming) PillButton(
+                if (vm.hongguoReservations.waiting(card) != null) "已预约" else "预约上线提醒",
+                { vm.hongguoReservations.open(card) },
+                Modifier.focusRequester(play),
+                selected = true,
+            ) else PillButton(
                 when {
                     book && canResume -> "继续阅读 ${resumeEp.title}"
                     book -> "开始阅读"
@@ -368,6 +373,18 @@ private fun androidx.compose.foundation.lazy.LazyListScope.detailBody(
                     itemsIndexed(det.routes, key = { i, r -> "${r.id}:$i" }) { _, r ->
                         PillButton("${r.name.ifEmpty { r.id }} (${r.episodes.size})", { vm.selectRoute(r.id) }, selected = r.id == route?.id)
                     }
+                }
+            }
+        }
+    }
+    val upcomingSeasons = if (isTv) det.related.filter { it.hongguoUpcoming && it.seasonLabel.isNotEmpty() } else emptyList()
+    if (upcomingSeasons.isNotEmpty()) item("upcoming_seasons") {
+        Column {
+            SectionTitle("待上线")
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(4.dp), modifier = Modifier.focusRestorer()) {
+                itemsIndexed(upcomingSeasons, key = { i, c -> "${c.id}:$i" }) { _, c ->
+                    val booked = vm.hongguoReservations.waiting(c) != null
+                    PillButton("${c.seasonLabel} · ${if (booked) "已预约" else "预约上线提醒"}", { vm.hongguoReservations.open(c) }, selected = booked)
                 }
             }
         }
@@ -500,8 +517,8 @@ private fun androidx.compose.foundation.lazy.LazyListScope.detailBody(
                     itemsIndexed(det.related, key = { i, c -> "${c.source.id}:${c.id}:$i" }) { i, c ->
                         val key = "related/${c.id}/$i"
                         MediaCardView(
-                            c, if (c.aspect == Aspect.LANDSCAPE) Aspect.LANDSCAPE else Aspect.POSTER,
-                            onClick = { vm.openDetail(c) },
+                            vm.hongguoReservations.marked(c), if (c.aspect == Aspect.LANDSCAPE) Aspect.LANDSCAPE else Aspect.POSTER,
+                            onClick = { if (isTv && c.hongguoUpcoming) vm.hongguoReservations.open(c) else vm.openDetail(c) },
                             onLongClick = { vm.openCardMenu(c, key, det.related, null) },
                             onFocused = { vm.onCardFocused(c, key, det.related) },
                         )
