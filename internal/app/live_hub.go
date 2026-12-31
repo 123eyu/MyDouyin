@@ -425,6 +425,10 @@ type liveApp struct {
 	// Drag-to-partition state
 	drag liveChanDragTrack
 
+	// A room dropped on another pane, moved there as the next frame begins
+	moveCell *liveCell
+	moveTo   int
+
 	drawer liveDrawer // 快速换台 in 全屏 (live_hub_drawer.go)
 
 	// Live status polling
