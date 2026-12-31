@@ -235,12 +235,13 @@ class CoreClient(
     suspend fun shareDouyinVideo(request: DouyinShareRequest): DouyinShareResult =
         post(v1("douyin", "share"), request)
 
+    /** 红果's 追剧 is asked for with a drama's seasons folded into one card, as on iOS (#1920). */
     suspend fun feed(mode: Mode, channel: String, cursor: String = "", filter: Map<String, String> = emptyMap()): FeedPage =
         get(
             v1("modes", mode.id, "feed")
                 .addQueryParameter("channel", channel)
                 .addQueryParameter("cursor", cursor)
-                .addQueryParameter("filter", encodeFilter(filter)),
+                .addQueryParameter("filter", encodeFilter(if (mode == Mode.HONGGUO && channel == "track") filter + ("fold" to "1") else filter)),
         )
 
     suspend fun detail(card: MediaCard, refresh: Boolean = false): Detail =

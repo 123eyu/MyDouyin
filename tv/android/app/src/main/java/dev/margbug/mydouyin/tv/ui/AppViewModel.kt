@@ -43,6 +43,7 @@ import dev.margbug.mydouyin.tv.core.CompanionPeer
 import dev.margbug.mydouyin.tv.core.CompanionStatus
 import dev.margbug.mydouyin.tv.core.CoreClient
 import dev.margbug.mydouyin.tv.core.relatedSearches
+import dev.margbug.mydouyin.tv.core.seasonIds
 import dev.margbug.mydouyin.tv.core.runningAbi
 import dev.margbug.mydouyin.tv.core.CoreEvent
 import dev.margbug.mydouyin.tv.core.CoreException
@@ -3259,7 +3260,7 @@ class AppViewModel internal constructor(
 
     /**
      * Collects (追剧, 书架, 收藏) or un-collects [card] in its platform account (iOS `setCollectedRemotely`):
-     * the mark flips at once and flips back when the core refuses.
+     * the mark flips at once and flips back when the core refuses. A 追剧 card gives up every season it folds (#1920).
      */
     internal fun toggleCollectCard(card: MediaCard) {
         if (card.isFolder) return showToast("文件夹不能收藏，打开后收藏里面的影片")
@@ -3268,7 +3269,8 @@ class AppViewModel internal constructor(
         val wanted = collectedCards[key] != true
         collectedCards[key] = wanted
         viewModelScope.launch {
-            runCatching { c.interact(InteractRequest(card.source, card.id, InteractAction.COLLECT, wanted, card.creatorAuthorId)) }
+            val ids = if (wanted) listOf(card.id) else card.seasonIds
+            runCatching { ids.map { c.interact(InteractRequest(card.source, it, InteractAction.COLLECT, wanted, card.creatorAuthorId)) }.last() }
                 .onSuccess { a ->
                     collectedCards[key] = a.collected
                     if (card.source == Mode.RENREN) refreshFeed(Mode.RENREN, "mine")
@@ -6216,11 +6218,11 @@ class AppViewModel internal constructor(
         viewModelScope.launch {
             val deleted = mutableListOf<MediaCard>()
             val failure = cards.firstNotNullOfOrNull { card ->
-                runCatching { c.deleteHistory(card.source, card.id) }
+                runCatching { card.seasonIds.forEach { c.deleteHistory(card.source, it) } }
                     .onSuccess { deleted += card }
                     .exceptionOrNull()
             }
-            val gone = deleted.mapTo(HashSet(), ::historyPickKey)
+            val gone = deleted.flatMapTo(HashSet()) { card -> card.seasonIds.map { historyPickKey(card.copy(id = it)) } }
             if (gone.isNotEmpty()) {
                 historyJob?.cancel()
                 filteredHistoryJob?.cancel()
