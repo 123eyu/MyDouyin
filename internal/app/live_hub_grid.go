@@ -2591,7 +2591,9 @@ func (a *app) liveCellStage(c *ui.Context, l *liveApp, cell *liveCell, paneKey s
 		// Top-left LIVE status & category overlay pill: a paused or
 		// offline one stays, LIVE goes with the bar.
 		badgeTop, badgeLeft := onOff(headShown, float32(46), 8), float32(8)
-		if lw != nil && !headShown {
+		if lw != nil && headShown {
+			badgeTop = liveWindowBarH + 4
+		} else if lw != nil {
 			badgeLeft += c.TitleBar().Left // macOS keeps its window buttons there
 		}
 		badge := ui.Row(c.Key(paneKey + "-badge")).Absolute().Top(badgeTop).Left(badgeLeft).Gap(6).AlignItems(ui.Center).ZIndex(1)
