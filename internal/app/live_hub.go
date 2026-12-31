@@ -135,7 +135,7 @@ var livePlatforms = []livepkg.Platform{
 	livepkg.PlatformPandaTV,
 }
 
-var liveAccountPlatforms = append(slices.Clone(livePlatforms[:4]), livepkg.PlatformYouTube, livepkg.PlatformTwitch, livepkg.PlatformSOOP)
+var liveAccountPlatforms = append(slices.Clone(livePlatforms[:4]), livepkg.PlatformYouTube, livepkg.PlatformTwitch, livepkg.PlatformSOOP, livepkg.PlatformPandaTV)
 
 func liveHasAccount(p livepkg.Platform) bool {
 	return slices.Contains(liveAccountPlatforms, p)
@@ -589,7 +589,7 @@ func (l *liveApp) reloadDiskCookies(a *app) {
 		}
 	}
 	overseas := make(map[livepkg.Platform][]dy.Cookie)
-	for _, p := range []livepkg.Platform{livepkg.PlatformTwitch, livepkg.PlatformSOOP} {
+	for _, p := range []livepkg.Platform{livepkg.PlatformTwitch, livepkg.PlatformSOOP, livepkg.PlatformPandaTV} {
 		if b, err := securestore.ReadFile(a.liveCookiePath(p)); err == nil {
 			overseas[p] = parseLiveCookieListBytes(b, "")
 		}
@@ -652,7 +652,7 @@ func (a *app) livePlatformLoggedIn(l *liveApp, p livepkg.Platform) bool {
 		l.cookieMu.RLock()
 		defer l.cookieMu.RUnlock()
 		return l.douyuLoggedIn
-	case livepkg.PlatformTwitch, livepkg.PlatformSOOP:
+	case livepkg.PlatformTwitch, livepkg.PlatformSOOP, livepkg.PlatformPandaTV:
 		return l.overseasCredential(p) != ""
 	default:
 		return false
@@ -714,6 +714,7 @@ func (a *app) ensureLive() *liveApp {
 		cfg.DouyuCookies = l.douyuCookies
 		cfg.TwitchToken = func() string { return l.overseasCredential(livepkg.PlatformTwitch) }
 		cfg.SOOPCookies = func() string { return l.overseasCredential(livepkg.PlatformSOOP) }
+		cfg.PandaTVCookies = func() string { return l.overseasCredential(livepkg.PlatformPandaTV) }
 		cfg.DouyuCookiesUpdated = a.liveMergeDouyuCookies
 		cfg.DouyuCookiesUpdatedAt = l.douyuCookiesUpdatedAt
 		cfg.Bili = a.ensureBili().svc
@@ -1157,7 +1158,7 @@ func (l *liveApp) service() liveService {
 
 func (a *app) liveHasFollowAccount(l *liveApp) bool {
 	return slices.ContainsFunc(liveAccountPlatforms, func(p livepkg.Platform) bool {
-		return !livepkg.Overseas(p) && a.livePlatformLoggedIn(l, p)
+		return (!livepkg.Overseas(p) || p == livepkg.PlatformPandaTV) && a.livePlatformLoggedIn(l, p)
 	})
 }
 

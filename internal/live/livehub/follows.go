@@ -20,17 +20,20 @@ const biliFollowPages = 10
 // (a proxy refusing the connection, an expired login) keeps the others'.
 // The answers come in the order of the platforms asked.
 func (h *Hub) AccountFollows(ctx context.Context) []live.AccountFollows {
-	asks := []struct {
+	type source struct {
 		platform live.Platform
 		ask      func(context.Context) live.AccountFollows
-	}{
+	}
+	asks := []source{
 		{live.PlatformHuya, h.huyaFollows},
 		{live.PlatformDouyu, h.douyuFollows},
 		{live.PlatformBili, h.biliFollows},
 		{live.PlatformDouyin, h.douyinFollows},
 	}
-	// Only explicitly registered desktop platforms can extend account sync.
-	// The default TV/IPTV hub keeps its original four platform answers.
+	if h.pandatv != nil && h.pandatv.Cookies != nil && h.pandatv.Cookies() != "" {
+		asks = append(asks, source{live.PlatformPandaTV, h.pandatv.AccountFollows})
+	}
+	// Desktop-only providers opt into account sync when registered.
 	var desktop []live.Platform
 	for platform := range h.providers {
 		if live.IsDesktopOnly(platform) {
@@ -42,10 +45,7 @@ func (h *Hub) AccountFollows(ctx context.Context) []live.AccountFollows {
 		if provider, ok := h.providers[platform].(interface {
 			AccountFollows(context.Context) live.AccountFollows
 		}); ok {
-			asks = append(asks, struct {
-				platform live.Platform
-				ask      func(context.Context) live.AccountFollows
-			}{platform, provider.AccountFollows})
+			asks = append(asks, source{platform, provider.AccountFollows})
 		}
 	}
 	out := make([]live.AccountFollows, len(asks))

@@ -158,6 +158,7 @@ func newLiveMode(e *env) (adapter, error) {
 		DouyuCookies:          func() string { return liveCredential(e.profileDir, live.PlatformDouyu) },
 		TwitchToken:           func() string { return liveCredential(e.profileDir, live.PlatformTwitch) },
 		SOOPCookies:           func() string { return liveCredential(e.profileDir, live.PlatformSOOP) },
+		PandaTVCookies:        func() string { return liveCredential(e.profileDir, live.PlatformPandaTV) },
 		DouyuCookiesUpdated:   func(cs []*http.Cookie) { mergeLiveCookieFile(douyuCookiePath, cs, ".douyu.com") },
 		DouyuCookiesUpdatedAt: func() time.Time { return liveCookieFileModTime(douyuCookiePath) },
 		Bili:                  biliSvc,
@@ -1585,7 +1586,7 @@ func (m *liveMode) Image(ctx context.Context, rawURL string) ([]byte, string, bo
 	return data, resp.Header.Get("Content-Type"), true, nil
 }
 
-var liveCookiePlatforms = []live.Platform{live.PlatformHuya, live.PlatformDouyu, live.PlatformTwitch, live.PlatformSOOP}
+var liveCookiePlatforms = []live.Platform{live.PlatformHuya, live.PlatformDouyu, live.PlatformTwitch, live.PlatformSOOP, live.PlatformPandaTV}
 
 func (m *liveMode) Auth(context.Context) AuthState {
 	var parts []string
@@ -1602,13 +1603,18 @@ func (m *liveMode) Auth(context.Context) AuthState {
 	}
 }
 
-func (m *liveMode) ImportAuth(_ context.Context, raw []byte) (AuthState, error) {
+func (m *liveMode) ImportAuth(ctx context.Context, raw []byte) (AuthState, error) {
 	platform, header, normalized, err := parseLiveAuthImport(raw)
 	if err != nil {
 		return AuthState{}, err
 	}
 	if header == "" {
 		return AuthState{}, errBadRequest("未解析到有效的直播登录 Cookie")
+	}
+	if platform == live.PlatformPandaTV {
+		if err := m.hub.PandaTV().VerifyLogin(ctx, header); err != nil {
+			return AuthState{}, errBadRequest(err.Error())
+		}
 	}
 	fileName := string(platform) + "-cookies.json"
 	if err := writeFileAtomic(filepath.Join(m.e.profileDir, fileName), normalized); err != nil {
@@ -1715,6 +1721,8 @@ func parseLiveAuthImport(raw []byte) (live.Platform, string, []byte, error) {
 			explicit = live.PlatformDouyu
 		case "twitch":
 			explicit = live.PlatformTwitch
+		case "pandatv":
+			explicit = live.PlatformPandaTV
 		case "soop":
 			explicit = live.PlatformSOOP
 		}
@@ -1735,7 +1743,7 @@ func parseLiveAuthImport(raw []byte) (live.Platform, string, []byte, error) {
 		p = inferred
 	}
 	if !slices.Contains(liveCookiePlatforms, p) {
-		return "", "", nil, errBadRequest("请导入虎牙、斗鱼、Twitch 或 SOOP 登录 Cookie")
+		return "", "", nil, errBadRequest("请导入虎牙、斗鱼、Twitch、SOOP 或 PandaTV 登录 Cookie")
 	}
 	if live.Overseas(p) {
 		cs, hdr = livehub.OverseasLogin(p, cs)
@@ -1800,6 +1808,8 @@ func parseLiveCookiePayload(raw []byte) (live.Platform, string, []dy.Cookie, err
 		switch {
 		case platform == "" && name == "auth-token":
 			platform = live.PlatformTwitch
+		case platform == "" && name == "sessKey":
+			platform = live.PlatformPandaTV
 		case platform == "" && name == "AuthTicket":
 			platform = live.PlatformSOOP
 		case strings.Contains(dom, "huya.com"), lname == "yyuid", lname == "udb_biztoken", lname == "udb_passdata":
