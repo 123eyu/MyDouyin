@@ -1433,6 +1433,7 @@ internal fun ComicWebViewDialog(
     var pageError by remember(src.key, startUrl) { mutableStateOf("") }
     var webViewUnavailable by remember(src.key, startUrl) { mutableStateOf(false) }
     var webViewRef by remember(src.key, startUrl) { mutableStateOf<WebView?>(null) }
+    val remote = remember(src.key, startUrl) { WebDialogRemote() }
 
     fun importAndFinish() {
         val cookieManager = runCatching { CookieManager.getInstance() }.getOrNull()
@@ -1468,7 +1469,7 @@ internal fun ComicWebViewDialog(
                 .border(1.dp, borderColor, RoundedCornerShape(18.dp))
                 .padding(14.dp)
                 .onPreviewKeyEvent {
-                    if (it.key != Key.Back && it.key != Key.Escape) return@onPreviewKeyEvent false
+                    if (isTv || it.key != Key.Back && it.key != Key.Escape) return@onPreviewKeyEvent false
                     if (it.type == KeyEventType.KeyUp) onDismiss()
                     true
                 },
@@ -1511,8 +1512,7 @@ internal fun ComicWebViewDialog(
                     }
                 }
                 if (isTv) {
-                    PillButton("导入 Cookie 并完成", ::importAndFinish, selected = true)
-                    PillButton("关闭", onDismiss)
+                    WebDialogHint(remote)
                 } else {
                     PhonePrimaryButton(label = "导入 Cookie 并完成", onClick = ::importAndFinish, height = 34.dp)
                     PhoneSecondaryButton(label = "关闭", onClick = onDismiss, height = 34.dp)
@@ -1551,6 +1551,7 @@ internal fun ComicWebViewDialog(
                         }
                         view?.apply {
                             webViewRef = this
+                            remote.page = this
                             layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
                             configureReverseWebView(this)
                             userAgent = settings.userAgentString.orEmpty()
@@ -1623,6 +1624,10 @@ internal fun ComicWebViewDialog(
                 } else {
                     PhoneText(pageError, style = PhoneTypography.meta, color = tokens.danger)
                 }
+            }
+            if (isTv) WebDialogActions(remote, busy = false, progress = "") {
+                PillButton("关闭", onDismiss)
+                PillButton("导入 Cookie 并完成", ::importAndFinish, Modifier.firstAction(), selected = true)
             }
         }
     }
