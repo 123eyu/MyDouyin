@@ -213,14 +213,13 @@ func (a *app) liveAnyWindowAway() bool {
 }
 
 func (a *app) liveAnyWindowPlaybackActive() bool {
-	for _, lw := range a.liveWindows() {
-		cell := lw.cell
-		retrying := cell.autoReconnects > 0 && cell.autoReconnects < liveMaxReconnects && cell.state != livepkg.StateOffline
-		if !cell.paused && (cell.pl.vp != nil || cell.loading || retrying) {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(a.liveWindows(), func(lw *liveWindow) bool { return lw.cell.playbackActive() })
+}
+
+// playbackActive reports whether cell plays, or is about to.
+func (cell *liveCell) playbackActive() bool {
+	retrying := cell.autoReconnects > 0 && cell.autoReconnects < liveMaxReconnects && cell.state != livepkg.StateOffline
+	return !cell.paused && (cell.pl.vp != nil || cell.loading || retrying)
 }
 
 func (a *app) liveFollowWindows(follow func(videoPlayer)) {
