@@ -1398,8 +1398,9 @@ func (a *app) pluginCatalogView(c *ui.Context, p *pluginApp) {
 						o := opt
 						if a.pluginPill(c, fmt.Sprintf("%s-fopt:%s:%s", barPrefix, group.Key, o.Value), o.Label, curVal == o.Value) && curVal != o.Value {
 							p.catFilters[group.Key] = o.Value
-							if p.id == "webdav" && group.Key == "sort" {
-								// The plugin saves the order for next launch. Channels are cached for this session.
+							if group.Key == "sort" {
+								// Remember the channel's sort order for this session; library plugins
+								// that persist sort order also sync home shelves on next visit.
 								if p.catalogSort == nil {
 									p.catalogSort = make(map[string]string)
 								}

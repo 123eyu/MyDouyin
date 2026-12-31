@@ -222,7 +222,7 @@ type nativeAudioSelector interface {
 // The player item owns these options. Refresh them when switching file versions.
 func (pl *pluginPlayer) initNativeAudio(p *pluginApp) {
 	pl.nativeAudio = nil
-	if p == nil || p.id != "webdav" || pl.isLive() || len(pl.stream.AudioTracks) != 0 {
+	if p == nil || pl.isLive() || len(pl.stream.AudioTracks) != 0 {
 		return
 	}
 	pl.audioTracks, pl.activeAudioID = nil, ""
