@@ -141,6 +141,9 @@ func (f *appFeed) videos(items []omodel.Aweme) []Video {
 	ctx, cancel := context.WithTimeout(context.Background(), appRoomWait)
 	defer cancel()
 	var wg sync.WaitGroup
+	if f.room == nil {
+		return vs
+	}
 	for _, v := range vs {
 		if v.Live == nil || v.Live.WebRID != "" || v.Live.RoomID == "" {
 			continue
@@ -149,6 +152,9 @@ func (f *appFeed) videos(items []omodel.Aweme) []Video {
 			r, err := f.room(ctx, v.Live.RoomID, v.AuthorID)
 			if err != nil {
 				log.Printf("dy: web_rid of live room %s: %v", v.Live.RoomID, err)
+				return
+			}
+			if r.Live == nil {
 				return
 			}
 			v.Live.WebRID, v.Live.OwnerID = r.Live.WebRID, cmp.Or(v.Live.OwnerID, r.Live.OwnerID)
