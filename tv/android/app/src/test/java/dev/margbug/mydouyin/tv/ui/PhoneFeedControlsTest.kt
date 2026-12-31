@@ -61,6 +61,7 @@ class PhoneFeedControlsTest {
     private val drama = MediaCard(Mode.HONGGUO, "1001", "短剧甲", isVertical = true, totalEpisodes = 2)
     private val clip = MediaCard(Mode.DOUYIN, "d0", "抖音短片", author = "作者0", isVertical = true, durationSec = 60)
     private var signedIn = false
+    private var douyinFeed = listOf(clip)
 
     @Before fun start() {
         core.start()
@@ -69,13 +70,14 @@ class PhoneFeedControlsTest {
                 "/api/v1/modes/hongguo/channels" -> PhoneTestCore.json("""{"channels":[{"id":"recommend","title":"刷剧","kind":"short_feed"}]}""")
                 "/api/v1/modes/hongguo/feed" -> PhoneTestCore.json(CoreJson.encodeToString(FeedPage(items = listOf(drama))))
                 "/api/v1/modes/douyin/channels" -> PhoneTestCore.json("""{"channels":[{"id":"recommend","title":"推荐","kind":"short_feed"}]}""")
-                "/api/v1/modes/douyin/feed" -> PhoneTestCore.json(CoreJson.encodeToString(FeedPage(items = listOf(clip))))
+                "/api/v1/modes/douyin/feed" -> PhoneTestCore.json(CoreJson.encodeToString(FeedPage(items = douyinFeed)))
                 "/api/v1/play" -> {
                     val r = CoreJson.decodeFromString<PlayRequest>(body)
                     if (r.source == Mode.DOUYIN) {
+                        val played = douyinFeed.first { it.id == r.id }
                         // As core's douyinActions: only a signed-in account can like.
                         return@route PhoneTestCore.json(CoreJson.encodeToString(PlaySession(
-                            "s-${r.id}", Mode.DOUYIN, r.id, title = clip.title, streamUrl = core.server.url("/video.mp4").toString(),
+                            "s-${r.id}", Mode.DOUYIN, r.id, title = played.title, author = played.author, streamUrl = core.server.url("/video.mp4").toString(),
                             isVertical = true, durationSec = 60, actions = PlayActions(canLike = signedIn, canCollect = signedIn),
                         )))
                     }
@@ -222,6 +224,42 @@ class PhoneFeedControlsTest {
         playing(vm, false)
         advance(CONTROLS_HIDE_AFTER_MS + 200)
         assertTrue("paused, they stay", authorShown())
+    }
+
+    private fun tapStage() {
+        compose.onRoot().performTouchInput { click(center) }
+        advance(400)
+    }
+
+    private fun swipeTo(vm: AppViewModel, card: MediaCard) {
+        compose.onRoot().performTouchInput { swipeUp() }
+        core.await { vm.playback.session?.id == card.id }
+        compose.runMain { vm.playback.onFirstFrameRendered() }
+        playing(vm, true)
+        advance(600)
+    }
+
+    // ------------------------------------------------------------------ 暂停图标 (#1933)
+
+    private fun pauseGlyphShown() = compose.onAllNodesWithContentDescription("已暂停").fetchSemanticsNodes().isNotEmpty()
+
+    @Test fun everyVideoOfTheFeedShowsThePauseGlyphNotOnlyTheFirst() {
+        signedIn = true
+        val second = clip.copy(id = "d1", title = "第二条", author = "作者1")
+        douyinFeed = listOf(clip, second)
+        val vm = bingeFeed(clip)
+        tapStage()
+        playing(vm, false)
+        advance(100)
+        assertTrue("paused, the first video shows it", pauseGlyphShown())
+
+        swipeTo(vm, second)
+        assertTrue("the next video plays, without it", !pauseGlyphShown())
+        tapStage()
+        playing(vm, false)
+        advance(100)
+        compose.saveUiCapture("1933-second-video-paused")
+        assertTrue("paused, the second video shows it too", pauseGlyphShown())
     }
 
     // ------------------------------------------------------------------ 进度条抬高 (#1124)
