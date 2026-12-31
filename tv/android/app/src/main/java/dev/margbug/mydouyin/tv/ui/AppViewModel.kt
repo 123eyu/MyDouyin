@@ -2604,6 +2604,10 @@ class AppViewModel internal constructor(
         val ch = channelId ?: return
         val old = feeds[feedKey(mode, ch)]?.filter ?: emptyMap()
         val next = when {
+            mode == Mode.LIVE && key.startsWith("area") -> {
+                val depth = key.removePrefix("area").toIntOrNull() ?: return
+                old.filterKeys { (it.removePrefix("area").toIntOrNull() ?: -1) < depth } + (key to value)
+            }
             isComicMode(mode) -> nextComicFilter(old, key, value)
             mode == Mode.BILI && ch == "pgc" && key == "type" && value != (old[key] ?: "1") -> {
                 // Each category advertises different years, regions, styles and sort IDs.

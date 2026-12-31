@@ -254,7 +254,7 @@ private fun FeedPane(vm: AppViewModel, tab: ChannelTab) {
             ShelvesFeed(vm, key, tab.id, page, state, filtersExpanded, loading = load !is Load.Ready) { filtersExpanded = !filtersExpanded }
         load is Load.Failed -> {
             val prevFilters = state.previous?.filters.orEmpty()
-            if (vm.isComicMode(vm.mode) && prevFilters.isNotEmpty()) {
+            if ((vm.mode == Mode.LIVE || vm.isComicMode(vm.mode)) && prevFilters.isNotEmpty()) {
                 Column(Modifier.fillMaxSize()) {
                     GridFilters(prevFilters, state.filter, filtersExpanded, { filtersExpanded = !filtersExpanded }, onSelect = vm::setFilter)
                     Box(Modifier.weight(1f).fillMaxSize()) { ErrorPane(vm, load.error) { vm.reloadFeed() } }
@@ -603,7 +603,7 @@ private fun GridFeed(
             }
         }
         if (!isTv || state.hongguoThemes == null) {
-            GridFilters(page.filters, state.filter, filtersExpanded, toggleFilters, sideBySide = shortLandscape, onSelect = vm::setFilter)
+            GridFilters(page.filters, state.filter, filtersExpanded, toggleFilters, sideBySide = shortLandscape, allRows = mode == Mode.LIVE, onSelect = vm::setFilter)
         }
         if (mode == Mode.HONGGUO && tab.id == "track" && state.filter["track"] == "reservations" && items.isNotEmpty()) {
             Text(
@@ -759,7 +759,11 @@ internal fun gridEmptyState(
     }
     if (mode == Mode.LIVE) {
         return GridEmptyState(
-            if (tabId.startsWith("rec_")) "暂时没有热门直播" else "还没有开播的关注主播\n可以去「虎牙热门」「Twitch热门」「Kick热门」「SOOP热门」「PandaTV热门」等频道逛逛，或搜索主播名、直播间链接来关注",
+            when {
+                tabId.startsWith("rec_") -> if (filter["area0"].isNullOrEmpty()) "暂时没有热门直播" else "这个分类暂时没有直播"
+                filter["follow"]?.let { it != "live" } == true -> "这里还没有关注的主播"
+                else -> "还没有开播的关注主播\n可以去虎牙、斗鱼、B站等平台逛逛，或搜索主播名、直播间链接来关注"
+            },
         )
     }
     if (mode == Mode.BILI && tabId == "mine" && filter["tab"] == "collections") {
