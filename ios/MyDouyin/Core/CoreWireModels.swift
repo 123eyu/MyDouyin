@@ -717,6 +717,30 @@ struct CorePlaySession: Codable, Sendable, Hashable {
     /// A 图文 post's pictures; `streamUrl` is the music under them.
     @Lenient var photos: [CoreSessionPhoto] = []
     @Lenient var skipSegments: [CoreSkipSegment] = []
+    /// Who is on mic in the live room, read again as it plays (`CoreLiveGuest`); "" where the platform does not tell (#1973).
+    @Lenient var liveGuestsEndpoint: String = ""
+}
+
+/// Someone on mic in a live room besides its host: `id` is the live card of their own room, "" when they are not on air,
+/// and `seat` where the picture shows them, nil where the stream does not tell.
+struct CoreLiveGuest: Codable, Sendable, Hashable {
+    @Lenient var id: String = ""
+    @Lenient var name: String = ""
+    @Lenient var authorId: String = ""
+    @Lenient var avatar: String = ""
+    var seat: CoreLiveSeat? = nil
+}
+
+/// A part of a live picture, in parts of its width and height.
+struct CoreLiveSeat: Codable, Sendable, Hashable {
+    @Lenient var x: Double = 0
+    @Lenient var y: Double = 0
+    @Lenient var w: Double = 0
+    @Lenient var h: Double = 0
+}
+
+struct CoreLiveGuestsResponse: Codable, Sendable, Hashable {
+    @Lenient var guests: [CoreLiveGuest] = []
 }
 
 /// A stretch the SponsorBlock community marked, `category` its type; 空降助手 skips those whose `action` is "skip" (#1716).

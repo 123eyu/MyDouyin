@@ -351,6 +351,12 @@ final class CoreClient: Sendable {
         return page.items
     }
 
+    /// Who is on mic in a live room, from its session's `liveGuestsEndpoint` (#1973).
+    func liveGuests(endpoint: String) async throws -> [CoreLiveGuest] {
+        let page: CoreLiveGuestsResponse = try decode(try await execute(request(try resolve(endpoint), method: "GET")))
+        return page.guests
+    }
+
     func subtitleText(url: String) async throws -> String {
         let data = try await execute(request(try resolve(url), method: "GET"))
         return String(decoding: data, as: UTF8.self)

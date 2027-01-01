@@ -1069,7 +1069,8 @@ final class CoreMediaRepository: AsyncMediaRepository {
             nextCard: wire.nextCard.map(card),
             photoURLs: wire.photos.compactMap { client.tokenizedURL($0.url) },
             skipSegments: wire.skipSegments,
-            webURL: wire.webUrl, streamHost: wire.streamHost, streamProtocol: wire.streamProtocol
+            webURL: wire.webUrl, streamHost: wire.streamHost, streamProtocol: wire.streamProtocol,
+            liveGuestsEndpoint: wire.liveGuestsEndpoint
         )
     }
 

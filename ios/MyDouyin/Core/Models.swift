@@ -833,6 +833,8 @@ struct PlaySessionData: Hashable, Sendable {
     var webURL = ""
     var streamHost = ""
     var streamProtocol = ""
+    /// Where who is on mic in the live room comes from (#1973), "" where the platform does not tell.
+    var liveGuestsEndpoint = ""
 }
 
 struct CompanionStatusSnapshot: Hashable, Sendable {
