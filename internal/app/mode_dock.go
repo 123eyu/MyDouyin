@@ -80,7 +80,7 @@ func liveDockSpecs() []dockSpec {
 		{id: "history", icon: iconHistory, label: "历史记录", isPage: true, root: liveDockHistory},
 	}
 	for _, p := range liveFilterPlatforms {
-		specs = append(specs, dockSpec{id: livePlatformDockID(p), label: livePlatformLabel(p)})
+		specs = append(specs, dockSpec{id: livePlatformDockID(p), label: livePlatformLabel(p), note: livePlatformOffNote})
 	}
 	return specs
 }
@@ -336,8 +336,7 @@ func (a *app) leaveHiddenDock(m appMode, id string) {
 		return
 	}
 	if m == modeLive && !sp.isPage {
-		a.livePlatformPicked(a.ml, "")
-		return
+		return // liveSyncPlatforms leaves it with the next frame
 	}
 	shown := m == a.mode || a.split.on && m == a.split.side
 	if m == modeHongguo && a.hg.top() != nil && !(shown && a.hg.root == hgRootFeed) {

@@ -1810,6 +1810,7 @@ func (a *app) liveTopRight(c *ui.Context) {
 
 func (a *app) liveView(c *ui.Context) {
 	l := a.ensureLive()
+	a.liveSyncPlatforms(l)
 	a.liveEnsureActiveLoaded()
 
 	// Begin/end each cell's independent nativeSurface for this frame.
