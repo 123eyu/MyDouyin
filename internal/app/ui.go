@@ -3946,9 +3946,12 @@ func (a *app) pipView(c *ui.Context) {
 			}
 		case bp != nil:
 			paused, title = bp.paused, biliPipTitle(bp)
+			a.videoRotation.show(bp.rotationTarget(), bp.pl.vp) // the minimized window builds no frame to
+			a.pipVideo.rotation = &a.videoRotation
 			if bp.pl.vp != nil {
 				a.pipVideo.video(c, bp.pl.vp, false, ui.Element{}, 0).Fill().Fit(ui.Contain)
-				a.fitPip(bp.pl.vp.Size())
+				w, h := bp.pl.vp.Size()
+				a.fitPip(rotatedVideoSize(w, h, a.videoRotation.turns))
 			}
 			if !videoPictureReady(bp.pl.vp) { // the next part or episode loading, not nothing to play
 				a.biliPipWaiting(c, bp.video.Cover, onOff(bp.errMsg == "", "正在解析 B 站播放流…", "视频暂时无法播放"))
@@ -4099,17 +4102,22 @@ func (a *app) pipView(c *ui.Context) {
 		} else {
 			*speedOpen = false
 		}
+		qualityOpen := ui.Local(box, "pip-quality-open", func() bool { return false })
+		if bp == nil {
+			*qualityOpen = false
+		}
+		menuOpen := *speedOpen || *qualityOpen
 		picture := ui.Box(c.Key("pip-picture")).Absolute().Top(0).Left(0).Right(0).Bottom(0).HandleInput(func(ev ui.InputEvent) bool {
 			return a.pipPictureInput(ev, toggle, startPipSystemDrag)
 		})
-		if a.pipThrough.on || !box.Hovered() && !paused && !*speedOpen {
+		if a.pipThrough.on || !box.Hovered() && !paused && !menuOpen {
 			return
 		}
 		// 抖音's picture is left alone while the pointer is on its upper half, above
 		// the bar where that reaches higher (#1848).
 		bar := ui.Local(box, "pip-bar", func() ui.Handle { return ui.Handle{} })
 		h := box.Bounds().H
-		if _, y, over := box.PointerPosition(); over && a.isShortVideo() && !paused && !*speedOpen && !a.dragging && y < min(h/2, h-bar.Bounds(c).H) {
+		if _, y, over := box.PointerPosition(); over && a.isShortVideo() && !paused && !menuOpen && !a.dragging && y < min(h/2, h-bar.Bounds(c).H) {
 			picture.Cursor(ui.CursorNone)
 			return
 		}
@@ -4117,7 +4125,11 @@ func (a *app) pipView(c *ui.Context) {
 			if progress != nil {
 				progress()
 			}
-			ui.Row(c).Wrap().Padding(2, 6).GapX(4).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
+			// B 站's bar, with two controls more, closes up in a narrow 小窗: two
+			// rows at 240 px, where the picture is 135 high (#1981).
+			tight := bp != nil && box.Bounds().W < 280
+			gap := onOff(tight, float32(0), 4)
+			ui.Row(c).Wrap().Padding(2, onOff(tight, float32(2), 6)).GapX(gap).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
 				stepButton := func(key string, icon *ui.SVG, label string, can bool, d int) {
 					b := iconButton(c.Key(key), icon, 15, onOff(can, white, vid.faint), label)
 					if !can {
@@ -4137,11 +4149,17 @@ func (a *app) pipView(c *ui.Context) {
 				if step != nil {
 					stepButton("pip-next", iconNext, nextLabel, canNext, 1)
 				}
-				ui.Text(c, rawStr(tl(title)+remark)).FontSize(12).TextColor(ui.RGBA(255, 255, 255, 0.85)).SingleLine().Basis(0).Grow(1).MinWidth(0)
+				if !tight {
+					ui.Text(c, rawStr(tl(title)+remark)).FontSize(12).TextColor(ui.RGBA(255, 255, 255, 0.85)).SingleLine().Basis(0).Grow(1).MinWidth(0)
+				}
 				if canSpeed {
 					a.pipSpeedButton(c, bp, speedOpen)
 				}
-				ui.Row(c).Wrap().GapX(4).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
+				if bp != nil {
+					a.pipQualityButton(c, bp, qualityOpen)
+					a.videoRotation.button(c, rotateBarButton{key: "pip-rotate"}, true)
+				}
+				ui.Row(c).Wrap().GapX(gap).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
 					a.pipShapeButton(c)
 					pipPinLabel := onOff(a.pipPinned(), "取消置顶", "窗口置顶")
 					pin := iconButton(c.Key("pip-pin"), onOff(a.pipPinned(), iconPinFilled, iconPin), 16, onOff(a.pipPinned(), vid.accent, white), pipPinLabel).
@@ -4287,6 +4305,34 @@ func (a *app) pipSpeedButton(c *ui.Context, bp *biliPlayer, open *bool) {
 					a.biliSetSpeedFor(bp, rate)
 				} else {
 					a.setSpeed(a.mode, rate)
+				}
+				a.redraw()
+			}
+		})
+	})
+}
+
+// pipQualityButton is B 站's 清晰度 in 小窗's bar (#1981). What a pick has to
+// say goes over 小窗: the main window, which has the toasts, is minimized.
+func (a *app) pipQualityButton(c *ui.Context, bp *biliPlayer, open *bool) {
+	label := bp.qualityLabel()
+	b := pipChip(c.Key("pip-quality"), label, "清晰度："+label, "清晰度")
+	w, _ := c.Size()
+	opts := bp.qualityOptions()
+	const rowH = 28
+	// As many as fit between 小窗's top and the button, the rest to scroll to.
+	listH := min(float32(len(opts))*rowH, max(rowH*2, b.Bounds().Y-26))
+	a.pickerMenu(c, "pip-quality-menu", b, open, min(200, w-12), func() {
+		ui.Scroll(c.Key("pip-quality-list")).Height(listH).Children(func() {
+			for _, opt := range opts {
+				if !choice(c, biliQualityText(opt), opt.QN == bp.pb.Quality).Height(rowH).PaddingX(4).Shrink(0).Clicked() {
+					continue
+				}
+				*open = false
+				a.toast = ""
+				a.biliPickQualityFor(bp, opt)
+				if a.toast != "" {
+					*a.pipIndicator() = indicator{label: a.toast, fresh: true}
 				}
 				a.redraw()
 			}
