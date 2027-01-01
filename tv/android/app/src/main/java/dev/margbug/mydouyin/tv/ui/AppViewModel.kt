@@ -2635,6 +2635,7 @@ class AppViewModel internal constructor(
                 old.filterKeys { (it.removePrefix("area").toIntOrNull() ?: -1) < depth } + (key to value)
             }
             isComicMode(mode) -> nextComicFilter(old, key, value)
+            mode == Mode.TVBOX && key == "site" -> mapOf(key to value) // another site has its own categories (#1988)
             mode == Mode.BILI && ch == "pgc" && key == "type" && value != (old[key] ?: "1") -> {
                 // Each category advertises different years, regions, styles and sort IDs.
                 mapOf(key to value)
