@@ -1764,15 +1764,14 @@ func (a *app) profileHeader(c *ui.Context, u dy.User, isSelf bool) {
 				ids = append(ids, "IP属地："+u.Place)
 			}
 			if len(ids) > 0 {
-				ui.Text(c, tl(strings.Join(ids, "   "))).FontSize(12).TextColor(pal.faint).SingleLine()
+				ui.Text(c, tl(strings.Join(ids, "   "))).FontSize(12).TextColor(pal.meta()).SingleLine()
 			}
 			if u.Signature != "" {
-				// On one line: a signature's blank lines would leave the second empty but for its ellipsis.
-				sig := strings.Join(strings.Fields(u.Signature), " ")
+				sig, mentions := signatureLine(u)
 				if a.isTikTok() {
-					ui.Text(c, tl(sig)).FontSize(12.5).TextColor(pal.faint).MaxLines(2)
+					ui.Text(c, tl(sig)).FontSize(12.5).TextColor(pal.meta()).MaxLines(2)
 				} else {
-					a.descText(c, a.cur(), nil, sig, 12.5, pal.faint, pal.strong, nil)
+					a.descText(c, a.cur(), nil, sig, 12.5, pal.meta(), pal.strong, nil, mentions...)
 				}
 			}
 		})
@@ -1824,12 +1823,12 @@ func (a *app) accountCounts(c *ui.Context, u dy.User, own bool, nameSize, numSiz
 		}
 		tab := relationTab(i)
 		if !own || tab > relFollowers {
-			ui.Row(c).Gap(4).AlignItems(ui.Baseline).Children(func() { body(pal.muted, pal.text) })
+			ui.Row(c).Gap(4).AlignItems(ui.Baseline).Children(func() { body(pal.meta(), pal.text) })
 			continue
 		}
 		b := ui.ButtonBase(c.Key("count:" + kv[0])).Row().Gap(4).AlignItems(ui.Baseline).FocusRing(false).
 			Label(tl("查看" + kv[0])).Cursor(ui.CursorPointer)
-		b.Children(func() { body(onOff(b.Hovered(), pal.text, pal.muted), onOff(b.Hovered(), pal.accent, pal.text)) })
+		b.Children(func() { body(onOff(b.Hovered(), pal.text, pal.meta()), onOff(b.Hovered(), pal.accent, pal.text)) })
 		if b.Clicked() {
 			a.openRelations(tab)
 		}
