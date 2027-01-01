@@ -279,9 +279,11 @@ extension MediaCard {
         (extra["relatedSearches"]?.arrayValue ?? []).compactMap(\.stringValue)
     }
 
-    /// When and where a short video was posted, "2026-12-13 · 广东"; what is unknown is left out (#1467).
+    /// When and where a short video was posted, "昨天 22:15 · 广东"; what is unknown is left out (#1467, #1966).
     var postedText: String {
-        [publishedText, extra["ipLabel"]?.stringValue ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
+        let at = extra["publishedAt"]?.intValue ?? 0
+        let day = at > 0 ? MediaFormat.postedAgo(Date(timeIntervalSince1970: TimeInterval(at))) : publishedText
+        return [day, extra["ipLabel"]?.stringValue ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
     /// 抖音's words that AI made a video or may have, as "作者声明：内容由 AI 生成"; "" for none (#1685).
@@ -1102,6 +1104,25 @@ enum MediaFormat {
             return String(format: "%d:%02d:%02d", h, m, s)
         }
         return String(format: "%02d:%02d", m, s)
+    }
+
+    /// `date` as 小红书 and the Android app put it: 刚刚, 5 分钟前, 3 小时前, 昨天 22:15, 2 to 5 天前, then the day,
+    /// 12-20 within the year. Days go by the calendar, so last night is 昨天 at any hour (#1966).
+    static func postedAgo(_ date: Date, now: Date = Date(), timeZone: TimeZone = .current) -> String {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        let at = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: date)
+        let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: date), to: calendar.startOfDay(for: now)).day ?? 0
+        let minutes = Int(now.timeIntervalSince(date)) / 60
+        let day = String(format: "%02d-%02d", at.month ?? 0, at.day ?? 0)
+        switch days {
+        case 0... where minutes < 1: return "刚刚"
+        case 0... where minutes < 60: return "\(minutes) 分钟前"
+        case 0: return "\(minutes / 60) 小时前"
+        case 1: return String(format: "昨天 %02d:%02d", at.hour ?? 0, at.minute ?? 0)
+        case 2...5: return "\(days) 天前"
+        default: return at.year == calendar.component(.year, from: now) ? day : "\(at.year ?? 0)-\(day)"
+        }
     }
 
     static func compactCount(_ value: Int) -> String {

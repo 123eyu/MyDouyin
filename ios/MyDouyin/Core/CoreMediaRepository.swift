@@ -1012,7 +1012,8 @@ final class CoreMediaRepository: AsyncMediaRepository {
             commentCountText: MediaFormat.compactCount(Int(clamping: wire.actions.commentCount)), publishedText: wire.pubTime,
             artworkMood: Self.mood(seed: source + "/" + wire.id), artworkMonogram: Self.monogram(wire.title),
             coverURL: client.imageURL(for: wire.cover, source: source),
-            extra: ["ipLabel": wire.ipLabel, "aiNotice": wire.aiNotice].filter { !$0.value.isEmpty }.mapValues { .string($0) },
+            extra: ["ipLabel": wire.ipLabel, "aiNotice": wire.aiNotice].filter { !$0.value.isEmpty }.mapValues { .string($0) }
+                .merging(wire.publishedAt > 0 ? ["publishedAt": .int(wire.publishedAt)] : [:]) { $1 },
             authorAvatarURL: client.imageURL(for: wire.authorAvatar, source: source)
         )
         let options = { (list: [CoreQuality]) in list.map { PlayOptionItem(id: $0.id, label: $0.label, active: $0.active) } }
