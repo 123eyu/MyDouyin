@@ -4150,11 +4150,13 @@ class AppViewModel internal constructor(
     }
 
     /**
-     * Plays [request], an episode of [card] named by a detail page or a handoff. A touch short drama plays in
-     * the vertical player it opens in from the tabs, its episodes a swipe apart (#1009); anything else in the long player.
+     * Plays [request], an episode of [card] named by a detail page or a handoff. A short drama plays in the vertical
+     * player it opens in from the tabs (#1009), which has its next episode loaded and keeps the controls away as it
+     * goes on (#1989); anything else in the long player.
      */
     internal fun playCardEpisode(card: MediaCard, request: PlayRequest, startAtSec: Int?) {
-        if (touchRouting && card.isShortDrama) {
+        if (unlockFirst(card.source) { playCardEpisode(card, request, startAtSec) }) return
+        if (card.isShortDrama) {
             parkBackgroundAudio(card.source)
             playbackQueue = PlaybackQueue(listOf(card), 0, null)
             intent(UiIntent.PlayShort)
