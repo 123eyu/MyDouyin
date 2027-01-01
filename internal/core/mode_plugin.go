@@ -1242,13 +1242,7 @@ func (p *pluginMode) routeIDForProvider(providerID string) string {
 // its own, the one a client would not switch to (#1516).
 func (p *pluginMode) activeRouteID(asked plugin.RouteSpec, quality string, res plugin.ResolvedStream) string {
 	specs := p.routeSpecs()
-	// MyCCTV's routes go by names of its own, which no line carries.
-	named := slices.ContainsFunc(specs, func(sp plugin.RouteSpec) bool {
-		return sp.ProviderID == "direct" || sp.ProviderID != "" && slices.ContainsFunc(res.Lines, func(l plugin.LineOption) bool {
-			return strings.EqualFold(sp.ProviderID, l.ProviderID)
-		})
-	})
-	if quality == "" && asked.ProviderID == "" || res.ProviderID == "" || !named {
+	if quality == "" && asked.ProviderID == "" || res.ProviderID == "" || !routesNameLines(specs, res.Lines) {
 		return asked.ID
 	}
 	for _, sp := range append([]plugin.RouteSpec{asked}, specs...) {
@@ -1260,10 +1254,30 @@ func (p *pluginMode) activeRouteID(asked plugin.RouteSpec, quality string, res p
 	return ""
 }
 
-func (p *pluginMode) routeRefs(activeRouteID string) []RouteRef {
+// routesNameLines says whether specs go by the providers of lines. MyCCTV's go
+// by names of its own, which no line carries.
+func routesNameLines(specs []plugin.RouteSpec, lines []plugin.LineOption) bool {
+	return slices.ContainsFunc(specs, func(sp plugin.RouteSpec) bool {
+		return sp.ProviderID == "direct" || sp.ProviderID != "" && hasProviderLine(lines, sp.ProviderID)
+	})
+}
+
+func hasProviderLine(lines []plugin.LineOption, providerID string) bool {
+	return slices.ContainsFunc(lines, func(l plugin.LineOption) bool { return strings.EqualFold(providerID, l.ProviderID) })
+}
+
+// routeRefs is the routes to switch to. One that names a line the episode does
+// not have is left out: picking it could only open another line (#1949).
+func (p *pluginMode) routeRefs(activeRouteID string, lines []plugin.LineOption) []RouteRef {
 	specs := p.routeSpecs()
+	byLine := len(lines) > 0 && routesNameLines(specs, lines)
+	_, hasDirect := pickPluginDirectLine(lines)
 	out := make([]RouteRef, 0, len(specs))
 	for _, sp := range specs {
+		if byLine && sp.ID != activeRouteID && sp.ProviderID != "" && !hasProviderLine(lines, sp.ProviderID) &&
+			!(sp.ProviderID == "direct" && hasDirect) {
+			continue
+		}
 		out = append(out, RouteRef{
 			ID:     sp.ID,
 			Name:   adaptFirst(sp.Name, sp.ID),
@@ -2373,7 +2387,7 @@ func (p *pluginMode) Play(ctx context.Context, scope *PlayScope, req PlayRequest
 			ResumePositionSec: resumePos,
 			Qualities:         pluginQualities(res, req.Quality),
 			AudioTracks:       pluginAudioTracks(res.AudioTracks, req.AudioTrack),
-			Routes:            p.routeRefs(p.activeRouteID(routeSpec, strings.TrimSpace(req.Quality), res)),
+			Routes:            p.routeRefs(p.activeRouteID(routeSpec, strings.TrimSpace(req.Quality), res), res.Lines),
 			Episodes:          []Episode{},
 			Subtitles:         p.pluginSubtitles(scope, res),
 		}
@@ -2488,7 +2502,7 @@ func (p *pluginMode) Play(ctx context.Context, scope *PlayScope, req PlayRequest
 		ResumePositionSec:   resumePos,
 		Qualities:           pluginQualities(res, req.Quality),
 		AudioTracks:         pluginAudioTracks(res.AudioTracks, req.AudioTrack),
-		Routes:              p.routeRefs(p.activeRouteID(routeSpec, strings.TrimSpace(req.Quality), res)),
+		Routes:              p.routeRefs(p.activeRouteID(routeSpec, strings.TrimSpace(req.Quality), res), res.Lines),
 		Episodes:            eps,
 		CurrentEpisodeIndex: idx,
 		Subtitles:           p.pluginSubtitles(scope, res),

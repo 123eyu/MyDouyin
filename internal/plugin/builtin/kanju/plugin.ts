@@ -315,10 +315,26 @@ function needsAccount(e: unknown): e is SiteError {
   return e instanceof SiteError && e.status === 401 && e.code === "playback_user_session_required";
 }
 
+/** The session the site's own page gives a visitor: its official lines play for no one without one (#1949). */
+async function startVisitorSession(): Promise<void> {
+  let id = trimStr(host.kvGet("anonymousId"));
+  if (!id) {
+    id = "web_" + host.randomHex(16);
+    host.kvSet("anonymousId", id);
+  }
+  await api("POST", "/v1/users/anonymous", { anonymous_id: id });
+}
+
 export async function resolveLine(ticket: string): Promise<LineOption> {
+  const ask = () => api("POST", "/v1/playback/resolve-line?view=compact", { ticket: ticket.replace(/^resolve:\/\//, "") });
   let raw: any;
   try {
-    raw = await api("POST", "/v1/playback/resolve-line?view=compact", { ticket: ticket.replace(/^resolve:\/\//, "") });
+    raw = await ask().catch(async (e) => {
+      // An account's session that ran out is the user's to renew, not to replace with a visitor's.
+      if (!needsAccount(e) || host.kvGet("__session_authenticated") === "true") throw e;
+      await startVisitorSession().catch(() => { throw e; });
+      return ask();
+    });
   } catch (e) {
     if (needsAccount(e)) {
       throw new SiteError(e.status, e.code, "这条官方线路要登录看剧AI 才能播放，请换一条线路");
