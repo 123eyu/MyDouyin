@@ -1222,6 +1222,16 @@ final class SearchViewController: UIViewController, SystemNavigationBarHiding {
         applyQuery(trimmed, commitRecent: true)
     }
 
+    /// Search come to from another tab starts blank (#1954). A page opened from the results still covers them, and going
+    /// back from it finds them as they were.
+    func startClean() {
+        guard isViewLoaded, navigationController?.topViewController === self, !currentQuery.isEmpty else { return }
+        suggestTask?.cancel()
+        suggestions = []
+        didTapClear()
+        collectionView.setContentOffset(.zero, animated: false)
+    }
+
     /// Starts over on `card`'s platform with its related searches: a chip each, the first in the empty box.
     func offerSearches(relatedTo card: MediaCard) {
         loadViewIfNeeded()
