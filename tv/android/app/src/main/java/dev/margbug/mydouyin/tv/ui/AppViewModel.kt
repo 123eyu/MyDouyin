@@ -5820,8 +5820,21 @@ class AppViewModel internal constructor(
 
     // ---------------------------------------------------------------- search
 
+    /**
+     * On touch, search opened from another page starts clean: the last words and results go (#1954). A video, detail
+     * or author opened from the results covers the search page without leaving it, so Back finds them as they were.
+     */
+    private fun startCleanSearch() {
+        if (!touchRouting || page == Page.SEARCH) return
+        searchJob?.cancel()
+        suggestJob?.cancel()
+        clearAiSearch()
+        search = SearchUi(layout = search.layout)
+    }
+
     /** Opens the top-left global search pane (unlocked, supports all-sources aggregation). */
     fun openGlobalSearch() {
+        startCleanSearch()
         searchReturnPage = null
         searchReturnFocusKey = null
         if (search.lockedMode != null) {
@@ -5832,8 +5845,9 @@ class AppViewModel internal constructor(
         showPage(Page.SEARCH)
     }
 
-    /** The touch dock's 搜索 tab: search as it was left (query and results kept), never locked to a mode. */
+    /** The touch dock's 搜索 tab, never locked to a mode; clean when it is come to from another tab. */
     fun openSearchTab() {
+        startCleanSearch()
         searchReturnPage = null
         searchReturnFocusKey = null
         if (search.lockedMode != null) search = search.copy(lockedMode = null)
@@ -5850,6 +5864,7 @@ class AppViewModel internal constructor(
     ) {
         if (!modeSupportsSearch(targetMode, modeInfo(targetMode))) return
         val openedFrom = if (page == Page.SEARCH) search.openedFrom else currentPlayerCard()?.takeIf { inShortFeed }
+        startCleanSearch()
         if (remote !is RemoteState.Browse) {
             leaveOverlays()
         }

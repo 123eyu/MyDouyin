@@ -565,7 +565,12 @@ internal fun PhoneSearchScreen(vm: AppViewModel) {
         ) {
             val availableWidth = maxWidth
             val listState = rememberLazyListState()
+            // Only another tab starts at its top. This runs again on the way back from a video too,
+            // where the list is to be as it was left (#1954).
+            var listedTab by rememberSaveable { mutableStateOf(effectiveResultTab) }
             LaunchedEffect(effectiveResultTab) {
+                if (listedTab == effectiveResultTab) return@LaunchedEffect
+                listedTab = effectiveResultTab
                 if (listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0) {
                     listState.scrollToItem(0)
                 }
