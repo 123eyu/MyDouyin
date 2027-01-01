@@ -1,5 +1,6 @@
 package dev.margbug.mydouyin.tv.ui
 
+import android.content.ComponentCallbacks2
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.geometry.Offset
@@ -181,5 +182,21 @@ class DouyinSideways987Test {
         compose.runMain { vm.onKey(KeyInput(RemoteKey.BACK)) }
         assertEquals(RemoteState.BrowseContent, vm.remote)
         assertEquals(Page.SEARCH, vm.page)
+    }
+
+    /** #1976: left on an author's page, the app gave up its works for memory, and the page said it was loading them for good. */
+    @Test fun theAuthorsWorksAreStillThereBackFromTheBackground() {
+        val vm = openRecommend()
+        swipeLeftAt(0.5f)
+        core.await { vm.remote == RemoteState.CreatorSheet && vm.feeds["douyin/author:sec-d0"]?.load is Load.Ready }
+        compose.runMain {
+            vm.onStop()
+            @Suppress("DEPRECATION")
+            vm.trimMemory(ComponentCallbacks2.TRIM_MEMORY_BACKGROUND)
+            vm.onStart()
+        }
+        compose.waitForIdle()
+        compose.onNodeWithText("正在加载创作者作品…").assertDoesNotExist()
+        assertEquals(4, vm.feeds["douyin/author:sec-d0"]?.load?.valueOrNull?.items?.size)
     }
 }

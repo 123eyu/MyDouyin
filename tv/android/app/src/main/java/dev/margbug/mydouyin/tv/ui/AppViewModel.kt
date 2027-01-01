@@ -7528,6 +7528,7 @@ class AppViewModel internal constructor(
                 activeMode = mode,
                 activeFeedKey = activeKey,
                 playingFeedKey = playbackQueue?.feedKey,
+                creatorFeedKey = creator?.let { feedKey(it.source, it.channel) },
                 evictInactiveChannels = plan.evictInactiveChannels,
             )
             evict.forEach(feeds::remove)
@@ -7655,11 +7656,13 @@ internal fun feedKeysToEvict(
     activeMode: Mode,
     activeFeedKey: String?,
     playingFeedKey: String?,
+    /** The author's page on screen, or under a player: nothing reads its works again, and it said 加载中 for good (#1976). */
+    creatorFeedKey: String?,
     evictInactiveChannels: Boolean,
 ): List<String> {
     val activePrefix = "${activeMode.id}/"
     return keys.filter { key ->
-        if (key == activeFeedKey || key == playingFeedKey) {
+        if (key == activeFeedKey || key == playingFeedKey || key == creatorFeedKey) {
             false
         } else if (evictInactiveChannels) {
             true
