@@ -155,6 +155,7 @@ final class CoreContractTests: XCTestCase {
         XCTAssertEqual(session.chapters.first?.startSec, 15)
         XCTAssertNil(session.nextCard)
         XCTAssertTrue(session.canSetSkip)
+        XCTAssertEqual([session.webUrl, session.streamHost, session.streamProtocol], ["https://live.bilibili.com/21678026", "cn-jsyz-ct-03-90.bilivideo.com", "flv"])
         let rule = try decode(CoreSkipRule.self, "skipRule")
         XCTAssertEqual(rule, CoreSkipRule(id: "site::42", introSec: 90, outroSec: 60))
     }

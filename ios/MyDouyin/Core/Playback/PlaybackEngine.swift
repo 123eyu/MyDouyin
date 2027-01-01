@@ -387,6 +387,8 @@ final class PlaybackEngine: NSObject {
     }
 
     /// The position the player is at right now, in seconds.
+    var liveStreamState: LiveStreamState { player.currentItem.map(LiveStreamState.init(item:)) ?? LiveStreamState() }
+
     var currentSeconds: Double {
         let seconds = player.currentTime().seconds
         return seconds.isFinite ? max(0, seconds) : 0

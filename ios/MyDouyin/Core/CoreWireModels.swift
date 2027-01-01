@@ -688,6 +688,10 @@ struct CorePlaySession: Codable, Sendable, Hashable {
     @Lenient var streamUrl: String = ""
     /// "hls", "dash" or "progressive".
     @Lenient var streamType: String = ""
+    /// A live room's page on its site, the CDN node its stream comes from, and "flv" or "hls" as that sends it (#1944).
+    @Lenient var webUrl: String = ""
+    @Lenient var streamHost: String = ""
+    @Lenient var streamProtocol: String = ""
     @Lenient var headers: [String: String] = [:]
     @Lenient var audioUrl: String = ""
     @Lenient var volumeGain: Double = 0

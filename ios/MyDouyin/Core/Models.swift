@@ -827,6 +827,10 @@ struct PlaySessionData: Hashable, Sendable {
     var photoURLs: [URL] = []
     /// What 空降助手 may skip or color (#1716).
     var skipSegments: [CoreSkipSegment] = []
+    /// A live room's page on its site, to share; where its stream comes from, and "flv" or "hls" as sent (#1944).
+    var webURL = ""
+    var streamHost = ""
+    var streamProtocol = ""
 }
 
 struct CompanionStatusSnapshot: Hashable, Sendable {

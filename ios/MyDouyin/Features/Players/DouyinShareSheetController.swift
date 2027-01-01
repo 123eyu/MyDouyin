@@ -65,6 +65,8 @@ final class DouyinShareSheetController: UIViewController {
 
     /// Plain-text payload used for clipboard fallback and system share (`UIActivityViewController`).
     nonisolated static func systemShareText(for card: MediaCard) -> String {
+        // A live room's address alone, which opens as it is where it is pasted (#1944).
+        if card.isLive, let url = shareURL(for: card) { return url }
         let base: String
         if card.author.isEmpty {
             base = "\(card.title) (\(card.source.label))"

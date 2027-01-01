@@ -32,6 +32,7 @@
 		2904AF9498EE48DA8FF9BD63 /* FanqieSourcesViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA998B7E614DB8AFA74A267A /* FanqieSourcesViewController.swift */; };
 		295CB768E5B66680FF66F45E /* ZhihuFeedDesignTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 47B65947B9E7951111B3F6D2 /* ZhihuFeedDesignTests.swift */; };
 		29C122C044936E4EFD490C2B /* LiveRoomPickerViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = E05ECAD171A99ADD037FF2FC /* LiveRoomPickerViewController.swift */; };
+		3DBD272C40A4B0F421A941BF /* LiveStreamInfoViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = F32EDF49136C5E1846B8F977 /* LiveStreamInfoViewController.swift */; };
 		2E194D9F0CB05D51F14F32A3 /* DouyinVerifyController.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1E0039D55FB9BA5938DB64A /* DouyinVerifyController.swift */; };
 		2FE2E8936E023F9AC4B398EF /* DouyinShareSheetController.swift in Sources */ = {isa = PBXBuildFile; fileRef = F03C9EF5C1A98B996A087C95 /* DouyinShareSheetController.swift */; };
 		30995CE9B1B192F3B7F28B28 /* SearchUserRowCell.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF81A004C6FD65A059210C14 /* SearchUserRowCell.swift */; };
@@ -109,6 +110,7 @@
 		C301F7CB28B4D7AC22858951 /* ModeRegistry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 54BF79E19CBE8D8AA4B6F6F7 /* ModeRegistry.swift */; };
 		C6E06E8E84FBCD4A4532F619 /* DouyinDM1386Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0AAD730C66D0D05FC004B724 /* DouyinDM1386Tests.swift */; };
 		C8DF73838F71BA28FBD793C9 /* LiveGrid1508Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A48C9B1D420AED3E22559ECA /* LiveGrid1508Tests.swift */; };
+		B003BD124308911703869AB7 /* LiveRoomHost1944Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6CF4BAAD40206CDA3D59EFAC /* LiveRoomHost1944Tests.swift */; };
 		1A261809DC027C12C1EEE68B /* CreatorBioAndTags1977Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 19E3D5D1F81A9806F4473E22 /* CreatorBioAndTags1977Tests.swift */; };
 		C0C018BF8236C916FEF4D605 /* MetaCaptchaFrame1983Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC0414CA15EB241B91FF99CE /* MetaCaptchaFrame1983Tests.swift */; };
 		B3A7DA0DAD0114AD23CFC053 /* DouyinAutoplayAndShare1962Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1FBC603B52BE468985D149F6 /* DouyinAutoplayAndShare1962Tests.swift */; };
@@ -237,6 +239,7 @@
 		9C7A63289748ABD83239C70D /* ImageGalleryViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImageGalleryViewController.swift; sourceTree = "<group>"; };
 		9E07A52C88D386BE1DC404B2 /* TwitterWebLoginTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TwitterWebLoginTests.swift; sourceTree = "<group>"; };
 		A48C9B1D420AED3E22559ECA /* LiveGrid1508Tests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveGrid1508Tests.swift; sourceTree = "<group>"; };
+		6CF4BAAD40206CDA3D59EFAC /* LiveRoomHost1944Tests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveRoomHost1944Tests.swift; sourceTree = "<group>"; };
 		19E3D5D1F81A9806F4473E22 /* CreatorBioAndTags1977Tests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CreatorBioAndTags1977Tests.swift; sourceTree = "<group>"; };
 		CC0414CA15EB241B91FF99CE /* MetaCaptchaFrame1983Tests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MetaCaptchaFrame1983Tests.swift; sourceTree = "<group>"; };
 		1FBC603B52BE468985D149F6 /* DouyinAutoplayAndShare1962Tests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DouyinAutoplayAndShare1962Tests.swift; sourceTree = "<group>"; };
@@ -270,6 +273,7 @@
 		DCC16953352DA3BA4EEE211F /* CastSheetController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CastSheetController.swift; sourceTree = "<group>"; };
 		DE828A75BDAC5BF6F067DECB /* MixEpisodesViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MixEpisodesViewController.swift; sourceTree = "<group>"; };
 		E05ECAD171A99ADD037FF2FC /* LiveRoomPickerViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveRoomPickerViewController.swift; sourceTree = "<group>"; };
+		F32EDF49136C5E1846B8F977 /* LiveStreamInfoViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveStreamInfoViewController.swift; sourceTree = "<group>"; };
 		E2BC62894E97B34C992963A3 /* IOS15Compat.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IOS15Compat.swift; sourceTree = "<group>"; };
 		E3B4F2B6912A553DA8CDE04A /* MockMediaRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MockMediaRepository.swift; sourceTree = "<group>"; };
 		E6B430D3BDBCFC3A0EAA4BA8 /* PluginMarketViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PluginMarketViewController.swift; sourceTree = "<group>"; };
@@ -461,6 +465,7 @@
 				F1E0039D55FB9BA5938DB64A /* DouyinVerifyController.swift */,
 				0759B29B8DAB56DA0020D2AE /* FeedPlayerPool.swift */,
 				E05ECAD171A99ADD037FF2FC /* LiveRoomPickerViewController.swift */,
+				F32EDF49136C5E1846B8F977 /* LiveStreamInfoViewController.swift */,
 				CFBCE2F59325F28791B89CEE /* LongPlayerViewController.swift */,
 				DE828A75BDAC5BF6F067DECB /* MixEpisodesViewController.swift */,
 				38F038C2CCA3921980999755 /* ShortFeedViewController.swift */,
@@ -578,6 +583,7 @@
 				105287E20669E5597218A4C2 /* HongguoProducerAndAutoTranslate1651Tests.swift */,
 				07B7DAB2DA749C478D7050BC /* IOS15CompatibilityTests.swift */,
 				A48C9B1D420AED3E22559ECA /* LiveGrid1508Tests.swift */,
+				6CF4BAAD40206CDA3D59EFAC /* LiveRoomHost1944Tests.swift */,
 				19E3D5D1F81A9806F4473E22 /* CreatorBioAndTags1977Tests.swift */,
 				CC0414CA15EB241B91FF99CE /* MetaCaptchaFrame1983Tests.swift */,
 				1FBC603B52BE468985D149F6 /* DouyinAutoplayAndShare1962Tests.swift */,
@@ -739,6 +745,7 @@
 				5657C5009CFCF2F507D5D768 /* HongguoProducerAndAutoTranslate1651Tests.swift in Sources */,
 				04752988CFF376F31B0F45B8 /* IOS15CompatibilityTests.swift in Sources */,
 				C8DF73838F71BA28FBD793C9 /* LiveGrid1508Tests.swift in Sources */,
+				B003BD124308911703869AB7 /* LiveRoomHost1944Tests.swift in Sources */,
 				1A261809DC027C12C1EEE68B /* CreatorBioAndTags1977Tests.swift in Sources */,
 				C0C018BF8236C916FEF4D605 /* MetaCaptchaFrame1983Tests.swift in Sources */,
 				B3A7DA0DAD0114AD23CFC053 /* DouyinAutoplayAndShare1962Tests.swift in Sources */,
@@ -812,6 +819,7 @@
 				FDC2A547D3B659CD2B9633CB /* InteractiveSwipeBack.swift in Sources */,
 				CB6745BE953F51F4FC22D2CD /* LibraryViewController.swift in Sources */,
 				29C122C044936E4EFD490C2B /* LiveRoomPickerViewController.swift in Sources */,
+				3DBD272C40A4B0F421A941BF /* LiveStreamInfoViewController.swift in Sources */,
 				3D10E561A3CBBC49F612C632 /* LiveSourcePickerViewController.swift in Sources */,
 				FDED2326440CB2580270E4F5 /* LocalBookImporter.swift in Sources */,
 				431E62886DBF078780AB4995 /* LongPlayerViewController.swift in Sources */,
