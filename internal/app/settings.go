@@ -336,6 +336,7 @@ type settings struct {
 	BrowserTabsByMode      bool                `json:"browserTabsByMode,omitempty"` // the tab bar shows one mode's tabs (#1731)
 	BrowserVideoTabs       bool                `json:"browserVideoTabs,omitempty"`  // a click on a video opens a tab (#1731)
 	BrowserAutoPip         bool                `json:"browserAutoPip,omitempty"`
+	BrowserPlayBehind      bool                `json:"browserPlayBehind,omitempty"` // tabs left play on (#1948)
 	BrowserTabOwnVolume    bool                `json:"browserTabOwnVolume,omitempty"` // each tab its own volume; Volume is a new tab's (#1574)
 	BrowserSleepMinutes    int                 `json:"browserSleepMinutes,omitempty"`
 	BrowserDirectPreview   bool                `json:"browserDirectPreview,omitempty"`
@@ -668,6 +669,7 @@ func (s settings) equal(other settings) bool {
 		s.BrowserTabsByMode == other.BrowserTabsByMode &&
 		s.BrowserVideoTabs == other.BrowserVideoTabs &&
 		s.BrowserAutoPip == other.BrowserAutoPip &&
+		s.BrowserPlayBehind == other.BrowserPlayBehind &&
 		s.BrowserTabOwnVolume == other.BrowserTabOwnVolume &&
 		normalizeBrowserSleepMinutes(s.BrowserSleepMinutes) == normalizeBrowserSleepMinutes(other.BrowserSleepMinutes) &&
 		s.BrowserDirectPreview == other.BrowserDirectPreview &&
@@ -983,6 +985,7 @@ func (a *app) applySettings(s settings, load bool, file string) {
 	a.browser.byMode = s.BrowserTabsByMode
 	a.browser.videoTabs = s.BrowserVideoTabs
 	a.browser.autoPip = s.BrowserAutoPip
+	a.browser.playBehind = s.BrowserPlayBehind
 	a.browser.ownVolume = s.BrowserTabOwnVolume
 	if load && a.settingsFile == "" { // first load only, not a backup restore
 		if a.startupVolPct > 0 {
@@ -1697,6 +1700,7 @@ func (a *app) current() settings {
 		BrowserTabsByMode:      a.browser.byMode,
 		BrowserVideoTabs:       a.browser.videoTabs,
 		BrowserAutoPip:         a.browser.autoPip,
+		BrowserPlayBehind:      a.browser.playBehind,
 		BrowserTabOwnVolume:    a.browser.ownVolume,
 		BrowserSleepMinutes:    normalizeBrowserSleepMinutes(a.browser.sleepMinutes),
 		BrowserDirectPreview:   a.browser.dyDirectPreview,
@@ -4150,6 +4154,7 @@ func (a *app) settingsLookBody(s *settingsUI) {
 				a.setTabsOwnVolume(on)
 			}
 		})
+		a.browserPlayBehindRow(s)
 		s.row("切走播放标签时自动弹出小窗", "切换到其他标签页时，自动将当前正在播放的视频弹出为悬浮小窗", func() {
 			on := a.browser.autoPip
 			if ui.Switch(c.Key("browserAutoPip"), &on).Label(tl("切走播放标签时自动弹出小窗开关")).Changed() {
