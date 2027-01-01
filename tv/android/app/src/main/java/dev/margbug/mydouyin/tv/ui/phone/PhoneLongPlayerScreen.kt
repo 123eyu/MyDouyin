@@ -195,6 +195,7 @@ import dev.margbug.mydouyin.tv.ui.theme.MyDouyinTvTheme
 import androidx.lifecycle.viewModelScope
 import dev.margbug.mydouyin.tv.R
 import dev.margbug.mydouyin.tv.player.rememberBehindLive
+import dev.margbug.mydouyin.tv.player.sessionShareUrl
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -311,6 +312,7 @@ private sealed interface LongSheet {
     data class Settings(val section: SettingsSection) : LongSheet
     data class Channels(val addToGrid: Boolean) : LongSheet
     data object Comments : LongSheet
+    data object LiveInfo : LongSheet
 }
 
 private enum class SettingsSection { SPEED, SUBTITLES, DANMAKU, SKIP }
@@ -841,6 +843,7 @@ fun PhoneLongPlayerScreen(vm: AppViewModel, state: RemoteState.LongPlayer) {
                 is LongSheet.Picker -> session?.let { PhoneLongPickerSheet(vm, it, open.tab) { sheet = null } }
                 is LongSheet.Settings -> session?.let { SettingsSheet(vm, it, open.section) { sheet = null } }
                 is LongSheet.Channels -> ChannelsSheet(vm, pool, open.addToGrid) { sheet = null }
+                LongSheet.LiveInfo -> session?.let { PhoneLiveInfoSheet(pb, it) { sheet = null } }
                 LongSheet.Comments -> comments?.let { PhoneCommentsSheet(it, core, vm::startVerification) { sheet = null } }
             }
         }
@@ -1685,12 +1688,13 @@ private fun MoreSheet(vm: AppViewModel, s: PlaySession, card: MediaCard?, grid: 
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             PhoneText("播放设置", style = PhoneTypography.sheetTitle)
             val pickers = longPickerTabs(s, vm.playback.embeddedAudioTracks)
-            if (pickers.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (pickers.isNotEmpty() || s.isLive) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (LongPickerTab.QUALITY in pickers) PhoneSecondaryButton(
                     listOfNotNull(s.qualities.firstOrNull { it.active }?.label, s.routes.firstOrNull { it.active }?.name).joinToString(" · ").ifBlank { "画质与线路" },
                     { onOpen(LongSheet.Picker(LongPickerTab.QUALITY)) }, leadingIcon = PhoneIcons.Sliders,
                 )
                 if (LongPickerTab.EPISODES in pickers) PhoneSecondaryButton("选集 (${s.episodes.size})", { onOpen(LongSheet.Picker(LongPickerTab.EPISODES)) }, leadingIcon = PhoneIcons.ListIcon)
+                if (s.isLive) PhoneSecondaryButton("直播信息", { onOpen(LongSheet.LiveInfo) }, leadingIcon = PhoneIcons.Wifi)
             }
             if (s.source == Mode.BILI && !grid) {
                 SwitchRow("只听声音", "关闭视频画面，继续播放音频", vm.playback.biliAudioOnly) { vm.playback.toggleBiliAudioOnly() }
@@ -1906,8 +1910,10 @@ private fun shareSession(context: Context, s: PlaySession?, card: MediaCard?) {
     val source = s?.source ?: card?.source ?: return
     val id = card?.takeIf { it.source == source }?.id ?: s?.id ?: return
     val title = s?.title?.ifBlank { null } ?: card?.title.orEmpty()
+    // The share sheet's 复制 takes the whole text: a room's is its address alone, which then opens as it is (#1944).
+    if (s?.isLive == true) return sharePlainText(context, sessionShareUrl(s) ?: title, subject = title)
     val link = when (source) {
-        Mode.BILI -> if (s?.isLive == true) "" else "https://www.bilibili.com/video/$id"
+        Mode.BILI -> "https://www.bilibili.com/video/$id"
         Mode.YOUTUBE -> "https://www.youtube.com/watch?v=$id"
         else -> ""
     }

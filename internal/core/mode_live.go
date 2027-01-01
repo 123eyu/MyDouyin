@@ -835,6 +835,7 @@ func (m *liveMode) statusCard(p live.Platform, roomID string, st live.RoomStatus
 	if rawCover != "" {
 		extra["rawCover"] = rawCover
 	}
+	m.addAvatar(extra, st.Avatar)
 	return MediaCard{
 		Source:      ModeLive,
 		ID:          encodeLiveRoomID(p, rid),
@@ -847,6 +848,13 @@ func (m *liveMode) statusCard(p live.Platform, roomID string, st live.RoomStatus
 		Badge:       liveBadge(p, state),
 		IsLive:      state == live.StateLive,
 		Extra:       extra,
+	}
+}
+
+// addAvatar puts the host's avatar on a room's card, where the platform gave one.
+func (m *liveMode) addAvatar(extra map[string]any, raw string) {
+	if u := normalizeLiveCoverURL(raw); u != "" {
+		extra["authorAvatar"] = m.e.ImageURL(ModeLive, u)
 	}
 }
 
@@ -864,6 +872,14 @@ func (m *liveMode) biliRoomCard(r bili.LiveRoom) MediaCard {
 	case 2:
 		state = live.StateReplay
 	}
+	extra := map[string]any{
+		"platform":   "bilibili",
+		"roomId":     rid,
+		"state":      string(state),
+		"liveStatus": string(state),
+		"group":      "B站热门",
+	}
+	m.addAvatar(extra, r.Face)
 	return MediaCard{
 		Source:      ModeLive,
 		ID:          encodeLiveRoomID(live.PlatformBili, rid),
@@ -876,13 +892,7 @@ func (m *liveMode) biliRoomCard(r bili.LiveRoom) MediaCard {
 		Aspect:      Aspect16x9,
 		Badge:       liveBadge(live.PlatformBili, state),
 		IsLive:      state == live.StateLive,
-		Extra: map[string]any{
-			"platform":   "bilibili",
-			"roomId":     rid,
-			"state":      string(state),
-			"liveStatus": string(state),
-			"group":      "B站热门",
-		},
+		Extra:       extra,
 	}
 }
 
@@ -899,6 +909,14 @@ func (m *liveMode) douyinVideoLiveCard(v dy.Video) (MediaCard, bool) {
 	if v.Live.Ended {
 		state = live.StateOffline
 	}
+	extra := map[string]any{
+		"platform":   "douyin",
+		"roomId":     webRID,
+		"state":      string(state),
+		"liveStatus": string(state),
+		"group":      "抖音热门",
+	}
+	m.addAvatar(extra, v.Avatar)
 	return MediaCard{
 		Source:      ModeLive,
 		ID:          encodeLiveRoomID(live.PlatformDouyin, webRID),
@@ -911,13 +929,7 @@ func (m *liveMode) douyinVideoLiveCard(v dy.Video) (MediaCard, bool) {
 		Aspect:      Aspect16x9,
 		Badge:       liveBadge(live.PlatformDouyin, state),
 		IsLive:      state == live.StateLive,
-		Extra: map[string]any{
-			"platform":   "douyin",
-			"roomId":     webRID,
-			"state":      string(state),
-			"liveStatus": string(state),
-			"group":      "抖音热门",
-		},
+		Extra:       extra,
 	}, true
 }
 
@@ -948,6 +960,7 @@ func (m *liveMode) searchRoomCard(r live.SearchRoom) MediaCard {
 	if rawCover != "" {
 		extra["rawCover"] = rawCover
 	}
+	m.addAvatar(extra, r.Avatar)
 	return MediaCard{
 		Source:      ModeLive,
 		ID:          encodeLiveRoomID(r.Platform, rid),
@@ -1487,6 +1500,9 @@ func (m *liveMode) Play(ctx context.Context, scope *PlayScope, req PlayRequest) 
 			plan.Lines[0].Active = false
 			plan.Lines[picked].Active = true
 		}
+		if err == nil {
+			streamURL = urls[picked]
+		}
 	} else {
 		proxiedURL, err = scope.Stream(ctx, streamURL, opts, false)
 	}
@@ -1559,15 +1575,21 @@ func (m *liveMode) Play(ctx context.Context, scope *PlayScope, req PlayRequest) 
 		Title:       title,
 		Subtitle:    sub,
 		Author:      author,
+		AuthorID:    plan.AnchorID,
 		Cover:       m.e.ImageURL(ModeLive, rawCoverURL),
 		IsLive:      true,
 		AspectRatio: 16.0 / 9.0,
 		StreamURL:   proxiedURL,
 		StreamType:  streamType,
-		Qualities:   qualities,
-		Routes:      routes,
-		Episodes:    []Episode{},
-		Subtitles:   []Subtitle{},
+		WebURL:      live.CanonicalURL(p, rid),
+
+		AuthorAvatar:   m.e.ImageURL(ModeLive, normalizeLiveCoverURL(plan.Avatar)),
+		StreamHost:     streamHost(streamURL),
+		StreamProtocol: liveProtocol(streamURL),
+		Qualities:      qualities,
+		Routes:         routes,
+		Episodes:       []Episode{},
+		Subtitles:      []Subtitle{},
 		Danmaku: DanmakuInfo{
 			Supported:  true,
 			Mode:       "live",
@@ -1578,6 +1600,30 @@ func (m *liveMode) Play(ctx context.Context, scope *PlayScope, req PlayRequest) 
 			Followed:  followed,
 		},
 	}, nil
+}
+
+// streamHost is the CDN node a stream comes from.
+func streamHost(raw string) string {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return ""
+	}
+	return u.Hostname()
+}
+
+// liveProtocol is flv or hls, as a live stream's address tells, "" for neither.
+func liveProtocol(raw string) string {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return ""
+	}
+	switch path := strings.ToLower(u.Path); {
+	case strings.HasSuffix(path, ".flv"):
+		return "flv"
+	case strings.HasSuffix(path, ".m3u8"):
+		return "hls"
+	}
+	return ""
 }
 
 func (m *liveMode) LiveDanmaku(ctx context.Context, roomID string, connected func(), send func(DanmakuItem)) error {

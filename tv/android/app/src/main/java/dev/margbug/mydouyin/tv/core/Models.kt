@@ -578,6 +578,11 @@ data class PlaySession(
     val streamUrl: String,
     /** "hls" in the contract example; anything else falls back to the URL's extension. */
     val streamType: String = "",
+    /** A live room's page on its site, to share (#1944). */
+    val webUrl: String = "",
+    /** The CDN node a live stream comes from, and "flv" or "hls" as it sends it: [streamUrl] is the core's own. */
+    val streamHost: String = "",
+    val streamProtocol: String = "",
     val headers: Map<String, String> = emptyMap(),
     val audioUrl: String = "",
     val volumeGain: Float = 1f,

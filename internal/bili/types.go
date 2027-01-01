@@ -675,6 +675,7 @@ type LiveFormat struct {
 // LivePlayback holds resolved HLS/stream URLs for a live room.
 type LivePlayback struct {
 	RoomID          int64
+	UID             int64
 	Title           string
 	UName           string
 	Face            string

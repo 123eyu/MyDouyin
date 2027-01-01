@@ -1626,7 +1626,14 @@ class PlaybackController(
         p.prepare()
     }
 
-    private fun mediaSource(s: PlaySession): MediaSource = buildMediaSource(checkNotNull(client()) { "core stopped" }, s)
+    private fun mediaSource(s: PlaySession): MediaSource = buildMediaSource(checkNotNull(client()) { "core stopped" }, s, traffic)
+
+    /** What the player has downloaded, for 直播信息. */
+    internal val traffic = TrafficCounter()
+
+    /** What 直播信息 shows of the stream playing, null without a player. */
+    internal fun liveStreamState(): LiveStreamState? =
+        player?.let { liveStreamState(it, diagnostics.videoDecoder.takeIf { name -> name != "—" }.orEmpty()) }
 
     private fun loadOverlays(s: PlaySession) {
         danmaku.clear()
@@ -2001,9 +2008,9 @@ class PlaybackController(
 
 /** The Media3 source for [s]: the main player and the live grid's extra rooms open streams alike. */
 @OptIn(UnstableApi::class)
-internal fun buildMediaSource(core: CoreClient, s: PlaySession): MediaSource {
+internal fun buildMediaSource(core: CoreClient, s: PlaySession, traffic: TrafficCounter? = null): MediaSource {
     // Streams come from the core's loopback media server: its client skips the system proxy.
-    val http = OkHttpDataSource.Factory(core.http).setDefaultRequestProperties(s.headers)
+    val http = OkHttpDataSource.Factory(core.http).setDefaultRequestProperties(s.headers).setTransferListener(traffic)
     val item = MediaItem.Builder().setUri(s.streamUrl).apply {
         when (s.streamKind) {
             StreamType.HLS -> setMimeType(MimeTypes.APPLICATION_M3U8)

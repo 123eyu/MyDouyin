@@ -362,6 +362,10 @@ internal fun initialDetailGroup(det: Detail, routeId: String = det.resumeRouteId
     return (targetIndex / EPISODES_PER_GROUP).coerceIn(0, maxGroup)
 }
 
+/** The mode an author's page opens in: a B站 room in MyLive has its UP主's in MyBili (#1944). */
+internal fun creatorModeOf(source: Mode, id: String): Mode =
+    if (source == Mode.LIVE && id.startsWith("bilibili:")) Mode.BILI else source
+
 data class CreatorUi(
     val source: Mode,
     val authorId: String,
@@ -3920,7 +3924,7 @@ class AppViewModel internal constructor(
 
     fun openCreator(card: MediaCard) {
         openCreator(
-            source = card.source,
+            source = creatorModeOf(card.source, card.id),
             authorId = card.creatorAuthorId,
             name = if (card.isUserCard) card.title.ifEmpty { card.author } else card.author.ifEmpty { card.title },
             avatar = card.authorAvatarUrl,
@@ -3946,8 +3950,10 @@ class AppViewModel internal constructor(
         // On phones 抖音's page opens at the video (#1399). A live room, a 合集 card and a 私信 video
         // (live:, mix:, dmvideo:) are not among the author's works.
         val videoId = s?.takeIf { touchRouting && source == Mode.DOUYIN }?.let(::commentTargetId).orEmpty()
+        // A MyLive room's own id is not its host's; 关注 there keeps the room in MyLive, not the account's follow.
+        val host = creatorModeOf(source, s?.id ?: card?.id.orEmpty())
         return CreatorUi(
-            source, authorId.trim(), name, avatar, followedOverride = s?.actions?.followed, playingId = videoId.takeUnless { ':' in it }.orEmpty(),
+            host, authorId.trim(), name, avatar, followedOverride = s?.actions?.followed?.takeIf { host == source }, playingId = videoId.takeUnless { ':' in it }.orEmpty(),
             authorToken = authorToken, videoWaterfall = touchRouting && source.isTwitter,
         )
     }

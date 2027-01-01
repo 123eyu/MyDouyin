@@ -148,6 +148,8 @@ class ContractJsonTest {
         assertTrue(session.authorAvatar.contains("source=bili"))
         assertEquals(StreamType.HLS, session.streamKind)
         assertEquals(DanmakuMode.VOD, session.danmaku.mode)
+        assertEquals("https://live.bilibili.com/21678026", session.webUrl)
+        assertEquals("cn-jsyz-ct-03-90.bilivideo.com" to "flv", session.streamHost to session.streamProtocol)
         assertEquals(listOf("BV1"), session.routes.single { it.id == "season" }.episodes.map { it.id })
         assertEquals(Chapter("正文", 15, 90, "https://example.com/chapter.jpg"), session.chapters.single())
         assertTrue(session.subtitles.single().bilingual)
