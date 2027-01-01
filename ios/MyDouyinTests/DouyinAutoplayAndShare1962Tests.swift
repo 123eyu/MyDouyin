@@ -127,4 +127,39 @@ final class DouyinAutoplayAndShare1962Tests: XCTestCase {
         XCTAssertEqual(feed.currentPageIndex, 1, "off, the video plays again")
         await waitFor("the same video again", in: window) { self.player(in: feed) != nil }
     }
+
+    /// #1974: each 抖音 video plays over, the one swiped to as well, though 连播 is on; 连播 turned on from the sheet ends it.
+    func test单视频循环PlaysEveryVideoOver() async throws {
+        let harness = try DouyinHarness()
+        MockURLProtocol.route("/api/v1/settings", 200, Data("{}".utf8))
+        let feed = try await openFeed(harness)
+        XCTAssertFalse(harness.store.settings.douyinLoopSingle, "off until asked for")
+        harness.store.settings.douyinLoopSingle = true
+        await end(feed)
+        XCTAssertEqual(feed.currentPageIndex, 0)
+        feed.scrollToPage(1, animated: false)
+        await end(feed)
+        XCTAssertEqual(feed.currentPageIndex, 1, "the next one loops too")
+        XCTAssertTrue(harness.store.settings.autoplayNext, "连播 is left as it was")
+
+        feed.triggerShareForCurrentPageForTesting()
+        let sheet = try XCTUnwrap(feed.presentedViewController as? DouyinShareSheetController)
+        XCTAssertTrue(sheet.utilityActionTitles.contains("开启连播") && sheet.utilityActionTitles.contains("关闭循环"))
+        await waitFor("the sheet on screen", in: window) { !sheet.isBeingPresented }
+        XCTAssertTrue(sheet.triggerUtilityAction(id: "autoplay"))
+        await waitFor("the loop over", in: window) { !harness.store.settings.douyinLoopSingle && feed.presentedViewController == nil }
+        await end(feed)
+        await waitFor("the next video", in: window) { feed.currentPageIndex == 2 }
+    }
+
+    func test单视频循环IsKeptByTheCoreAndExcludes播完暂停() {
+        var base = CoreSettings()
+        base.douyinPauseAtEnd = true
+        XCTAssertTrue(CoreMediaRepository.coreSettings(from: AppSettings(), base: base).douyinPauseAtEnd)
+        var app = AppSettings()
+        app.douyinLoopSingle = true
+        let saved = CoreMediaRepository.coreSettings(from: app, base: base)
+        XCTAssertTrue(saved.douyinLoopSingle && !saved.douyinPauseAtEnd)
+        XCTAssertTrue(CoreMediaRepository.appSettings(from: saved, local: AppSettings()).douyinLoopSingle)
+    }
 }

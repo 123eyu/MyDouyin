@@ -1247,6 +1247,9 @@ struct CoreSettings: Codable, Sendable, Hashable {
     @Lenient var douyinFilter = CoreDouyinFilter()
     @Lenient var autoNext: Bool = true
     @Lenient var autoNextShuffle: Bool = false
+    /// 单视频循环 (#1974), and Android's 播完暂停, which it excludes.
+    @Lenient var douyinLoopSingle: Bool = false
+    @Lenient var douyinPauseAtEnd: Bool = false
     @Lenient var danmaku: Bool = true
     @Lenient var danmakuDensity: Double = 1
     @Lenient var danmakuSize: Double = 1

@@ -1182,6 +1182,7 @@ final class CoreMediaRepository: AsyncMediaRepository {
         app.defaultMode = core.defaultMode.rawValue.isEmpty ? local.defaultMode : core.defaultMode
         app.autoplayNext = core.autoNext
         app.autoNextShuffle = core.autoNextShuffle
+        app.douyinLoopSingle = core.douyinLoopSingle
         app.skipIntroOutro = core.skipIntroOutro
         app.loudnessNorm = core.loudnessNorm
         app.defaultSpeed = Float(core.defaultSpeed)
@@ -1233,6 +1234,8 @@ final class CoreMediaRepository: AsyncMediaRepository {
         core.defaultMode = app.defaultMode
         core.autoNext = app.autoplayNext
         core.autoNextShuffle = app.autoNextShuffle
+        core.douyinLoopSingle = app.douyinLoopSingle
+        if app.douyinLoopSingle, !base.douyinLoopSingle { core.douyinPauseAtEnd = false }
         core.skipIntroOutro = app.skipIntroOutro
         core.loudnessNorm = app.loudnessNorm
         core.defaultSpeed = keep(base.defaultSpeed, app.defaultSpeed)

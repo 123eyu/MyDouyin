@@ -982,6 +982,8 @@ struct AppSettings: Hashable, Sendable {
     var autoplayNext: Bool = true
     /// 随机连播: `autoplayNext` picks the next B 站 or YouTube video of a list at random, not in order (#1742).
     var autoNextShuffle: Bool = false
+    /// 单视频循环: each 抖音 video plays over until swiped past, whatever `autoplayNext` is (#1974).
+    var douyinLoopSingle: Bool = false
     var skipIntroOutro: Bool = true
     var loudnessNorm: Bool = true
     var defaultSpeed: Float = 1.0

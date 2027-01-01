@@ -1591,7 +1591,8 @@ final class ShortFeedViewController: UIViewController {
     }
 
     private func playbackEnded(at index: Int) {
-        guard index == currentIndex else { return }
+        guard index == currentIndex, pages.indices.contains(index) else { return }
+        if loopsSingle(pages[index].card) { return playAgain() }
         if case .dramaBinge(let currentCard, _, _) = kind, store.settings.autoplayNext {
             if currentIndex + 1 < pages.count {
                 scrollToPage(currentIndex + 1, animated: true)
@@ -1616,8 +1617,17 @@ final class ShortFeedViewController: UIViewController {
             return
         }
         // With 自动连播 off short videos loop like the apps they come from, and the drama recommend feed always does.
+        playAgain()
+    }
+
+    private func playAgain() {
         pool.activeEngine?.seek(to: 0, exact: true)
         pool.activeEngine?.play()
+    }
+
+    /// 单视频循环 (#1974).
+    private func loopsSingle(_ card: MediaCard) -> Bool {
+        store.settings.douyinLoopSingle && card.source == .douyin && !card.isLive
     }
 
     /// 自动连播 of a short video (#1962). One whose comments or another sheet is open plays again under it, as does a
@@ -2114,11 +2124,16 @@ final class ShortFeedViewController: UIViewController {
 
     private var captionToggleTitle: String { store.settings.hidesShortCaption ? "显示作者与标题" : "隐藏作者与标题" }
 
-    private var autoplayToggleTitle: String { store.settings.autoplayNext ? "关闭连播" : "开启连播" }
+    /// 单视频循环 keeps `card` from going on, so 连播 reads as off there, and turning it on ends the loop (#1974).
+    private func goesOn(_ card: MediaCard) -> Bool { store.settings.autoplayNext && !loopsSingle(card) }
 
-    private func toggleAutoplay() {
-        store.settings.autoplayNext.toggle()
-        ToastPresenter.show(store.settings.autoplayNext ? "已开启连播，播完自动划到下一条" : "已关闭连播，播完重播当前视频", in: self)
+    private func autoplayToggleTitle(for card: MediaCard) -> String { goesOn(card) ? "关闭连播" : "开启连播" }
+
+    private func toggleAutoplay(for card: MediaCard) {
+        let on = !goesOn(card)
+        store.settings.autoplayNext = on
+        if on, loopsSingle(card) { store.settings.douyinLoopSingle = false }
+        ToastPresenter.show(on ? "已开启连播，播完自动划到下一条" : "已关闭连播，播完重播当前视频", in: self)
     }
 
     /// The share / more rail sheet: Douyin opens the in-app friend share sheet (#1340);
@@ -2146,8 +2161,8 @@ final class ShortFeedViewController: UIViewController {
         }
 
         if !card.isLive, case .shortVideo = page {
-            sheet.addAction(UIAlertAction(title: autoplayToggleTitle, style: .default) { [weak self] _ in
-                self?.toggleAutoplay()
+            sheet.addAction(UIAlertAction(title: autoplayToggleTitle(for: card), style: .default) { [weak self] _ in
+                self?.toggleAutoplay(for: card)
             })
         }
 
@@ -2340,9 +2355,17 @@ final class ShortFeedViewController: UIViewController {
 
         if !card.isLive, case .shortVideo = page {
             extraActions.append(DouyinShareUtilityAction(
-                id: "autoplay", title: autoplayToggleTitle, systemImage: "forward.end"
+                id: "autoplay", title: autoplayToggleTitle(for: card), systemImage: "forward.end"
             ) { [weak self] in
-                self?.toggleAutoplay()
+                self?.toggleAutoplay(for: card)
+            })
+            extraActions.append(DouyinShareUtilityAction(
+                id: "loop_single", title: store.settings.douyinLoopSingle ? "关闭循环" : "单视频循环", systemImage: "repeat.1"
+            ) { [weak self] in
+                guard let self else { return }
+                self.store.settings.douyinLoopSingle.toggle()
+                let after = self.store.settings.autoplayNext ? "播完自动划到下一条" : "播完重播当前视频"
+                ToastPresenter.show(self.store.settings.douyinLoopSingle ? "已开启单视频循环，划到下一条继续循环" : "已关闭单视频循环，\(after)", in: self)
             })
         }
 
