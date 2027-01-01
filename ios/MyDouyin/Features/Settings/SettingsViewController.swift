@@ -63,6 +63,7 @@ final class SettingsViewController: UIViewController {
         case visibilityAndGroups
         case accountsAndProxy
         case pluginMarket
+        case hotSearch
     }
 
     private enum AboutRow: Int, CaseIterable {
@@ -909,6 +910,21 @@ extension SettingsViewController: UITableViewDataSource, UITableViewDelegate {
                 return cell
             }
 
+        case .platforms where indexPath.row == PlatformRow.hotSearch.rawValue:
+            let cell = tableView.dequeueReusableCell(withIdentifier: SettingsSwitchCell.reuseId, for: indexPath) as! SettingsSwitchCell
+            cell.configure(
+                symbol: "magnifyingglass",
+                badgeColor: SettingsPalette.cobalt,
+                title: "隐藏搜索热搜",
+                subtitle: "所有平台的搜索页都不显示热搜",
+                isOn: store.settings.hidesHotSearch
+            ) { [weak self] isOn in
+                self?.mutateSettingsWithoutReload {
+                    self?.store.settings.hidesHotSearch = isOn
+                }
+            }
+            return cell
+
         case .platforms:
             let cell = tableView.dequeueReusableCell(
                 withIdentifier: SettingsValueCell.reuseId,
@@ -934,6 +950,8 @@ extension SettingsViewController: UITableViewDataSource, UITableViewDelegate {
                         showsDisclosure: true,
                         tabularValue: true
                     )
+                case .hotSearch:
+                    break
                 case .pluginMarket:
                     cell.configure(
                         symbol: "puzzlepiece.extension",
@@ -1078,6 +1096,8 @@ extension SettingsViewController: UITableViewDataSource, UITableViewDelegate {
                     navigationController?.pushViewController(vc, animated: true)
                 case .accountsAndProxy:
                     router.openAccounts(highlighting: nil, from: self)
+                case .hotSearch:
+                    break
                 case .pluginMarket:
                     navigationController?.pushViewController(PluginMarketViewController(store: store, router: router), animated: true)
                 }

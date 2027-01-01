@@ -331,6 +331,7 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
     private var lastImmersiveTopWidth: CGFloat = 0
     /// Modes whose compact resume strip the user dismissed for this session.
     private var dismissedResumeModes: Set<ModeID> = []
+    private var shownBiliHome: [Bool] = []
 
     // Scroll-driven Apple TV browse top bar state (0 = transparent over full-bleed Hero, 1 = frosted canvas)
     private var headerSolidProgress: CGFloat = 0
@@ -2208,7 +2209,7 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
         /// Only a mode's first tab opens on a banner; every other tab is its videos. The
         /// banner's cards leave the grid below, so nothing shows twice.
         func appendHero(limit: Int) {
-            guard channel.id == channels.first?.id else { return }
+            guard channel.id == channels.first?.id, mode != .bili || !store.settings.hidesBiliBanner else { return }
             let heroCards = heroShowcaseItems(hero: feed.hero, pool: items, limit: limit)
             guard !heroCards.isEmpty else { return }
             result.append(.cinematicHero(items: heroCards))
@@ -2217,7 +2218,7 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
         }
         func appendResume() {
             guard isPrimaryBrowseChannel(channel),
-                  !dismissedResumeModes.contains(mode),
+                  !dismissedResumeModes.contains(mode), mode != .bili || !store.settings.hidesBiliResume,
                   let resumeCard = currentModeResumeItem(for: mode, pool: items) else {
                 return
             }
@@ -2921,8 +2922,14 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
         if !tabs.isEmpty, tabs != channels {
             channels = tabs
             reloadFeedContent(scrollToTop: false)
+        } else if store.activeMode == .bili, shownBiliHome != biliHome {
+            reloadFeedContent(scrollToTop: false)
         }
+        shownBiliHome = biliHome
     }
+
+    /// What of B 站's home is hidden (#1956).
+    private var biliHome: [Bool] { [store.settings.hidesBiliBanner, store.settings.hidesBiliResume] }
 
     @objc private func handleHongguoDidSync() {
         for key in feedStates.keys where Self.isHongguoTrack(key) {

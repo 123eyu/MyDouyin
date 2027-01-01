@@ -990,6 +990,11 @@ struct AppSettings: Hashable, Sendable {
     var hidesShortCaption: Bool = false
     /// 红果隐藏进度条: no progress bar over a drama but while it is paused (#1711). Kept by the app, not the core.
     var hidesHongguoProgress: Bool = false
+    /// B 站's home leaves out the banner, whose videos join the grid, and 继续观看; no platform's 热搜 shows in search
+    /// (#1956). Kept by the app, not the core.
+    var hidesBiliBanner: Bool = false
+    var hidesBiliResume: Bool = false
+    var hidesHotSearch: Bool = false
     /// 左滑进入作者主页 over 抖音's videos; off, sideways drags there scrub (#1689). Kept by the app, not the core.
     var leftSwipeOpensAuthor: Bool = true
     var defaultMode: ModeID = .douyin

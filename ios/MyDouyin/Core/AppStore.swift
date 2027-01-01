@@ -868,6 +868,9 @@ final class AppStore {
         static let videoMirror = "MyDouyin.local.videoMirror"
         static let hidesShortCaption = "MyDouyin.local.hidesShortCaption"
         static let hidesHongguoProgress = "MyDouyin.local.hidesHongguoProgress"
+        static let hidesBiliBanner = "MyDouyin.local.hidesBiliBanner"
+        static let hidesBiliResume = "MyDouyin.local.hidesBiliResume"
+        static let hidesHotSearch = "MyDouyin.local.hidesHotSearch"
         static let leftSwipeOpensAuthor = "MyDouyin.local.leftSwipeOpensAuthor"
         static let douyinTabOrder = "MyDouyin.local.douyinTabOrder"
         static let hidesDouyinInbox = "MyDouyin.local.hidesDouyinInbox"
@@ -910,6 +913,9 @@ final class AppStore {
         }
         settings.hidesShortCaption = defaults.bool(forKey: LocalSettingsKey.hidesShortCaption)
         settings.hidesHongguoProgress = defaults.bool(forKey: LocalSettingsKey.hidesHongguoProgress)
+        settings.hidesBiliBanner = defaults.bool(forKey: LocalSettingsKey.hidesBiliBanner)
+        settings.hidesBiliResume = defaults.bool(forKey: LocalSettingsKey.hidesBiliResume)
+        settings.hidesHotSearch = defaults.bool(forKey: LocalSettingsKey.hidesHotSearch)
         settings.leftSwipeOpensAuthor = defaults.object(forKey: LocalSettingsKey.leftSwipeOpensAuthor) as? Bool ?? true
         settings.douyinTabOrder = defaults.stringArray(forKey: LocalSettingsKey.douyinTabOrder) ?? []
         settings.hidesDouyinInbox = defaults.bool(forKey: LocalSettingsKey.hidesDouyinInbox)
@@ -933,6 +939,9 @@ final class AppStore {
         defaults.set(settings.videoMirror.rawValue, forKey: LocalSettingsKey.videoMirror)
         defaults.set(settings.hidesShortCaption, forKey: LocalSettingsKey.hidesShortCaption)
         defaults.set(settings.hidesHongguoProgress, forKey: LocalSettingsKey.hidesHongguoProgress)
+        defaults.set(settings.hidesBiliBanner, forKey: LocalSettingsKey.hidesBiliBanner)
+        defaults.set(settings.hidesBiliResume, forKey: LocalSettingsKey.hidesBiliResume)
+        defaults.set(settings.hidesHotSearch, forKey: LocalSettingsKey.hidesHotSearch)
         defaults.set(settings.leftSwipeOpensAuthor, forKey: LocalSettingsKey.leftSwipeOpensAuthor)
         defaults.set(settings.douyinTabOrder, forKey: LocalSettingsKey.douyinTabOrder)
         defaults.set(settings.hidesDouyinInbox, forKey: LocalSettingsKey.hidesDouyinInbox)
