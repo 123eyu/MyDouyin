@@ -362,6 +362,9 @@ internal fun initialDetailGroup(det: Detail, routeId: String = det.resumeRouteId
     return (targetIndex / EPISODES_PER_GROUP).coerceIn(0, maxGroup)
 }
 
+/** MyLive's 关注, with 开播中, 全部关注 and its groups as filters. */
+private const val LIVE_FOLLOW_CHANNEL = "live"
+
 /** The mode an author's page opens in: a B站 room in MyLive has its UP主's in MyBili (#1944). */
 internal fun creatorModeOf(source: Mode, id: String): Mode =
     if (source == Mode.LIVE && id.startsWith("bilibili:")) Mode.BILI else source
@@ -3326,6 +3329,42 @@ class AppViewModel internal constructor(
                     showError(it)
                 }
         }
+    }
+
+    /**
+     * 关注 or 取消关注 of a MyLive room from its card, which one off the air needs: it never opens a player (#1958).
+     * The lists shown say so at once; 关注 is then read again, for its groups count the rooms.
+     */
+    internal fun followLiveRoom(card: MediaCard, follow: Boolean) {
+        val c = client ?: return
+        viewModelScope.launch {
+            runCatching { c.interact(InteractRequest(Mode.LIVE, card.id, InteractAction.FOLLOW, follow)) }
+                .onSuccess { a ->
+                    markLiveRoomFollowed(card, a.followed)
+                    showToast(actionToast(Mode.LIVE, InteractAction.FOLLOW, a))
+                    refreshFeed(Mode.LIVE, LIVE_FOLLOW_CHANNEL)
+                }
+                .onFailure {
+                    if (it is CancellationException) throw it
+                    showError(it, prefix = if (follow) "关注失败：" else "取消关注失败：")
+                }
+        }
+    }
+
+    private fun markLiveRoomFollowed(card: MediaCard, followed: Boolean) {
+        fun List<MediaCard>.marked() = map {
+            if (it.source != Mode.LIVE || it.id != card.id) it else it.copy(extra = JsonObject(it.extra + ("followed" to JsonPrimitive(followed))))
+        }
+        val followKey = feedKey(Mode.LIVE, LIVE_FOLLOW_CHANNEL)
+        feeds.keys.filter { it.startsWith("${Mode.LIVE.id}/") }.forEach { key ->
+            val st = feeds[key] ?: return@forEach
+            val page = st.load.valueOrNull ?: return@forEach
+            val items = if (key == followKey && !followed) page.items.filterNot { it.id == card.id } else page.items.marked()
+            feeds[key] = st.copy(load = Load.Ready(page.copy(items = items)))
+        }
+        val sub = search.submission ?: return
+        val found = sub.load.valueOrNull ?: return
+        search = search.copy(submission = sub.copy(load = Load.Ready(found.copy(sections = found.sections.map { it.copy(items = it.items.marked()) }))))
     }
 
     /** 我的, on phones and tablets (#1702). */

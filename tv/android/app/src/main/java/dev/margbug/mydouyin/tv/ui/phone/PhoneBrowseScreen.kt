@@ -207,8 +207,14 @@ internal fun phoneBrowseSections(
         grid(null, if (landscape) PhoneCardStyle.LANDSCAPE else phoneCardStyleFor(mode, hongguoList, items.firstOrNull()))
         return result
     }
-    if (tab.kind == ChannelKind.LIVE || mode == Mode.LIVE) {
-        hero(if (tab.kind == ChannelKind.LIVE) 3 else 4)
+    // MyLive is its rooms, two across from the top: a banner and a callout over them hid most of the list (#1958).
+    if (mode == Mode.LIVE) {
+        shelves()
+        grid(null, PhoneCardStyle.LIVE_ROOM)
+        return result
+    }
+    if (tab.kind == ChannelKind.LIVE) {
+        hero(3)
         if (items.isNotEmpty()) result += PhoneBrowseSection.MultiLive(items)
         shelves()
         grid("全部直播间", PhoneCardStyle.LIVE_ROOM)
@@ -426,8 +432,9 @@ private fun EditorialFeed(vm: AppViewModel, tab: ChannelTab) {
         if (page.items.size < 6) LaunchedEffect(key, page.nextCursor) { vm.loadMore(mode, tab.id) }
         LoadMoreNearEnd(listState, key, page.nextCursor) { vm.loadMore(mode, tab.id) }
     }
-    val open: (MediaCard) -> Unit = { vm.openCard(it, playlist, key) }
     val longPress: (MediaCard) -> Unit = { menu = CardMenuTarget(it, playlist, key) }
+    // A followed room off the air has nothing to play: its menu says so and unfollows it (#1958).
+    val open: (MediaCard) -> Unit = { if (it.liveRoomFollowed && it.liveRoomOffAir) longPress(it) else vm.openCard(it, playlist, key) }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val contentWidth = maxWidth - 32.dp
         LazyColumn(
@@ -447,7 +454,7 @@ private fun EditorialFeed(vm: AppViewModel, tab: ChannelTab) {
                 )
             }
             // Filters sit under the banner, or on top when the channel has none.
-            val heroFirst = mode != Mode.LIVE && sections.firstOrNull() is PhoneBrowseSection.Hero
+            val heroFirst = sections.firstOrNull() is PhoneBrowseSection.Hero
             val filters: () -> Unit = {
                 if (page.filters.isNotEmpty()) item(key = "filters") {
                     if (mode == Mode.DOUYIN && tab.id == DOUYIN_NEARBY) NearbyCityPicker(page.filters.first(), state.filter["city"].orEmpty(), vm::setFilter)
@@ -480,7 +487,7 @@ private fun EditorialFeed(vm: AppViewModel, tab: ChannelTab) {
                         MultiLiveCallout(section.rooms, onOpen = { open(section.rooms.first()) })
                     }
                     is PhoneBrowseSection.Grid -> {
-                        item(key = "grid-head:$index") { GridHeader(vm, section) }
+                        if (mode != Mode.LIVE) item(key = "grid-head:$index") { GridHeader(vm, section) }
                         val douyinGrid = vm.showsDouyinRecommendGrid(tab.id)
                         val aspect = if (douyinGrid) vm.douyinGridAspect else DouyinGridAspect.PORTRAIT
                         val columns = when {
@@ -892,6 +899,9 @@ internal enum class PhoneCardAction(val icon: ImageVector, val destructive: Bool
     REMOVE_FANQIE_RECENT(PhoneIcons.Trash, destructive = true),
     REMOVE_RESERVATION(PhoneIcons.Trash, destructive = true),
     REMOVE_HISTORY(PhoneIcons.Trash, destructive = true),
+    /** 关注 of a MyLive room, on the air or off it (#1958). */
+    FOLLOW_ROOM(PhoneIcons.Plus),
+    UNFOLLOW_ROOM(PhoneIcons.Trash, destructive = true),
 }
 
 internal fun phoneCardActionsFor(
@@ -901,7 +911,8 @@ internal fun phoneCardActionsFor(
     val reservation = card.reservationOnly()
     if (!card.isUserCard && !card.isDynamicPostCard && !reservation) add(PhoneCardAction.PLAY)
     if (cardSupportsDetailMenu(card) && !reservation && !videoNote) add(PhoneCardAction.DETAIL)
-    if (siteCollects && !card.isUserCard && (!card.isDynamicPostCard || card.isPhotoNote) && !card.isLive && !reservation) add(PhoneCardAction.COLLECT)
+    // MyLive's core takes a collect for a follow, which has its own line below.
+    if (siteCollects && card.source != Mode.LIVE && !card.isUserCard && (!card.isDynamicPostCard || card.isPhotoNote) && !card.isLive && !reservation) add(PhoneCardAction.COLLECT)
     if (!card.isUserCard && !reservation) add(PhoneCardAction.BOOKMARK)
     if (cardSupportsCreatorMenu(card)) add(PhoneCardAction.CREATOR)
     if (card.cover.isNotBlank()) add(PhoneCardAction.COVER)
@@ -915,11 +926,16 @@ internal fun phoneCardActionsFor(
     if (fanqieRecent) add(PhoneCardAction.REMOVE_FANQIE_RECENT)
     if (card.isHongguoReservation) add(PhoneCardAction.REMOVE_RESERVATION)
     if (fromHistory) add(PhoneCardAction.REMOVE_HISTORY)
+    // A card of 历史 or 收藏 does not say whether its room is followed.
+    if (card.source == Mode.LIVE && card.extraText("state").isNotEmpty()) {
+        add(if (card.liveRoomFollowed) PhoneCardAction.UNFOLLOW_ROOM else PhoneCardAction.FOLLOW_ROOM)
+    }
 }
 
 @Composable
 internal fun phoneCardActionLabel(action: PhoneCardAction, card: MediaCard, collected: Boolean, blockAuthor: String): String = when (action) {
     PhoneCardAction.PLAY -> when {
+        card.liveRoomOffAir -> "仍要进入直播间"
         card.source == Mode.FANQIE -> "立即阅读"
         dev.margbug.mydouyin.tv.ui.isFeedLayoutMode(card.source) -> "阅读全文"
         else -> "立即播放"
@@ -940,6 +956,8 @@ internal fun phoneCardActionLabel(action: PhoneCardAction, card: MediaCard, coll
     PhoneCardAction.REMOVE_FANQIE_RECENT -> stringResource(R.string.fanqie_remove_recent)
     PhoneCardAction.REMOVE_RESERVATION -> if (card.hongguoReservationOnline) "从「已上线」移除" else "取消预约"
     PhoneCardAction.REMOVE_HISTORY -> "从历史记录移除"
+    PhoneCardAction.FOLLOW_ROOM -> "关注主播"
+    PhoneCardAction.UNFOLLOW_ROOM -> "取消关注"
 }
 
 /** The long-press sheet of a phone card in Browse, Search or Library. */
@@ -1003,5 +1021,7 @@ private fun runCardAction(vm: AppViewModel, action: PhoneCardAction, target: Car
         PhoneCardAction.REMOVE_FANQIE_RECENT -> vm.removeFanqieRecent(card)
         PhoneCardAction.REMOVE_RESERVATION -> vm.deleteHongguoReservation(card)
         PhoneCardAction.REMOVE_HISTORY -> vm.deleteHistory(card)
+        PhoneCardAction.FOLLOW_ROOM -> vm.followLiveRoom(card, true)
+        PhoneCardAction.UNFOLLOW_ROOM -> vm.followLiveRoom(card, false)
     }
 }

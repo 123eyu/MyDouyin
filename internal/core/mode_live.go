@@ -436,7 +436,34 @@ func (m *liveMode) followFilter() FilterGroup {
 	return filter
 }
 
+// Feed marks the rooms followed here, for a card's menu to unfollow one that
+// is off the air, which never opens a player to do it in (#1958).
 func (m *liveMode) Feed(ctx context.Context, q FeedQuery) (FeedPage, error) {
+	page, err := m.feed(ctx, q)
+	m.markFollowed(page.Items)
+	return page, err
+}
+
+// markFollowed leaves out the rooms only a platform's account follows:
+// unfollowing here does not reach the account.
+func (m *liveMode) markFollowed(items []MediaCard) {
+	fs := m.hub.Follows()
+	if fs == nil || len(items) == 0 {
+		return
+	}
+	followed := map[string]bool{}
+	for _, ch := range fs.List() {
+		followed[live.ChannelDedupKey(ch)] = true
+	}
+	for _, c := range items {
+		p, rid, err := parseLiveRoomID(c.ID)
+		if err == nil && followed[live.ChannelDedupKey(live.Channel{Platform: p, RoomID: rid})] {
+			c.Extra["followed"] = true
+		}
+	}
+}
+
+func (m *liveMode) feed(ctx context.Context, q FeedQuery) (FeedPage, error) {
 	ch := strings.TrimSpace(q.Channel)
 	if ch == "" {
 		ch = liveChLive
@@ -977,6 +1004,12 @@ func (m *liveMode) searchRoomCard(r live.SearchRoom) MediaCard {
 }
 
 func (m *liveMode) Search(ctx context.Context, q, cursor string) (SearchSection, error) {
+	sec, err := m.search(ctx, q, cursor)
+	m.markFollowed(sec.Items)
+	return sec, err
+}
+
+func (m *liveMode) search(ctx context.Context, q, cursor string) (SearchSection, error) {
 	q = strings.TrimSpace(q)
 	if q == "" || isDesktopLiveInput(q) {
 		return SearchSection{Source: ModeLive, Label: modeMeta[ModeLive].Label, Items: []MediaCard{}}, nil
