@@ -2174,7 +2174,23 @@ func (a *app) biliImmersiveWatch() bool {
 // floating top bar, left dock hidden, and right drawer kept clear below
 // topBarHeight / Windows caption buttons (#516, #530, #540, #564).
 func (a *app) biliImmersiveStage(bw *biliWindow) bool {
-	return bw == nil && !a.theater && a.biliPlaying() && a.biliImmersiveWatch() && !a.commentsBelow
+	return bw == nil && a.biliImmersivePage() && !a.biliKeepsTopBar()
+}
+
+// biliImmersivePage reports whether the main window plays in the immersive
+// layout, out of 网页全屏.
+func (a *app) biliImmersivePage() bool {
+	return !a.theater && a.biliPlaying() && a.biliImmersiveWatch() && !a.commentsBelow
+}
+
+// biliKeepsTopBar reports whether the main window's top bar, and the browser
+// tabs over it, stay above a video that would otherwise take their room: in
+// 网页全屏 and the immersive layout, with 播放时保留顶栏与标签页 on (#1957).
+// Full screen is the video's alone, and a window smaller than the regular
+// layout has no room for the bar.
+func (a *app) biliKeepsTopBar() bool {
+	return a.settingsSave.biliKeepTopBar && a.mode == modeBili && !a.fullScreen() && !a.wasSmall &&
+		(a.theater && (a.biliPlaying() || a.biliLivePlaying()) || a.biliImmersivePage())
 }
 
 // biliKeepsPanel reports whether opening or shutting the side panel is kept for
@@ -2680,11 +2696,12 @@ func (a *app) biliStage(c *ui.Context, b *biliApp, bp *biliPlayer, attachFooter 
 
 		// 网页全屏 draws no top bar: the stage's top edge moves the window,
 		// as the title strip over it does when it shows.
-		if theater && !full {
+		barKept := bw == nil && a.biliKeepsTopBar() // it moves the window, goes back and names the video
+		if theater && !full && !barKept {
 			ui.Box(c.Key("bili-theater-drag")).Absolute().Top(0).Left(0).Right(0).Height(theaterDragH).DragWindow()
 		}
 		overlayHovered := false
-		if !clear && theater {
+		if !clear && theater && !barKept {
 			overlayHovered = a.biliStageTopOverlay(c, bp, alpha, wantControls)
 		}
 		bp.hud.overlayHovered = overlayHovered

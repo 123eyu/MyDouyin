@@ -1119,7 +1119,7 @@ func (a *app) focusSearch(c *ui.Context, mode appMode) {
 		}
 		box = &p.searchBox
 	}
-	if a.enlarged() {
+	if a.enlarged() && !(mode == modeBili && a.biliKeepsTopBar()) { // its field shows already (#1957)
 		if mode == modeLive {
 			a.liveExitFullScreen()
 		} else {

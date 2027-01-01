@@ -4385,7 +4385,7 @@ func (a *app) theaterSide(c *ui.Context, key string, w float32, panel func()) ui
 	// below them, so its own close button stays in reach.
 	winW, _ := a.roomSize(c)
 	top := float32(16)
-	if bar := c.TitleBar(); (!a.splitHorizontal() && bar.Right > 0) || winW-16-w < bar.Left {
+	if bar := c.TitleBar(); !a.biliKeepsTopBar() && ((!a.splitHorizontal() && bar.Right > 0) || winW-16-w < bar.Left) {
 		top = max(top, bar.Bottom+8)
 	}
 	box := ui.Row(c.Key(key)).Padding(top, 16, 16, 16).AlignItems(ui.Stretch)
@@ -4847,8 +4847,20 @@ func (a *app) fitSize(c *ui.Context, vw, vh int, sw, base float32, side theaterP
 	if vw <= 0 || vh <= 0 || winW <= 0 || winH <= 0 {
 		return nil
 	}
-	win := [2]float32{winW, winH}
-	p, gain := planFit(win, float32(vw)/float32(vh), side.w, a.contentRoom(c, win))
+	win, r := [2]float32{winW, winH}, float32(vw)/float32(vh)
+	p, gain := planFit(win, r, side.w, a.contentRoom(c, win))
+	if a.biliKeepsTopBar() { // the bar and the tabs take their part of the window (#1957)
+		chromeW, chromeH := a.browserChromeInset(c)
+		whole := [2]float32{winW + chromeW, winH + chromeH}
+		room := a.contentRoom(c, whole)
+		small, smallGain := planFit(whole, r, side.w, room)
+		chromeH += topBarHeight
+		p, gain = planFit([2]float32{winW, winH - topBarHeight}, r, side.w, [2]float32{room[0] - chromeW, room[1] - chromeH})
+		p.w, p.h = p.w+chromeW, p.h+chromeH
+		if minW, minH := a.modeMinSize(); p.w < float32(minW) || p.h < float32(minH) { // they go in a window so small
+			p, gain = small, min(gain, smallGain)
+		}
+	}
 	if gain < 8 {
 		return nil
 	}
