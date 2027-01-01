@@ -260,7 +260,11 @@ var keyActions = [actCount]keyAction{
 	}},
 	actComments: {"comments", scopeDouyin, "打开/关闭评论", key1(ui.KeyX), func(a *app, s *slot) {
 		if s.v.Live != nil {
-			a.toggleLiveChat()
+			if a.livePreviews(a.cur(), s) {
+				a.enterLiveRoom(s)
+			} else {
+				a.toggleLiveChat()
+			}
 			return
 		}
 		if a.isTikTok() && a.sheet != nil {

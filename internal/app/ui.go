@@ -1860,7 +1860,8 @@ func (a *app) topBar(c *ui.Context, p *page) {
 			// 我的 is a root, so it names itself here and backs to the pages it
 			// was opened over; any page over it backs as usual.
 			mine := a.isMine(p) && p == a.pages[0] && a.mineFrom != nil && !(p.grid && p.playing) // a video of it plays: back to its covers first
-			if mine || len(a.pages) > 1 || p.grid && p.playing {
+			room := a.enteredLiveRoom(p)                                                          // back to its preview
+			if mine || len(a.pages) > 1 || p.grid && p.playing || room != nil {
 				if iconButton(c.Key("back"), iconBack, 18, pal.muted, "返回").Clicked() {
 					if mine {
 						a.backMine()
@@ -1884,6 +1885,8 @@ func (a *app) topBar(c *ui.Context, p *page) {
 			}
 			if mine {
 				ui.Text(c, tl("我的")).FontSize(15).FontWeight(boldWeight(600)).TextColor(pal.text).SingleLine().Shrink(1).MinWidth(0).MaxWidth(220)
+			} else if room != nil {
+				ui.Text(c, tl(room.v.Author+"的直播")).FontSize(15).FontWeight(boldWeight(600)).TextColor(pal.text).SingleLine().Shrink(1).MinWidth(0).MaxWidth(220)
 			} else if a.pages[0] != p || p.grid && p.playing {
 				if p.query == "" || p.plays() || a.mode != modeDouyin {
 					ui.Text(c, tl(p.title)).FontSize(15).FontWeight(boldWeight(600)).TextColor(pal.text).SingleLine().Shrink(1).MinWidth(0).MaxWidth(220)
@@ -2497,6 +2500,12 @@ func (a *app) pictureInput(p *page, ev ui.InputEvent) bool {
 			case started.mouse && s != nil && dy >= swipeDistance && dy > dx:
 				a.stepVideo(p, onOff(ev.Y < started.y, 1, -1), time.Now())
 			case started.mouse && (started.moved || max(dx, dy) >= clickSlop): // a drag
+			case s != nil && s.v.Live != nil && started.second: // the click before went into the room
+			case s != nil && a.livePreviews(p, s):
+				if !suppressed {
+					a.enterLiveRoom(s)
+					a.pictureTap = pictureTap{slot: s, nav: started.nav, at: ev.Time}
+				}
 			case s == nil || s.v.Live != nil || action == doubleNone:
 				if !suppressed {
 					a.toggle()
@@ -2832,7 +2841,7 @@ func (a *app) stage(c *ui.Context, p *page) {
 			a.drawSeekBuffering(c, s, at)
 		}
 		if left, ok := a.tickLiveSkip(p, s, a.clockNow()); ok {
-			a.liveSkipHint(c, left)
+			a.liveSkipHint(c, left, a.livePreviews(p, s))
 		}
 		if !s.v.IsAlbum() {
 			if s.v.Live == nil {
@@ -2940,6 +2949,9 @@ func (a *app) stage(c *ui.Context, p *page) {
 				a.controls(c, s, at, bounds.W, alpha, wantControls, controls)
 			}
 		})
+		if !a.clear && a.livePreviews(p, s) {
+			a.livePreviewButton(c, s, bounds.H, barH)
+		}
 		if a.liveFullscreenCompose {
 			a.liveFullscreenCommentInput(c, bounds.W, barH)
 		}

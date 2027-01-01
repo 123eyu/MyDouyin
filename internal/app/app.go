@@ -81,6 +81,7 @@ type slot struct {
 	lastAt    time.Duration // where the view last saw it, which a loop goes back from
 	ranOut    bool          // a seek ran into the end and looped it: watch takes it for the loop (#739)
 	reported  bool          // queued to tell Douyin it was watched (watched.go)
+	liveEntry liveEntry     // a live room's: previewed in its feed, or gone into (#1967)
 	comments  *sheet        // its comments, fetched ahead once it played a moment
 
 	clock       albumClock // a 图文 post's slideshow (album.go)
@@ -4379,6 +4380,9 @@ func (a *app) escape() {
 		a.orbit.hotOpen = false
 		return
 	}
+	if a.leaveLiveRoom() {
+		return
+	}
 	before := len(a.pages)
 	wasGridPlaying := before > 0 && a.cur().grid && a.cur().playing
 	a.back()
@@ -5639,9 +5643,8 @@ func (a *app) prepare(s *slot) {
 			if err == nil {
 				s.lastAt, s.resume = 0, 0
 				s.seekTarget, s.seeking = resume, resume > 0 && s.live != nil
-				if s.v.Live != nil && !s.reported && !a.isTikTok() {
-					s.reported = true
-					a.recordDouyinLiveWatch(s.v)
+				if s.v.Live != nil && !a.isTikTok() && !a.livePreviewsSlot(s) {
+					a.noteLiveWatched(s)
 				}
 			}
 			if s.live != nil && s.v.Live == nil {
@@ -6415,6 +6418,7 @@ func (a *app) moveVideo(p *page, i, d int, now time.Time) {
 	if p.idx < len(p.list) {
 		p.list[p.idx].descOpen = false
 		p.list[p.idx].descScroll = ui.ScrollState{}
+		p.list[p.idx].liveEntry = livePreviewed // come back to, it is met anew
 	}
 	if p.idx < len(p.list) && i < len(p.list) {
 		a.slides++
