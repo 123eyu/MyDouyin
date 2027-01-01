@@ -120,6 +120,8 @@ type settings struct {
 	DyCoverPreviewMouse   bool          `json:"dyCoverPreviewMouse,omitempty"`
 	BiliDockOrder         []string      `json:"biliDockOrder,omitempty"`
 	HiddenBiliDock        []string      `json:"hiddenBiliDock,omitempty"`
+	BiliBarOrder          []string      `json:"biliBarOrder,omitempty"`  // the B 站 player's bar by biliBarID, nil for default (#1961)
+	HiddenBiliBar         []string      `json:"hiddenBiliBar,omitempty"` // and what it leaves out
 	EdgeDockOff           bool          `json:"edgeDockOff,omitempty"` // the window's left edge brings no mode dock out
 	WatchBarColor         string        `json:"watchBarColor,omitempty"` // the watch bars' #rrggbb, "" for each mode's accent (#1724)
 	LocalFavDockOff       bool          `json:"localFavDockOff,omitempty"` // 本地收藏 hidden in the sidebars but 抖音's and B 站's, which list theirs (#1512)
@@ -492,6 +494,8 @@ func (s settings) equal(other settings) bool {
 		s.PickPreview == other.PickPreview && s.DyCoverPreviewOff == other.DyCoverPreviewOff && s.DyCoverPreviewMouse == other.DyCoverPreviewMouse &&
 		slices.Equal(s.BiliDockOrder, other.BiliDockOrder) &&
 		slices.Equal(s.HiddenBiliDock, other.HiddenBiliDock) &&
+		slices.Equal(s.BiliBarOrder, other.BiliBarOrder) &&
+		slices.Equal(s.HiddenBiliBar, other.HiddenBiliBar) &&
 		s.EdgeDockOff == other.EdgeDockOff &&
 		s.LocalFavDockOff == other.LocalFavDockOff &&
 		normalizeHexColor(s.WatchBarColor) == normalizeHexColor(other.WatchBarColor) &&
@@ -1050,6 +1054,7 @@ func (a *app) applySettings(s settings, load bool, file string) {
 		a.setFeedGrid(s.FeedView == "grid")
 	}
 	a.biliSidebar = biliDockCatalog.parse(s.BiliDockOrder, s.HiddenBiliDock)
+	a.biliBar = biliBarCatalog.parse(s.BiliBarOrder, s.HiddenBiliBar)
 	a.hgDirect = hgDirect
 	a.hgSignerURL = strings.TrimSpace(s.HGSignerURL)
 	a.hgSignerToken = strings.TrimSpace(s.HGSignerToken)
@@ -1407,6 +1412,7 @@ func (a *app) current() settings {
 	modeOrder, hiddenModes := a.modes.names()
 	dockOrder, hiddenDock := a.dyDock.names()
 	biliOrder, hiddenBili := a.biliSidebar.names()
+	biliBarOrder, hiddenBiliBar := a.biliBar.names()
 	compMode := a.comp.effectiveMode()
 	playbackSpeed := a.playSpeed()
 	if def := a.defaultSpeedOf(a.mode); def > 0 {
@@ -1506,6 +1512,8 @@ func (a *app) current() settings {
 		DouyinCity:            a.dyCity,
 		BiliDockOrder:         biliOrder,
 		HiddenBiliDock:        hiddenBili,
+		BiliBarOrder:          biliBarOrder,
+		HiddenBiliBar:         hiddenBiliBar,
 		EdgeDockOff:           a.dockOff,
 		LocalFavDockOff:       a.localFavDockOff,
 		WatchBarColor:         a.watchBarHex,
@@ -3179,6 +3187,7 @@ func (a *app) settingsModeSection(s *settingsUI, m appMode, isCurrent, collapsib
 				density("dynamic", "biliDynamicGridDensity", "动态卡片密度选择")
 			})
 			a.biliCDNSection(s)
+			a.biliBarSettings(s)
 			s.row("视频卡片悬停预览", "鼠标停在封面上时静音播放视频片段", func() {
 				on := !a.settingsSave.biliNoHoverPreview
 				if ui.Switch(c.Key("biliHoverPreview"), &on).Label(tl("视频卡片悬停预览开关")).Changed() {

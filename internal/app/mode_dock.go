@@ -635,9 +635,9 @@ func (a *app) sidebarSettings(s *settingsUI) {
 		}
 		switch m := modes[at]; m {
 		case modeDouyin:
-			a.dyDock.rows(c, s, "look-dy-dock", dyDockResetNote, a.dyDockAvailablePages(), a.leaveHiddenDockPage)
+			a.dyDock.rows(c, s, "look-dy-dock", "重置侧栏", dyDockResetNote, a.dyDockAvailablePages(), a.leaveHiddenDockPage)
 		case modeBili:
-			a.biliLayout().rows(c, s, "look-bili-dock", biliDockResetNote, nil, a.leaveHiddenBiliPage)
+			a.biliLayout().rows(c, s, "look-bili-dock", "重置侧栏", biliDockResetNote, nil, a.leaveHiddenBiliPage)
 		default:
 			a.modeDockRows(s, m)
 		}
