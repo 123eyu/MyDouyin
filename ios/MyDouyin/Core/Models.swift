@@ -481,6 +481,16 @@ struct CreatorProfile: Hashable, Sendable {
     let artworkMood: ArtworkMood
     var works: [MediaCard]
     var followingText: String = ""
+    /// `signature` in runs, those that name an account with whom they open; empty when it names nobody (#1977).
+    var signatureRuns: [SignatureRun] = []
+    /// What the account shows of itself: 女·20岁, its region, school and verification (#1979).
+    var tags: [String] = []
+}
+
+struct SignatureRun: Hashable, Sendable {
+    let text: String
+    /// The account an @某人 names, "" for plain text.
+    let authorId: String
 }
 
 struct CommentReplyItem: Hashable, Sendable {
