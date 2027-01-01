@@ -1611,9 +1611,21 @@ final class ShortFeedViewController: UIViewController {
             scrollToPage(currentIndex + 1, animated: UIApplication.shared.applicationState == .active)
             return
         }
-        // Short videos and the drama recommend feed loop like the apps they come from.
+        if goesOnAfterEnd {
+            scrollToPage(currentIndex + 1, animated: UIApplication.shared.applicationState == .active)
+            return
+        }
+        // With 自动连播 off short videos loop like the apps they come from, and the drama recommend feed always does.
         pool.activeEngine?.seek(to: 0, exact: true)
         pool.activeEngine?.play()
+    }
+
+    /// 自动连播 of a short video (#1962). One whose comments or another sheet is open plays again under it, as does a
+    /// 图文 post until all its pictures were shown or while one is held.
+    private var goesOnAfterEnd: Bool {
+        guard store.settings.autoplayNext, currentIndex + 1 < pages.count, case .shortVideo(let card) = pages[currentIndex],
+              !card.isLive, presentedViewController == nil else { return false }
+        return activeCell.map { !$0.showsPhotos || $0.showedAllPhotos && !$0.holdsPicture } ?? true
     }
 
     /// The page of the author of the video on screen; 抖音's opens at that video (#1390). A live room,
@@ -2102,6 +2114,13 @@ final class ShortFeedViewController: UIViewController {
 
     private var captionToggleTitle: String { store.settings.hidesShortCaption ? "显示作者与标题" : "隐藏作者与标题" }
 
+    private var autoplayToggleTitle: String { store.settings.autoplayNext ? "关闭连播" : "开启连播" }
+
+    private func toggleAutoplay() {
+        store.settings.autoplayNext.toggle()
+        ToastPresenter.show(store.settings.autoplayNext ? "已开启连播，播完自动划到下一条" : "已关闭连播，播完重播当前视频", in: self)
+    }
+
     /// The share / more rail sheet: Douyin opens the in-app friend share sheet (#1340);
     /// other modes keep the action sheet (quality, playback speed, clean screen, offline download, share, dislike).
     private func presentShareActions(_ page: PageItem, from sourceView: UIView) {
@@ -2123,6 +2142,12 @@ final class ShortFeedViewController: UIViewController {
             let speedText = PlaybackMath.rateLabel(pool.playbackRate)
             sheet.addAction(UIAlertAction(title: "倍速播放（\(speedText)）", style: .default) { [weak self] _ in
                 self?.presentSpeedPicker(from: sourceView)
+            })
+        }
+
+        if !card.isLive, case .shortVideo = page {
+            sheet.addAction(UIAlertAction(title: autoplayToggleTitle, style: .default) { [weak self] _ in
+                self?.toggleAutoplay()
             })
         }
 
@@ -2313,6 +2338,14 @@ final class ShortFeedViewController: UIViewController {
             })
         }
 
+        if !card.isLive, case .shortVideo = page {
+            extraActions.append(DouyinShareUtilityAction(
+                id: "autoplay", title: autoplayToggleTitle, systemImage: "forward.end"
+            ) { [weak self] in
+                self?.toggleAutoplay()
+            })
+        }
+
         if let session = pool.activeEngine?.state.session, session.qualities.count > 1 {
             let activeLabel = session.qualities.first(where: \.active)?.label ?? session.qualities.first?.label ?? "默认"
             extraActions.append(DouyinShareUtilityAction(
@@ -2394,8 +2427,9 @@ final class ShortFeedViewController: UIViewController {
             isSignedIn: signedIn,
             interfaceStyle: store.settings.appearance.resolvedInterfaceStyle,
             extraActions: extraActions,
+            knownFriends: store.knownShareFriends,
             loadFriends: {
-                try await mediaStore.media().douyinShareFriends()
+                try await mediaStore.loadShareFriends()
             },
             sendShare: { friend, note in
                 try await mediaStore.media().shareDouyinVideo(videoId: card.id, to: friend, note: note)
@@ -3362,6 +3396,7 @@ private final class ShortFeedCell: UICollectionViewCell {
     var showsPhotos: Bool { !photoStage.urls.isEmpty }
     /// The post stays on a picture turned to by hand (#1388).
     var holdsPicture: Bool { photoStage.isHeld }
+    var showedAllPhotos: Bool { photoStage.showedAll }
     /// nil without pictures to turn, a video or a post still loading.
     func hasPicture(toward velocityX: CGFloat) -> Bool? {
         photoStage.turnsPictures ? photoStage.hasPicture(toward: velocityX) : nil

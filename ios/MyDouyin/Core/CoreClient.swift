@@ -103,6 +103,9 @@ final class CoreClient: Sendable {
         let configuration = base
         configuration.connectionProxyDictionary = [:]
         configuration.timeoutIntervalForRequest = 45
+        // By default six at a time, and the rest wait with their timeout running: a few slow sites held up
+        // every tap, 抖音's friends to share with among them (#1962). The core itself takes them all.
+        configuration.httpMaximumConnectionsPerHost = 32
         configuration.waitsForConnectivity = false
         configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
         configuration.urlCache = nil

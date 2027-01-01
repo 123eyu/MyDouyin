@@ -109,6 +109,7 @@
 		C301F7CB28B4D7AC22858951 /* ModeRegistry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 54BF79E19CBE8D8AA4B6F6F7 /* ModeRegistry.swift */; };
 		C6E06E8E84FBCD4A4532F619 /* DouyinDM1386Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0AAD730C66D0D05FC004B724 /* DouyinDM1386Tests.swift */; };
 		C8DF73838F71BA28FBD793C9 /* LiveGrid1508Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A48C9B1D420AED3E22559ECA /* LiveGrid1508Tests.swift */; };
+		B3A7DA0DAD0114AD23CFC053 /* DouyinAutoplayAndShare1962Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1FBC603B52BE468985D149F6 /* DouyinAutoplayAndShare1962Tests.swift */; };
 		CB6745BE953F51F4FC22D2CD /* LibraryViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 780CD72B8C088C667D647C1A /* LibraryViewController.swift */; };
 		CE71869FBB96C90FFA933D78 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30EC0C57243C53ABD899B1CA /* AppDelegate.swift */; };
 		CE80394D8726D4F9D5BFB1AF /* ModeDeckSheetController.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAC75A841E5C0254DA83A5D0 /* ModeDeckSheetController.swift */; };
@@ -234,6 +235,7 @@
 		9C7A63289748ABD83239C70D /* ImageGalleryViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImageGalleryViewController.swift; sourceTree = "<group>"; };
 		9E07A52C88D386BE1DC404B2 /* TwitterWebLoginTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TwitterWebLoginTests.swift; sourceTree = "<group>"; };
 		A48C9B1D420AED3E22559ECA /* LiveGrid1508Tests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveGrid1508Tests.swift; sourceTree = "<group>"; };
+		1FBC603B52BE468985D149F6 /* DouyinAutoplayAndShare1962Tests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DouyinAutoplayAndShare1962Tests.swift; sourceTree = "<group>"; };
 		A679A947AFC0866BDA4D7372 /* CompanionQRScannerViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CompanionQRScannerViewController.swift; sourceTree = "<group>"; };
 		AA6AF1ACBD4D34EFEF234940 /* MyDouyinCore.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = MyDouyinCore.xcframework; path = Frameworks/MyDouyinCore.xcframework; sourceTree = "<group>"; };
 		AA998B7E614DB8AFA74A267A /* FanqieSourcesViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FanqieSourcesViewController.swift; sourceTree = "<group>"; };
@@ -572,6 +574,7 @@
 				105287E20669E5597218A4C2 /* HongguoProducerAndAutoTranslate1651Tests.swift */,
 				07B7DAB2DA749C478D7050BC /* IOS15CompatibilityTests.swift */,
 				A48C9B1D420AED3E22559ECA /* LiveGrid1508Tests.swift */,
+				1FBC603B52BE468985D149F6 /* DouyinAutoplayAndShare1962Tests.swift */,
 				13083DC66279317E85A3F52A /* LiveGroupDeletionTests.swift */,
 				F4411532E0636798150E6DA4 /* LocalBooks1478Tests.swift */,
 				9956DCB4F0D52632E0AF64AE /* MidPlayRecovery1752Tests.swift */,
@@ -730,6 +733,7 @@
 				5657C5009CFCF2F507D5D768 /* HongguoProducerAndAutoTranslate1651Tests.swift in Sources */,
 				04752988CFF376F31B0F45B8 /* IOS15CompatibilityTests.swift in Sources */,
 				C8DF73838F71BA28FBD793C9 /* LiveGrid1508Tests.swift in Sources */,
+				B3A7DA0DAD0114AD23CFC053 /* DouyinAutoplayAndShare1962Tests.swift in Sources */,
 				E697B7B1C84D822095CD0FB2 /* LiveGroupDeletionTests.swift in Sources */,
 				7E849AD33E375FD0BABF20F6 /* LocalBooks1478Tests.swift in Sources */,
 				A8472F63D76501232A557EBF /* MidPlayRecovery1752Tests.swift in Sources */,

@@ -1650,6 +1650,7 @@ final class PlaybackEngine: NSObject {
     static func message(for error: Error) -> String {
         if let core = error as? CoreClientError, let text = core.errorDescription { return text }
         let ns = error as NSError
+        if ns.domain == NSURLErrorDomain, ns.code == NSURLErrorTimedOut { return "等待响应超时，请稍后重试" }
         if ns.domain == NSURLErrorDomain { return "连接内核失败：\(ns.localizedDescription)" }
         return error.localizedDescription
     }

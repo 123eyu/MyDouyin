@@ -782,8 +782,8 @@ extension SettingsViewController: UITableViewDataSource, UITableViewDelegate {
                 cell.configure(
                     symbol: "forward.end",
                     badgeColor: SettingsPalette.emerald,
-                    title: "自动连播下一集",
-                    subtitle: "B 站和 YouTube 接着播列表里的下一个视频",
+                    title: "连播（自动播放下一个）",
+                    subtitle: "短视频播完自动划到下一条；剧集、B 站和 YouTube 接着播下一个",
                     isOn: store.settings.autoplayNext
                 ) { [weak self] isOn in
                     self?.mutateSettingsWithoutReload {

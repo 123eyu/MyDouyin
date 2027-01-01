@@ -197,6 +197,8 @@ final class AppStore {
     private(set) var tvboxSources: [TvboxSourceItem] = []
     private(set) var companionStatus: CompanionStatusSnapshot?
     private(set) var recentSearches: [String] = []
+    /// Whom 抖音's share panel last offered, and the account they are of.
+    private var shareFriends: (account: String, list: [DouyinShareFriendItem])?
     /// The core's download jobs, newest first as the core lists them; `download.updated` keeps them current.
     private(set) var downloads: [CoreDownloadItem] = []
     private(set) var hiddenLiveChannels: Set<String> = []
@@ -1934,6 +1936,20 @@ final class AppStore {
     // MARK: - Search history
 
     /// The core's recent queries, from a `suggest` reply.
+    private var douyinAccount: String { authStates[.douyin]?.account ?? "" }
+
+    /// The friends the share sheet opens with while it asks for them again (#1962).
+    var knownShareFriends: [DouyinShareFriendItem] {
+        shareFriends?.account == douyinAccount ? shareFriends?.list ?? [] : []
+    }
+
+    func loadShareFriends() async throws -> [DouyinShareFriendItem] {
+        let account = douyinAccount
+        let list = try await media().douyinShareFriends()
+        shareFriends = (account, list)
+        return list
+    }
+
     func updateRecentSearches(_ words: [String]) {
         recentSearches = words
     }
