@@ -2370,20 +2370,20 @@ func (a *app) biliWatchHeader(c *ui.Context, bp *biliPlayer) {
 					ui.Text(c, tl("★ "+bp.pgc.Score+"分")).FontSize(12).FontWeight(boldWeight(600)).TextColor(ui.Hex("#ff9f43")).SingleLine()
 				}
 				if bp.pgc.IndexShow != "" {
-					ui.Text(c, tl(bp.pgc.IndexShow)).FontSize(12).TextColor(pal.faint).SingleLine()
+					ui.Text(c, tl(bp.pgc.IndexShow)).FontSize(12).TextColor(pal.meta()).SingleLine()
 				}
 				if bp.pgc.Areas != "" {
-					ui.Text(c, tl(bp.pgc.Areas)).FontSize(12).TextColor(pal.faint).SingleLine()
+					ui.Text(c, tl(bp.pgc.Areas)).FontSize(12).TextColor(pal.meta()).SingleLine()
 				}
 				biliOnlineText(c, bp, 12)
 				if len(bp.danmaku) > 0 {
-					ui.Text(c, tl(fmt.Sprintf("弹幕 %d", len(bp.danmaku)))).FontSize(12).TextColor(pal.faint).SingleLine()
+					ui.Text(c, tl(fmt.Sprintf("弹幕 %d", len(bp.danmaku)))).FontSize(12).TextColor(pal.meta()).SingleLine()
 				}
 			} else {
 				if bp.video.Stat.View > 0 {
 					ui.Row(c).Gap(4).AlignItems(ui.Center).Children(func() {
-						ui.Icon(c, iconPlay).Size(10, 10).TextColor(pal.faint)
-						ui.Text(c, tl(biliCount(bp.video.Stat.View))).FontSize(12).TextColor(pal.faint).SingleLine()
+						ui.Icon(c, iconPlay).Size(10, 10).TextColor(pal.meta())
+						ui.Text(c, tl(biliCount(bp.video.Stat.View))).FontSize(12).TextColor(pal.meta()).SingleLine()
 					})
 				}
 				biliOnlineText(c, bp, 12)
@@ -2392,14 +2392,14 @@ func (a *app) biliWatchHeader(c *ui.Context, bp *biliPlayer) {
 					if dmN == 0 {
 						dmN = int64(len(bp.danmaku))
 					}
-					ui.Text(c, tl("弹幕 "+biliCount(dmN))).FontSize(12).TextColor(pal.faint).SingleLine()
+					ui.Text(c, tl("弹幕 "+biliCount(dmN))).FontSize(12).TextColor(pal.meta()).SingleLine()
 				}
 				if !bp.video.PubDate.IsZero() {
-					ui.Text(c, tl(bp.video.PubDate.Format("2006-01-02 15:04"))).FontSize(12).TextColor(pal.faint).SingleLine()
+					ui.Text(c, tl(bp.video.PubDate.Format("2006-01-02 15:04"))).FontSize(12).TextColor(pal.meta()).SingleLine()
 				}
 				if bp.video.TName != "" {
 					ui.Row(c).Height(19).PaddingX(7).Radius(4).AlignItems(ui.Center).Background(pal.pillBg).Children(func() {
-						ui.Text(c, tl(bp.video.TName)).FontSize(11).TextColor(pal.muted).SingleLine()
+						ui.Text(c, tl(bp.video.TName)).FontSize(11).TextColor(pal.meta()).SingleLine()
 					})
 				}
 			}
@@ -2410,7 +2410,7 @@ func (a *app) biliWatchHeader(c *ui.Context, bp *biliPlayer) {
 // biliOnlineText is 「N 人正在看」 in a meta row, where B站 shows it (#784).
 func biliOnlineText(c *ui.Context, bp *biliPlayer, size float32) {
 	if o := bp.online; o.total != "" && o.cid == bp.currentCID() {
-		ui.Text(c, tl(biliCountWords(o.total)+" 人正在看")).FontSize(size).TextColor(pal.faint).SingleLine()
+		ui.Text(c, tl(biliCountWords(o.total)+" 人正在看")).FontSize(size).TextColor(pal.meta()).SingleLine()
 	}
 }
 
@@ -3507,17 +3507,17 @@ func (a *app) biliDetailDrawerBody(c *ui.Context, b *biliApp, bp *biliPlayer, ow
 						ui.Text(c, tl("★ "+bp.pgc.Score+"分")).FontSize(11.5).FontWeight(boldWeight(600)).TextColor(ui.Hex("#ff9f43")).SingleLine()
 					}
 					if bp.pgc.IndexShow != "" {
-						ui.Text(c, tl(bp.pgc.IndexShow)).FontSize(11.5).TextColor(pal.faint).SingleLine()
+						ui.Text(c, tl(bp.pgc.IndexShow)).FontSize(11.5).TextColor(pal.meta()).SingleLine()
 					}
 					biliOnlineText(c, bp, 11.5)
 					if len(bp.danmaku) > 0 {
-						ui.Text(c, tl(fmt.Sprintf("弹幕 %d", len(bp.danmaku)))).FontSize(11.5).TextColor(pal.faint).SingleLine()
+						ui.Text(c, tl(fmt.Sprintf("弹幕 %d", len(bp.danmaku)))).FontSize(11.5).TextColor(pal.meta()).SingleLine()
 					}
 				} else {
 					if bp.video.Stat.View > 0 {
 						ui.Row(c).Gap(4).AlignItems(ui.Center).Children(func() {
-							ui.Icon(c, iconPlay).Size(10, 10).TextColor(pal.faint)
-							ui.Text(c, tl(biliCount(bp.video.Stat.View))).FontSize(11.5).TextColor(pal.faint).SingleLine()
+							ui.Icon(c, iconPlay).Size(10, 10).TextColor(pal.meta())
+							ui.Text(c, tl(biliCount(bp.video.Stat.View))).FontSize(11.5).TextColor(pal.meta()).SingleLine()
 						})
 					}
 					biliOnlineText(c, bp, 11.5)
@@ -3526,10 +3526,10 @@ func (a *app) biliDetailDrawerBody(c *ui.Context, b *biliApp, bp *biliPlayer, ow
 						if dmN == 0 {
 							dmN = int64(len(bp.danmaku))
 						}
-						ui.Text(c, tl("弹幕 "+biliCount(dmN))).FontSize(11.5).TextColor(pal.faint).SingleLine()
+						ui.Text(c, tl("弹幕 "+biliCount(dmN))).FontSize(11.5).TextColor(pal.meta()).SingleLine()
 					}
 					if !bp.video.PubDate.IsZero() {
-						ui.Text(c, tl(bp.video.PubDate.Format("2006-01-02 15:04"))).FontSize(11.5).TextColor(pal.faint).SingleLine()
+						ui.Text(c, tl(bp.video.PubDate.Format("2006-01-02 15:04"))).FontSize(11.5).TextColor(pal.meta()).SingleLine()
 					}
 					if pg, ok := bp.currentPart(); ok && len(bp.detail.Pages) > 1 {
 						ui.Row(c).Height(19).PaddingX(7).Radius(4).AlignItems(ui.Center).Background(pal.pillBg).Children(func() {
