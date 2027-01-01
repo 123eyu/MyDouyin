@@ -1,6 +1,7 @@
 import type {
   AuthInfo,
   PlayProgressEvent,
+  WatchRecord,
   BrowsePage,
   BrowseQuery,
   CalendarDay,
@@ -29,6 +30,8 @@ const CALENDAR_PAGES = 2; // all series, anime and variety of a day, the hottest
 const CALENDAR_CONCURRENCY = 4;
 const CALENDAR_KINDS = ["series", "anime", "variety", "movie"];
 const MAX_TICKET_FAILURES = 3;
+const HISTORY_PAGE_SIZE = 100;
+const HISTORY_PAGES = 3;
 
 function list(v: unknown): any[] {
   return Array.isArray(v) ? v : [];
@@ -352,7 +355,7 @@ export async function authStatus(): Promise<AuthInfo> {
     return guest;
   }
   if (!host.kvGet("accountScope")) host.kvSet("accountScope", host.randomHex(16));
-  const quota = await api("GET", "/v1/users/me/quota?view=summary").catch(() => null);
+  const quota = await api("GET", "/v1/users/me/quota?view=summary", undefined, true).catch(() => null);
   return {
     signed_in: true, user_id: me.id, nickname: firstText(me.display_name, me.id),
     quota_used: toInt(quota?.used_tokens), quota_max: toInt(quota?.limit_tokens),
@@ -360,11 +363,38 @@ export async function authStatus(): Promise<AuthInfo> {
 }
 
 async function resumeSeconds(episode: EpisodeResolve): Promise<number> {
-  const history = await api("GET", "/v1/users/me/history?limit=24&update_view=text");
+  const history = await api("GET", "/v1/users/me/history?limit=24&update_view=text", undefined, true);
   const item = list(history?.items).find((h) =>
-    episode.episode_id && h.episode_id ? h.episode_id === episode.episode_id : h.episode_token === episode.episode_token,
+    episode.episode_id && h.episode_id ? h.episode_id === episode.episode_id : h.resume?.episode_token === episode.episode_token,
   );
   return toInt(item?.position_seconds);
+}
+
+function toWatchRecord(h: any): WatchRecord {
+  const card = toCard({ ...h?.card, ...h });
+  return {
+    card: { ...card, poster_url: firstText(h?.poster_url, h?.card?.poster_url) },
+    episode_id: firstText(h?.episode_id, h?.resume?.episode_id),
+    episode_token: trimStr(h?.resume?.episode_token),
+    episode_number: toInt(h?.episode_number) || toInt(h?.resume?.episode_number),
+    episode_title: firstText(h?.episode_label, h?.resume?.episode_label),
+    position_sec: toInt(h?.position_seconds),
+    duration_sec: toInt(h?.duration_seconds),
+    watched_at: Date.parse(firstText(h?.watched_at, h?.updated_at)) || 0,
+  };
+}
+
+export async function watchHistory(): Promise<WatchRecord[]> {
+  const records: WatchRecord[] = [];
+  let cursor = "";
+  for (let page = 0; page < HISTORY_PAGES; page++) {
+    const raw = await api("GET", "/v1/users/me/history?" + query({ limit: HISTORY_PAGE_SIZE, update_view: "text", cursor }));
+    records.push(...list(raw?.items).map(toWatchRecord).filter((r) => r.card.id !== "" && r.watched_at > 0));
+    const next = firstText(raw?.next_cursor, raw?.meta?.next_cursor);
+    if (!next || next === cursor) break;
+    cursor = next;
+  }
+  return records;
 }
 
 export async function reportPlayProgress(ev: PlayProgressEvent): Promise<void> {
