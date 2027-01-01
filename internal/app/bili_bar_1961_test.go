@@ -24,7 +24,7 @@ func biliCollectionApp(t *testing.T, season *bili.Season, at, parts int) (*app, 
 			if ep.BVID != bvid {
 				continue
 			}
-			d := bili.VideoDetail{Video: bili.Video{AID: ep.AID, BVID: bvid, CID: ep.CID, Title: ep.Title, Duration: time.Minute}}
+			d := bili.VideoDetail{Video: bili.Video{AID: ep.AID, BVID: bvid, CID: ep.CID, Title: ep.Title, Duration: time.Minute, PubDate: ep.PubDate}}
 			for p := range parts {
 				d.Pages = append(d.Pages, bili.Page{CID: ep.CID + int64(p), Index: p + 1, Part: fmt.Sprintf("彩蛋%d", p+1), Duration: time.Minute})
 			}

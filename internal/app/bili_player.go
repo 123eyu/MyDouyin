@@ -291,6 +291,7 @@ type biliPlayer struct {
 	detail    bili.VideoDetail
 	partIdx   int
 	playlist  *biliPlaylist
+	season    biliSeasonOrder
 
 	// Optional Bangumi / PGC season state when playing PGC episodes.
 	pgc         *bili.PGCSeason
@@ -886,6 +887,7 @@ func (a *app) biliNewVideoPlayer(b *biliApp, owner *biliWindow, v bili.Video, re
 		bp.epsTab = keepDrawerFrom.epsTab
 		if pl == nil {
 			bp.detail.Season = keepDrawerFrom.detail.Season // its list stays up while v's own detail loads
+			bp.season = keepDrawerFrom.season
 		}
 	} else if !a.clear {
 		switch normalizeDefaultVideoPanel(a.defaultVideoPanel) {
@@ -1004,6 +1006,7 @@ func (a *app) biliLoadDetail(bp *biliPlayer) {
 			}
 			bp.detailLoaded = true
 			bp.detail = detail
+			a.biliReadSeason(bp)
 			// The header carries the notice too, but theater and immersive
 			// layouts have no header: say it once on the video as well.
 			if note := biliPaywallNotice(detail); note != "" {
@@ -2236,6 +2239,7 @@ func (a *app) biliRenderPlayer(c *ui.Context, b *biliApp, bp *biliPlayer) {
 	if bp == nil {
 		return
 	}
+	a.biliSeasonOrderDialog(c, bp)
 	bw := bp.owner
 	theater := a.biliTheater(bw)
 	winW, winH := a.biliRoomSize(c, bw)
@@ -3978,6 +3982,7 @@ func (a *app) biliPartsDrawerBody(c *ui.Context, b *biliApp, bp *biliPlayer) {
 		if len(bp.detail.Pages) > 1 {
 			a.biliPagesAbove(c, b, bp)
 		}
+		a.biliSeasonOrderRow(c, bp)
 		playing = 1 + activeSeasonIdx
 		rows = append(rows, partRow{isHeader: true, header: "合集 · " + biliFirstNonEmpty(sn.Title, "视频合集"), dlSource: biliDLSourceSeason})
 		for i := range sn.Episodes {

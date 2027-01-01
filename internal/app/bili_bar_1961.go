@@ -164,6 +164,9 @@ func (a *app) biliEpisodesMenu(c *ui.Context, bp *biliPlayer, barW float32) {
 		tab := tabs[at]
 		ui.Row(c.Key("bili-episodes-head")).Padding(5, 6, 6, 8).Gap(4).AlignItems(ui.Center).Children(func() {
 			ui.Text(c, tl(tab.title)).FontSize(12.5).FontWeight(boldWeight(700)).TextColor(white).SingleLine().Grow(1).Shrink(1).MinWidth(0)
+			if tab.name == "合集" {
+				a.biliSeasonOrderPill(c, bp, vid)
+			}
 			if len(tabs) < 2 {
 				return
 			}
