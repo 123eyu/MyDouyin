@@ -2382,7 +2382,7 @@ func (a *app) liveChannelRow(c *ui.Context, l *liveApp, ch livepkg.Channel) {
 	tip := tl("点击切换，或拖动到右侧画面自动分屏")
 	if isLive {
 		if onAirFor = liveOnAirFor(st.StartedAt, a.clockNow()); onAirFor != "" {
-			tip = tl(st.StartedAt.Local().Format("15:04")+" 开播") + " · " + tip
+			tip = tl(st.StartedAt.Local().Format("2006-01-02 15:04")+" 开播") + "\n" + tip
 		}
 	}
 
