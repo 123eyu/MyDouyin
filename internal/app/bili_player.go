@@ -292,6 +292,7 @@ type biliPlayer struct {
 	partIdx   int
 	playlist  *biliPlaylist
 	season    biliSeasonOrder
+	seasonSub *biliSeasonSub // the 合集's in biliApp.seasonSubs, once asked for this video
 
 	// Optional Bangumi / PGC season state when playing PGC episodes.
 	pgc         *bili.PGCSeason
@@ -3982,7 +3983,7 @@ func (a *app) biliPartsDrawerBody(c *ui.Context, b *biliApp, bp *biliPlayer) {
 		if len(bp.detail.Pages) > 1 {
 			a.biliPagesAbove(c, b, bp)
 		}
-		a.biliSeasonOrderRow(c, bp)
+		a.biliSeasonHead(c, bp)
 		playing = 1 + activeSeasonIdx
 		rows = append(rows, partRow{isHeader: true, header: "合集 · " + biliFirstNonEmpty(sn.Title, "视频合集"), dlSource: biliDLSourceSeason})
 		for i := range sn.Episodes {
